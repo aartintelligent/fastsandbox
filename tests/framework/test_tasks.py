@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from typing import Any
 
@@ -47,10 +48,12 @@ async def test_a_task_runs_in_a_throw_away_sandbox(
     assert daemon.sandboxes == {}
     create = daemon.requests_to("POST", "/sandbox")[0].json()
     assert create["environment"] == {"CI": "1"}
-    assert {(r["resources"][0], r["sandbox_id"]) for r in daemon.rules} == {
-        ("pypi.org", seen["sandbox"]),
-        ("example.org", seen["sandbox"]),
-    }
+    # The host rules are a mixin of the kit, applied from the creation and gone with it.
+    assert create["kits"][-1] == "/kits/docker-sandbox-network"
+    rules = json.dumps(create["kit_artifacts"][-1])
+    assert "pypi.org" in rules
+    assert "example.org" in rules
+    assert daemon.rules == []
     assert run_tests.description == "Runs the test suite."
     assert set(run_tests.input_schema["properties"]) == {"target", "verbose"}
 

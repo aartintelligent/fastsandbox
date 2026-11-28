@@ -40,7 +40,8 @@ Full documentation: https://aartintelligent.github.io/fastsandbox/guides/trouble
 | `TaskError` when running | unknown task name, two `WorkspaceDir` inputs, a dependency with a plain parameter, an agent kit that describes no agent, `async with app:` entered twice | the message says which |
 | `SandboxTimeoutError` (`after`) | the function went over the `timeout` of the task, or a command or `prompt` over its own | raise the deadline; stream or log the work to see where the time goes |
 | `CommandFailedError` (`exit_code`, `stdout`, `stderr`) | a command run with `check=True` exited non-zero | read its output from the error |
-| `OperationFailedError` | a network rule of the task was not applied by the daemon | check the hosts and patterns of the `Network` value |
+| `InvalidSpecError` | a network rule of the task names no host pattern, an HTTP rule names no method, or a refusal covers the host of a key | write host patterns (`*.example.com`, not a URL), give `methods`, narrow the refusal |
+| `LaunchError` (`step`) | the sandbox of the run failed to start, to take its HTTP rules or its keys; it is removed unless `keep=True` | read its `__cause__`, the error of the daemon |
 | `RuntimeError: asyncio.run() cannot be called from a running event loop` | `app.run_sync` or `fastsandbox.run` called from async code | `await app.run(...)` there |
 | `fastsandbox run` says no application found | no `APP` given and no `app.py`, `main.py` or `[tool.fastsandbox] app` | pass `path/to/file.py[:name]` or set `[tool.fastsandbox] app` |
 
@@ -48,8 +49,8 @@ Full documentation: https://aartintelligent.github.io/fastsandbox/guides/trouble
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| the agent fails to authenticate | its key is not in the environment of the process that runs the task, so nothing was pushed | export it in the shell that runs `fastsandbox run` (`ANTHROPIC_API_KEY` for `claude`, see the `agents` skill); without one, a secret stored with `sbx secret set` applies |
-| the agent cannot reach its service | the task set `allow_agent_hosts=False`, or denies a host the agent needs | leave `allow_agent_hosts` on, or allow the hosts yourself |
+| the agent fails to authenticate | its key is not in the environment of the process that runs the task, so none was given | export it in the shell that runs `fastsandbox run` (`ANTHROPIC_API_KEY` for `claude`, see the `agents` skill); without one, a secret stored with `sbx secret set` applies |
+| the agent cannot reach its service | the task or the global policy refuses a host the agent needs | a refusal that covers the host of a key fails the run before anything is created (`InvalidSpecError`); read the activity log for the others |
 | a host answers HTTP 403 | a rule denies it: the proxy of the sandbox answers in place of the host | read the activity log, `(await client.policy.log()).for_sandbox(name)`, and allow the host if it is needed |
 | the agent does not get the tools of a server of the host | the server given by `Mixin.mcp()` does not serve streamable HTTP at `/mcp` on the port of `McpServer.host()`, on the loopback, or refuses the token | serve on `127.0.0.1:<port>/mcp`; create with `env=server.env(token)`; `~/.claude.json` in the sandbox shows the registration |
 | a host you did not allow is reached | rules add to the policy of the daemon, which may allow everything | deny what must stay out; check with `client.policy.check(...)` |

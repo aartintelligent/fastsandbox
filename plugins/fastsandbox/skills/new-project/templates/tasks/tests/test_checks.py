@@ -4,6 +4,7 @@ The fake daemon does not run commands: `on_exec` decides what they print and
 exit with, and the tests check what the task does with it.
 """
 
+import json
 from pathlib import Path
 
 from checks import app
@@ -42,8 +43,9 @@ async def test_check_copies_the_project_and_reaches_the_package_index(
     await app.run("check", repo=tmp_path)
     upload = daemon.requests_to("PUT", "/sandbox/{name}/files")[0]
     assert upload.query["path"] == "/work"
-    # One rule per host, scoped to the sandbox of the run.
-    assert [rule["resources"] for rule in daemon.rules] == [
-        ["pypi.org"],
-        ["files.pythonhosted.org"],
-    ]
+    # The rules are a mixin of the kit of the sandbox, applied from its creation.
+    create = daemon.requests_to("POST", "/sandbox")[0].json()
+    assert create["kits"][-1] == "/kits/docker-sandbox-network"
+    rules = json.dumps(create["kit_artifacts"][-1])
+    assert "pypi.org" in rules
+    assert "files.pythonhosted.org" in rules

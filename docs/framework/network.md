@@ -1,12 +1,13 @@
 # Network rules
 
 The `network` option of a task gives the network rules of its sandbox, as a
-[`Network`][fastsandbox.Network]. They are applied once the sandbox runs,
-before the task, scoped to that sandbox: they add to the policy of the daemon
-for this sandbox alone, and go away with it. This page shows how to build them
-and what they change.
+[`Network`][fastsandbox.Network]. They are those of the
+[sandbox spec](../client/blueprint.md#network-rules) the sandbox of each run is
+launched from, scoped to that sandbox: they add to the policy of the daemon for
+this sandbox alone, and go away with it. This page shows how to build them and
+what they change.
 
-## Allowing and denying hosts
+## Allowing and refusing hosts
 
 ```python title="docs_src/tasks/network_rules.py" hl_lines="3 4 9"
 --8<-- "docs_src/tasks/network_rules.py"
@@ -14,41 +15,44 @@ and what they change.
 
 | Rule | What it does |
 |---|---|
-| [`Network.allow(*hosts)`][fastsandbox.Network.allow] | Allows TCP connections to the hosts. |
-| [`Network.deny(*hosts)`][fastsandbox.Network.deny] | Denies TCP and UDP connections to the hosts. |
-| [`Network.allow_http(*hosts, methods=(), path=None)`][fastsandbox.Network.allow_http] | Allows HTTP requests to the hosts, narrowed to `methods` and to the path pattern `path` when given. |
-| [`Network.deny_http(*hosts, methods=(), path=None)`][fastsandbox.Network.deny_http] | Denies HTTP requests to the hosts, likewise narrowed. |
+| [`Network.allow(*hosts)`][fastsandbox.Network.allow] | Allows connections to the hosts, from the creation of the sandbox. |
+| [`Network.deny(*hosts)`][fastsandbox.Network.deny] | Refuses connections to the hosts, whatever else allows them, from the creation. |
+| [`Network.allow_http(*hosts, methods, path="/**")`][fastsandbox.Network.allow_http] | Allows the HTTP requests of `methods` (`GET`, …) to the path pattern `path` on the hosts, once the sandbox runs. |
+| [`Network.deny_http(*hosts, methods, path="/**")`][fastsandbox.Network.deny_http] | Refuses those requests, likewise, once the sandbox runs. |
 
-Each takes hosts or host patterns. `|` combines rules into one `Network`,
-applied in order: a `Network` is a value, which can be named once, as `PYPI`
-here, and shared by several tasks.
+Each takes host patterns. `|` combines rules into one `Network`: a `Network` is
+a value, which can be named once, as `PYPI` here, and shared by several tasks.
 
-A host is written as the `sbx` CLI takes it, `example.com`, `*.example.com`
-or `example.com:443` for instance
-(see [The hosts a rule names](../client/network.md#the-hosts-a-rule-names)).
-A URL, a host with a path, a bare `*` or a bare IPv6 address fails the run with
-[`InvalidRequestError`][fastsandbox.exceptions.InvalidRequestError] when its
-rules are applied, before they reach the daemon; the sandbox is deleted as
-after any failure.
+- The host rules are a mixin of the kit of the sandbox,
+  `/kits/docker-sandbox-network`: the daemon applies them from its creation,
+  the install commands of its kits included.
+- The HTTP rules are applied once the sandbox runs, before the task: the install
+  commands run without them. Each names its methods.
 
-A denied host is answered by the proxy of the sandbox in place of the host:
+A host is a host pattern, `example.com`, `*.example.com` or `example.com:443`
+for instance (see
+[The hosts a rule names](../client/network.md#the-hosts-a-rule-names)). A URL,
+a host with a path or a bare `*` fails the run with
+[`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError] before anything is
+created, as does a refusal that covers the host of a key of the agent.
+
+A refused host is answered by the proxy of the sandbox in place of the host:
 `probe` then gets the status of the proxy, not an error of the connection.
 
 ## What the rules change
 
-The rules of a task add to the policy of the daemon: what a sandbox reaches
-without them is what that policy allows, and the default policy of `sbx` may
-allow everything: deny rules are for hosts it would let through, allow rules
-for hosts it would block. For an unattended task, and above all for an
-agent, give the rules of what it needs, and read what it reached afterwards
-with the activity log of the policy (see
-[Network and policy](../client/network.md)).
+The rules of a task add to the policy of the daemon, and a refusal wins over
+any allowance. The default policy of `sbx` allows every host: until the global
+policy refuses something, an allowance restricts nothing, and a refusal is what
+keeps a sandbox from a host. For an unattended task, and above all for an
+agent, refuse what it must not reach, and read what it reached afterwards with
+the activity log of the policy (see [Network and policy](../client/network.md)).
 
 The rules are scoped to the sandbox of the run: two runs of the same task, or a
-task and the rest of the machine, do not see each other's rules. A rule that
-the daemon does not apply makes the run raise
-[`OperationFailedError`][fastsandbox.exceptions.OperationFailedError] before the
-task is called.
+task and the rest of the machine, do not see each other's rules. An HTTP rule
+the daemon refuses makes the run raise
+[`LaunchError`][fastsandbox.exceptions.LaunchError] (`step="network"`) before
+the task is called, and the sandbox is removed.
 
-For an agent task, the hosts the agent needs are allowed along with the rules
-of the task: see [Agents](agents.md#the-network-of-an-agent).
+For an agent task, the hosts the agent needs are those its kit declares: see
+[Agents](agents.md#the-network-of-an-agent).

@@ -28,8 +28,10 @@ async def test_agent_command(
         "stream-json",
         "--verbose",
     ]
+    # The key goes to the proxy, for the hosts the kit declares for its service.
     pushed = fake_environment.requests_to("POST", "/sandbox/{name}/credentials")[-1].json()
-    assert pushed["credential_values"] == [{"service": "anthropic", "value": "dummy-anthropic-key"}]
-    allowed = {rule["resources"][0] for rule in fake_environment.rules}
-    assert allowed == {"api.anthropic.com", "pypi.org"}
+    [secret] = pushed["custom_secrets"]
+    assert (secret["targets"], secret["value"]) == (["api.anthropic.com"], "dummy-anthropic-key")
+    create = fake_environment.requests_to("POST", "/sandbox")[0].json()
+    assert "/kits/docker-sandbox-network" in create["kits"]
     assert fake_environment.sandboxes == {}

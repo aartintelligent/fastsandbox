@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from types import ModuleType
 
@@ -19,5 +20,8 @@ async def test_options(
     assert create["name"].startswith("builds-describe-sandbox-")
     assert (create["cpus"], create["memory"]) == (2, "4g")
     assert create["environment"]["STAGE"] == "ci"
-    assert [rule["resources"] for rule in fake_environment.rules] == [["pypi.org"]]
+    rules = json.dumps(
+        create["kit_artifacts"][create["kits"].index("/kits/docker-sandbox-network")]
+    )
+    assert "pypi.org" in rules
     assert fake_environment.sandboxes == {}

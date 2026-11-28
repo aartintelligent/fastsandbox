@@ -48,21 +48,21 @@ the process (see [Kits](../client/kits.md)).
 
 ## What a run does
 
-Every run goes through the same steps, and the sandbox is deleted at the end
-whatever happened, an error or a timeout included:
+Every run goes through the same steps. Its sandbox is launched from a
+[sandbox spec](../client/blueprint.md) its task and its inputs describe, and
+removed at the end whatever happened, an error, a timeout or a cancellation
+included:
 
 ```mermaid
 flowchart TD
     A["app.run('uname')"] --> B["Validate the inputs"]
     B --> C["Connect and enter the lifespan,<br/>unless the application is started"]
-    C --> D["Forge the kit, or reuse its package"]
-    D --> E["Create the sandbox:<br/>workspace, mounts, environment, CPUs, memory"]
-    E --> F["Hold a session: the sandbox runs"]
-    F --> G["Apply the network rules, push the agent<br/>credentials, upload directories"]
-    G --> H["Inject the Context and the dependencies"]
-    H --> I["Call the function, under the timeout"]
-    I --> J["Delete the sandbox, unless keep=True"]
-    J --> K["Validate the result"]
+    C --> D["Describe the sandbox: kit, network rules,<br/>workspace, mounts, environment, resources, agent keys"]
+    D --> E["Launch it: the kit forged or reused, the sandbox<br/>created, started, given its HTTP rules and keys"]
+    E --> F["Upload directories, inject the Context<br/>and the dependencies"]
+    F --> G["Call the function, under the timeout"]
+    G --> H["Shut the sandbox down, unless keep=True"]
+    H --> I["Validate the result"]
 ```
 
 The function itself runs on the host, in the process of the caller: what runs

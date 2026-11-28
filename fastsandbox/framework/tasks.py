@@ -30,7 +30,7 @@ class Task:
         name: The name of the task.
         fn: The function of the task.
         description: Its documentation, from the docstring by default.
-        kit: The kit of its sandbox.
+        kit: The kit of its sandbox: a composition, its name, or a package of a directory.
         network: The network rules of its sandbox.
         timeout: The deadline of a run, in seconds.
         env: Environment variables of its sandbox.
@@ -38,8 +38,6 @@ class Task:
         memory: Memory limit of its sandbox, e.g. `4g`.
         keep: Whether the sandbox is kept after the run, for debugging.
         agent: The agent of the task, for one declared with `app.agent`.
-        allow_agent_hosts: Whether the hosts the agent needs are allowed
-            along with `network`.
         input_model: The Pydantic model of the inputs.
         output: The validator of the result, from the return annotation.
     """
@@ -56,7 +54,6 @@ class Task:
     memory: str | None
     keep: bool
     agent: Agent | None
-    allow_agent_hosts: bool
     parameters: list[Parameter] = field(repr=False)
     input_model: type[BaseModel] = field(repr=False)
     output: TypeAdapter[Any] | None = field(repr=False)

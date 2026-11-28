@@ -1,8 +1,9 @@
 """The agent tasks of my-agents: a coding agent at work in a throw-away sandbox.
 
-Each run creates a sandbox of Docker Sandboxes (installed and running, with
+Each run launches a sandbox of Docker Sandboxes (installed and running, with
 `sbx version` answering), gives the agent a private clone of the repository,
-pushes its API key to that sandbox only, and deletes it all at the end:
+gives its API key to the proxy of that sandbox only, and removes it all at the
+end:
 
     export ANTHROPIC_API_KEY=...
     fastsandbox run fix --repo . --issue "the parser drops the last line" > fix.patch
@@ -17,9 +18,9 @@ from fastsandbox import Context, FastSandbox, Network, WorkspaceDir
 
 app = FastSandbox("my-agents")
 
-# What the agent may reach besides its own service, which is always allowed:
-# the package index, for the dependencies of the tests.
-NEEDS = Network.allow("pypi.org", "files.pythonhosted.org")
+# What the agent may not reach, whatever else allows it: the daemon allows every
+# host by default, so a refusal is what keeps the sandbox from a host.
+NEEDS = Network.deny("*.pastebin.com")
 
 
 class Fix(BaseModel):

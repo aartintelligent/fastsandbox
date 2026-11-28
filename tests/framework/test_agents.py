@@ -17,30 +17,32 @@ from fastsandbox.testing import FakeDaemon, Request, Response
 
 
 async def test_agent_tasks(
-    daemon: FakeDaemon,
-    claude_package: KitPackage,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
+    daemon: FakeDaemon, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-anthropic-key")
     app = FastSandbox("ci", socket=str(daemon.socket_path))
 
-    @app.agent("claude", kit=None, network=Network.deny("example.org"))
+    @app.agent("claude", network=Network.deny("example.org"))
     async def fix(agent: AgentRunner, issue: str) -> list[str]:
         assert agent.name == "claude"
         return agent.command(f"Fix: {issue}")
 
-    fix.kit = claude_package
+    # The kit of the agent, forged from the published kit of the fake.
     command = await app.run("fix", issue="the build")
-    assert command[:3] == ["claude", "--yolo", "-p"]
+    assert command[:3] == ["claude", "--dangerously-skip-permissions", "-p"]
     assert command[3] == "Fix: the build"
-    # The first push, empty, is the one every creation makes, as `sbx` does.
-    credentials = daemon.requests_to("POST", "/sandbox/{name}/credentials")[-1].json()
-    assert credentials["credential_values"] == [
-        {"service": "anthropic", "value": "dummy-anthropic-key"}
+    created = daemon.requests_to("POST", "/sandbox")[-1].json()
+    # The refusal is a mixin of the kit, applied from the creation.
+    assert "/kits/docker-sandbox-network" in created["kits"]
+    # The sandbox holds a placeholder; the key goes to the proxy, for the hosts of its service.
+    placeholder = created["environment"]["ANTHROPIC_API_KEY"]
+    assert placeholder.startswith("sbx-cs-")
+    [secret] = daemon.requests_to("POST", "/sandbox/{name}/credentials")[-1].json()[
+        "custom_secrets"
     ]
-    allowed = {r["resources"][0] for r in daemon.rules if r["decision"] == "allow"}
-    assert allowed == {"api.anthropic.com", "statsig.anthropic.com"}
+    assert (secret["sentinel"], secret["value"]) == (placeholder, "dummy-anthropic-key")
+    assert secret["targets"] == ["api.anthropic.com"]
+    assert daemon.sandboxes == {}
     # The daemon withholds nothing: nothing is reported.
     assert not [record for record in caplog.records if record.levelno >= logging.WARNING]
 
@@ -66,23 +68,16 @@ def warnings_of(caplog: pytest.LogCaptureFixture, task: str) -> list[str]:
     ]
 
 
-async def test_a_credential_withheld_when_pushed_is_reported(
-    daemon: FakeDaemon,
-    claude_package: KitPackage,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
+async def test_a_key_no_kit_declares_is_left_out(
+    daemon: FakeDaemon, claude_package: KitPackage, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The kit of this package declares no credential: the key has nowhere to go.
     monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-anthropic-key")
-
-    @daemon.route("POST", "/sandbox/{name}/credentials")
-    def withheld(request: Request) -> Response:
-        return Response(200, {"message": "Credentials updated", "withheld": ["anthropic"]})
-
     assert await agent_app(daemon, claude_package).run("fix") == "claude"
-    [warning] = warnings_of(caplog, "fix")
-    assert "the daemon withholds the credentials anthropic" in warning
-    assert "pushed from the environment for anthropic" in warning
-    assert "dummy-anthropic-key" not in warning
+    created = daemon.requests_to("POST", "/sandbox")[-1].json()
+    assert "ANTHROPIC_API_KEY" not in created.get("environment", {})
+    pushed = [r.json() for r in daemon.requests_to("POST", "/sandbox/{name}/credentials")]
+    assert not [push for push in pushed if push.get("custom_secrets")]
 
 
 async def test_a_credential_withheld_at_creation_is_reported(
@@ -109,4 +104,4 @@ async def test_a_credential_withheld_at_creation_is_reported(
     assert await agent_app(daemon, claude_package).run("fix") == "claude"
     [warning] = warnings_of(caplog, "fix")
     assert "the daemon withholds the credentials anthropic" in warning
-    assert "pushed from the environment" not in warning
+    assert "unless a key of the environment is given in their place" in warning

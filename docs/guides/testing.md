@@ -99,8 +99,9 @@ fake_package(
 ```
 
 A task declared with `@app.agent("claude")` then runs against the fake daemon:
-its credentials are pushed (set dummy values in the environment), the hosts of
-the agent are allowed, and
+its keys go to the proxy as custom secrets (set dummy values in the
+environment; the kit of the fake `claude` declares the service `anthropic`),
+the sandbox holds their placeholders, and
 [`agent.command(prompt)`][fastsandbox.AgentRunner.command] gives the command a
 prompt would run. The agent itself runs on the fake daemon too, with `prompt`,
 `stream` or `session`: its `on_exec` handler answers the command of the agent as

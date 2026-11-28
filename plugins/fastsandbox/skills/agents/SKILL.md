@@ -8,17 +8,18 @@ description: Putting a coding agent to work in a throw-away Docker Sandboxes san
 fastsandbox is a client of Docker Sandboxes: Docker Sandboxes must be installed
 and its daemon running for the user (`sbx version` answers), or nothing runs. An
 agent task runs the agent inside its own throw-away sandbox, created from the
-agent's kit and deleted after the run. The agent's API key is read from the
-environment of the calling process and pushed as a secret of that sandbox only:
-the proxy of the sandbox injects it, the agent sees a placeholder.
+agent's kit and removed after the run. The agent's API key is read from the
+environment of the calling process and given to the proxy of that sandbox only:
+the proxy writes it into the requests to its service, the agent sees a
+placeholder.
 
 ## Essentials
 
 - **Declare with `@app.agent("<kit>", ...)`**, always called, never bare. It takes
   the options of `@app.task` (`timeout`, `network`, `env`, `cpus`, `memory`,
   `keep`, `max_concurrency`, `name`, `description`), plus `kit` (a `Kit` or a kit
-  name, the agent's own by default) and `allow_agent_hosts`. An unknown agent
-  raises `TaskError` when the task is declared.
+  name, the agent's own by default). An unknown agent, or `shell`, raises
+  `TaskError` when the task is declared.
 - **Start with `WorkspaceDir(clone=True)`**: the agent works on a private Git
   clone, the host repository stays as it is, and what you keep is what the task
   returns. The directory must be a Git repository.
@@ -33,22 +34,21 @@ the proxy of the sandbox injects it, the agent sees a placeholder.
   directory (`ctx.sandbox.download_dir(path, host_dir)`), or a test report. A
   clone or an upload goes with the sandbox.
 - **Give unattended agents `network` rules** (`Network.allow`, `allow_http`,
-  `deny`, `deny_http`). Rules add to the daemon's policy, whose default may
-  allow everything: an allow rule does not block the rest, a deny rule blocks
-  its host. Read what the sandbox reached afterwards with
-  `(await ctx.client.policy.log()).for_sandbox(ctx.sandbox.name)`.
-- **`allow_agent_hosts=True`** (default) allows the hosts the agent's kit
-  declares ahead of the task's rules, only when `network` is given. With
-  `False`, the task's rules apply alone and may cut the agent off its service.
+  `deny`, `deny_http`). Rules add to the daemon's policy, whose default allows
+  every host: an allowance does not block the rest, a refusal blocks its host,
+  from the creation of the sandbox. Read what the sandbox reached afterwards
+  with `(await ctx.client.policy.log()).for_sandbox(ctx.sandbox.name)`.
+- **The agent keeps its own hosts**: those its kit declares; a refusal covering
+  the host a key of the agent goes to fails the run before anything is created.
 - **Keys come from the caller's environment** (`ANTHROPIC_API_KEY`, ...). Never
   print, log, hard-code or pass a key as an input; tell the user which variable
-  to export. If none is set, nothing is pushed and the credential the daemon
+  to export. If none is set, none is given and the credential the daemon
   holds for the kit applies (a subscription, a secret stored with
   `sbx secret set`). A credential the daemon withholds gets nothing from the
   proxy: the run logs a warning naming it on `fastsandbox.task.<name>`.
-- **`kiro` is the exception**: `sbx` has no service secret for it, so
-  `KIRO_API_KEY` is given as an environment variable to the agent process and
-  its value is visible inside the sandbox.
+- **`kiro` is the exception**: `sbx` has no service for it, so `KIRO_API_KEY`
+  is set in the sandbox as an environment variable, and its value is visible
+  inside it.
 - **Bound the time twice**: `timeout=` on the decorator bounds the whole call of
   the function; `ctx.agent.prompt(..., timeout="15m")` bounds one agent run.
   Both raise `SandboxTimeoutError`.
@@ -94,7 +94,7 @@ How the agent runs:
 |---|---|---|
 | The agents, their keys, outputs, commands; model choice | `Agent`, `AgentKey`, `Headless`, `AgentRunner`, `AgentRun`, `Kit(base=..., args=...)` | [agents.md](reference/agents.md) |
 | Getting the code in and the work out | `WorkspaceDir`, `Uploaded`, `Mounted`, `read_text`, `download_dir` | [repository.md](reference/repository.md) |
-| Network rules and the activity log | `Network`, `allow_agent_hosts`, `ctx.client.policy.log()` | [network.md](reference/network.md) |
+| Network rules and the activity log | `Network`, `ctx.client.policy.log()` | [network.md](reference/network.md) |
 | Events, progress, logs, debugging a run | `stream`, `ctx.report_progress`, `ctx.log`, `keep=True` | [follow.md](reference/follow.md) |
 | MCP tools for the agent | `Mixin.mcp`, `McpServer`; `ctx.sandbox.load_mcp_server` | [tools.md](reference/tools.md) |
 | Several agents or runs at once | `max_concurrency`, `async with app`, `asyncio.gather` | [several.md](reference/several.md) |

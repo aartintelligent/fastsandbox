@@ -10,16 +10,17 @@ with it.
 
 | Rule | Effect |
 |---|---|
-| `Network.allow(*hosts)` | Allows TCP connections to the hosts or patterns |
-| `Network.deny(*hosts)` | Denies TCP and UDP connections to them |
-| `Network.allow_http(*hosts, methods=(), path=None)` | Allows HTTP requests, narrowed to `methods` and the path pattern |
-| `Network.deny_http(*hosts, methods=(), path=None)` | Denies HTTP requests, likewise narrowed |
+| `Network.allow(*hosts)` | Allows connections to the host patterns, from the creation of the sandbox |
+| `Network.deny(*hosts)` | Refuses connections to them, whatever else allows them |
+| `Network.allow_http(*hosts, methods, path="/**")` | Allows the HTTP requests of `methods` to the path pattern, once the sandbox runs |
+| `Network.deny_http(*hosts, methods, path="/**")` | Refuses them, likewise |
 
-`|` combines rules, applied in order; a `Network` is a value that tasks can
-share. `@app.agent(..., network=..., allow_agent_hosts=True)`: when `network`
-is given, the hosts the agent's kit declares (`api.anthropic.com` for Claude
-Code) are allowed ahead of it; `allow_agent_hosts=False` applies the task's
-rules alone. Without `network`, no rule is applied.
+`|` combines rules; a `Network` is a value that tasks can share. The host rules
+are a mixin of the kit, applied from the creation of the sandbox; the hosts the
+agent's kit declares (`api.anthropic.com` for Claude Code) are allowed as the
+kit says. A refusal that covers the host a key of the agent goes to fails the
+run before anything is created (`InvalidSpecError`). Without `network`, no rule
+is added.
 
 After the run: `(await ctx.client.policy.log()).for_sandbox(ctx.sandbox.name)`
 is a `NetworkLog` with `allowed_hosts` and `blocked_hosts`, each a list of
@@ -75,9 +76,9 @@ async def upgrade(
   block its host. Check the baseline with `client.policy.check(...)`.
 - A refused host is answered by the proxy with HTTP 403, in place of the host:
   the agent sees a 403, not a connection error.
-- A rule the daemon does not apply makes the run raise `OperationFailedError`
-  before the task is called.
-- `allow_agent_hosts=False` with narrow rules can cut the agent off its own
-  service; the symptom is an agent that fails to reach its API.
+- An HTTP rule the daemon refuses makes the run raise `LaunchError`
+  (`step="network"`) before the task is called.
+- The daemon allows every host by default: an allowance restricts nothing until
+  its global policy does; a refusal is what keeps the agent from a host.
 - Rules are scoped to the run's sandbox: never add global rules
   (`client.policy.apply` without `for_sandbox`) from a task.

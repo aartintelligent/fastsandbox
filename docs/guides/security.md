@@ -37,11 +37,11 @@ hosts its kit declares), unless the task turns that off; see
 
 ## Credentials
 
-- **Scoped secrets.** The credentials of an agent are read from the
-  environment of the host and pushed as secrets of its sandbox only: the proxy
-  of the sandbox injects them into the outgoing requests, the sandbox only sees
-  a placeholder, and they go with the sandbox. See
-  [Credentials](../client/credentials.md).
+- **Scoped keys.** The keys of an agent are read from the environment of the
+  host and given to the proxy of its sandbox only: the proxy writes them into
+  the requests to the hosts the kit declares for their service, the sandbox
+  only holds a placeholder, and they go with the sandbox. See
+  [Proxied keys](../client/credentials.md#proxied-keys).
 - **Global secrets.** Secrets stored with `sbx secret set <service>` are
   injected into every sandbox, those of fastsandbox included; a secret pushed
   for one sandbox takes precedence there.

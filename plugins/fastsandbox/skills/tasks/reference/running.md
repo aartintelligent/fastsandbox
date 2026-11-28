@@ -34,7 +34,8 @@ Errors of a run (the sandbox is deleted whatever happens, unless `keep=True`):
 | `TaskError` | no such task, or a misdeclared task: two `WorkspaceDir`, a dependency with a plain parameter, an agent kit that describes no agent |
 | `SandboxTimeoutError` | the function went over the timeout of the task; `after` is the timeout in seconds |
 | `CommandFailedError` | a command run with `check=True` exited non-zero; `exit_code`, `stdout`, `stderr` |
-| `OperationFailedError` | a network rule of the task was not applied |
+| `InvalidSpecError` | the spec of the sandbox breaks a rule: a host that is no pattern, an HTTP rule without methods, a relative path |
+| `LaunchError` | the sandbox failed to start, to take its HTTP rules or its keys; removed unless `keep=True` |
 | `DaemonUnavailableError` | the daemon of Docker Sandboxes cannot be reached |
 | another `SandboxError` | the daemon refused or failed an operation (`NotFoundError`, `ConflictError`…) |
 | any other exception | raised by the function of the task, passed on as it is |

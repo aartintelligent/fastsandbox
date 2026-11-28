@@ -135,13 +135,16 @@ async def test_python_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 
 ## Agent tasks
 
-A task declared with `@app.agent("claude")` runs against the fake daemon with a
-`fake_package(..., agent="claude", artifact=...)` package: set a dummy key in
-the environment (`monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-key")`), and
-the run pushes it as a service secret (`requests_to("POST",
-"/sandbox/{name}/credentials")`) and allows the hosts of the artifact. Test:
+A task declared with `@app.agent("claude")` runs against the fake daemon, its
+kit forged from the published `claude` kit the fake serves, which declares the
+service `anthropic`: set a dummy key in the environment
+(`monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-key")`), and the run gives it to
+the proxy as a custom secret (`requests_to("POST",
+"/sandbox/{name}/credentials")[-1].json()["custom_secrets"]`), the sandbox
+holding its placeholder. A `fake_package(..., agent="claude", artifact=...)`
+declares no service: its key is left out. Test:
 
-- the declaration: `task = app.get_task("fix_bug")`, `task.agent.name`,
+- the declaration: `task = app.get_task("fix_bug")`, `task.agent` (an `Agent`),
   `task.input_schema`, the markers of `task.parameters`, `task.timeout`;
 - the command a prompt would run, from inside a task:
   `agent.command("prompt")` (an `AgentRunner` parameter) does not run it;

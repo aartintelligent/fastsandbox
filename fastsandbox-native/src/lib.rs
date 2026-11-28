@@ -43,8 +43,8 @@ mod _native {
     #[pymodule_export]
     use crate::kit::{
         CompileJob, KitAgent, KitCache, KitCompiler, KitForge, KitPackage, agent_forwarded_env,
-        agent_headless, agent_keys, agents, check_mixin, mcp_mixin, mcp_server, mcp_server_form,
-        parse_descriptor, read_mixin, save_mixin,
+        agent_headless, agent_keys, agents, check_mixin, kit_base, mcp_mixin, mcp_server,
+        mcp_server_form, mixin_from_ref, parse_descriptor, read_mixin, save_mixin,
     };
 
     /// Connects to the daemon, checks its health and its API version.

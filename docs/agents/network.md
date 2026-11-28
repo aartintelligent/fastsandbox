@@ -30,8 +30,12 @@ the answer says whether it is allowed, and which rule decides (see
 - **Line 23**: the rules of the task, combined with `|`: what it needs, and a
   host to keep out.
 - The hosts of the agent's own service, `api.anthropic.com` for Claude Code,
-  are allowed ahead of these rules, so that a narrow set of rules does not cut
-  the agent off. `allow_agent_hosts=False` applies the rules of the task alone.
+  are those its kit declares, allowed from the creation of the sandbox. A
+  refusal of the task that covers the host a key of the agent goes to fails the
+  run before anything is created: it would cut the agent off.
+- The daemon allows every host by default: the allowances restrict nothing
+  until its global policy does, and the refusal is what keeps the agent out of
+  `example.org`.
 - The rules are scoped to the sandbox of the run and go with it: two runs, or
   a run and the rest of the machine, do not see each other's rules.
 
