@@ -49,10 +49,12 @@ if __name__ == "__main__":
   and check nothing until used.
 - **The first sandbox of a kit forges the kit** without the `sbx` CLI: the
   daemon pulls the image of its base kit once, then it takes seconds, and the
-  package is kept in memory. A kit only the CLI resolves (a local kit, a mixin
-  given by reference) needs `KitCache(sbx="sbx")`. A mixin written in Python
-  (`Mixin`) is checked by the rules of the forge as it is made; `Mixin.mcp()`
-  gives Claude Code MCP servers (`McpServer`) without the CLI.
+  package is kept in memory. Kits are named as `sbx create` names them: a name
+  without a slash is an agent. A kit only the CLI builds or resolves (a
+  directory as the base kit, an image or a Git repository as a mixin) needs
+  `KitCache(sbx="sbx")`. A mixin written in Python (`Mixin`) is checked by the
+  rules of the forge as it is made; `Mixin.mcp()` gives Claude Code, Copilot
+  and OpenCode MCP servers (`McpServer`) without the CLI.
 - **Network rules add to the daemon policy**, which may allow everything:
   `sandbox.allow_hosts()` does not block the rest, `deny_hosts()` does block.
   Rules of a sandbox go with it; a global rule (`client.policy.apply_all()`

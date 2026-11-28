@@ -4,26 +4,26 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING
 
 import pytest
 
 import fastsandbox
 from fastsandbox import Kit, KitCache, KitDescriptor, KitPackage, LifecycleStep, Mixin
-from fastsandbox.exceptions import KitForgeError
 from fastsandbox.kits import default_cache_dir
-from fastsandbox.kits.cache import suits
 from fastsandbox.testing import FakeDaemon, fake_package
+
+if TYPE_CHECKING:
+    from tests.conftest import FakeSbx
 
 PULL = ("POST", "/docker/images/create")
 
 
-def tools(index: int) -> Mixin:
+def tools(index: int, *, reference: str | None = None) -> Mixin:
     """A mixin written in Python, told apart by `index`."""
     install = LifecycleStep(command=f"echo {index} > /tmp/tools")
     return Mixin(
-        reference=f"/kits/tools-{index}",
+        reference=reference or f"/kits/tools-{index}",
         descriptor=KitDescriptor.mixin(f"Tools {index}").with_install(install),
     )
 
@@ -35,8 +35,9 @@ async def test_kits_are_forged_once_and_kept_in_memory(
     assert cache.directory is None
     first = await cache.package(client, "shell")
     assert first.dir is None
-    assert await cache.package(client, Kit(base="shell")) is first
-    assert len(daemon.requests_to("POST", "/docker/images/create")) == 1
+    again = await cache.package(client, Kit(base="shell"))
+    assert again.kit_refs == first.kit_refs
+    assert len(daemon.requests_to(*PULL)) == 1
     assert "memory" in repr(cache)
 
 
@@ -44,88 +45,76 @@ async def test_a_directory_keeps_the_packages_for_later_caches(
     client: fastsandbox.Client, daemon: FakeDaemon, tmp_path: Path
 ) -> None:
     forged = await KitCache(tmp_path).package(client, "shell")
-    assert forged.dir == tmp_path / Kit(base="shell").cache_key
+    assert forged.dir is not None
+    assert forged.dir.parent == tmp_path
     again = await KitCache(tmp_path).package(client, "shell")
-    assert again.kit_refs == forged.kit_refs
-    assert len(daemon.requests_to("POST", "/docker/images/create")) == 1
+    assert again.dir == forged.dir
+    assert len(daemon.requests_to(*PULL)) == 1
 
 
-async def test_kits_forged_at_once_into_a_directory_each_get_their_package(
+async def test_a_mixin_changed_is_another_composition(
+    client: fastsandbox.Client, daemon: FakeDaemon, tmp_path: Path
+) -> None:
+    cache = KitCache(tmp_path)
+    before = await cache.package(client, Kit(mixins=(tools(1, reference="/kits/tools"),)))
+    after = await cache.package(client, Kit(mixins=(tools(2, reference="/kits/tools"),)))
+    assert before.dir != after.dir
+    assert len(daemon.requests_to(*PULL)) == 2
+
+
+async def test_kits_forged_at_once_each_get_their_package(
     client: fastsandbox.Client, tmp_path: Path
 ) -> None:
     # The tag of the base holds a dot: the packages are staged apart all the same.
     kits = [Kit(base="docker.io/sbx/shell:1.2", mixins=(tools(index),)) for index in range(6)]
-    cache = KitCache(tmp_path)
-    packages = await asyncio.gather(*(cache.package(client, kit) for kit in kits))
-    for kit, package in zip(kits, packages, strict=True):
-        assert "." not in kit.cache_key
-        kept = KitPackage.open(tmp_path / kit.cache_key)
-        assert kept.kit_refs == package.kit_refs
-        assert kept.kit_refs[1:] == [tools(kits.index(kit)).reference]
+    packages = await asyncio.gather(*(KitCache(tmp_path).package(client, kit) for kit in kits))
+    for index, package in enumerate(packages):
+        assert package.dir is not None
+        assert KitPackage.open(package.dir).kit_refs[1:] == [tools(index).reference]
 
 
-async def test_one_package_directory_is_written_once_for_two_daemons(
-    client: fastsandbox.Client, daemon: FakeDaemon, tmp_path: Path
+async def test_a_composition_is_forged_once_for_callers_at_once(
+    client: fastsandbox.Client, daemon: FakeDaemon
 ) -> None:
-    cache = KitCache(tmp_path)
-    async with FakeDaemon() as other_daemon:
-        other = await fastsandbox.connect(other_daemon.socket_path)
-        first, second = await asyncio.gather(
-            cache.package(client, "shell"), cache.package(other, "shell")
-        )
-        pulls = daemon.requests_to(*PULL) + other_daemon.requests_to(*PULL)
+    cache = KitCache()
+    first, second = await asyncio.gather(
+        cache.package(client, "shell"), cache.package(client, "shell")
+    )
     assert first.kit_refs == second.kit_refs
-    assert len(pulls) == 1
+    assert len(daemon.requests_to(*PULL)) == 1
 
 
 def test_a_cache_serves_one_event_loop_after_another(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("FASTSANDBOX_KIT_CACHE", raising=False)
-    forged: list[Kit] = []
-
-    class Forge:
-        """A forge that refuses every kit, once the other callers wait for it."""
-
-        def __init__(self, client: object) -> None:
-            pass
-
-        async def forge(self, kit: Kit, output: Path | None = None) -> KitPackage:
-            forged.append(kit)
-            await asyncio.sleep(0)
-            raise KitForgeError("refused")
-
-    monkeypatch.setattr("fastsandbox.kits.cache.KitForge", Forge)
     cache = KitCache()
-    client: Any = SimpleNamespace(socket_path=Path("/run/sandboxd.sock"))
 
-    async def forge_twice() -> list[BaseException | KitPackage]:
-        return await asyncio.gather(
-            cache.package(client, "shell"), cache.package(client, "shell"), return_exceptions=True
-        )
+    async def forge() -> int:
+        async with FakeDaemon() as daemon:
+            client = await fastsandbox.connect(daemon.socket_path)
+            await cache.package(client, "shell")
+            return len(daemon.requests_to(*PULL))
 
-    # The callers of each loop wait for one another, in a loop of their own.
-    for _ in range(2):
-        outcomes = asyncio.run(forge_twice())
-        assert [type(outcome) for outcome in outcomes] == [KitForgeError, KitForgeError]
-    assert len(forged) == 4
+    # The second loop takes the package the first one forged: it suits the same daemon.
+    assert [asyncio.run(forge()) for _ in range(2)] == [1, 0]
 
 
-async def test_a_package_written_by_fake_package_is_used_as_it_is(
-    client: fastsandbox.Client, daemon: FakeDaemon, tmp_path: Path
+async def test_a_refreshed_kit_is_forged_again(
+    client: fastsandbox.Client, daemon: FakeDaemon
 ) -> None:
-    written = fake_package(tmp_path / Kit(base="shell").cache_key)
-    assert suits(written, client)
-    package = await KitCache(tmp_path).package(client, "shell")
-    assert package.dir == written.dir
-    assert daemon.requests_to("POST", "/docker/images/create") == []
+    cache = KitCache()
+    await cache.package(client, "shell")
+    await cache.refresh(client, "shell")
+    assert len(daemon.requests_to(*PULL)) == 2
 
 
-async def test_a_package_for_another_sbx_version_is_made_again(
+async def test_a_package_suits_the_daemon_it_was_made_for(
     client: fastsandbox.Client, tmp_path: Path
 ) -> None:
-    stale = fake_package(tmp_path / Kit(base="shell").cache_key, sbx_version="v0.1.0")
-    assert not suits(stale, client)
-    package = await KitCache(tmp_path).package(client, "shell")
-    assert package.compiled_with is None
+    assert fake_package(tmp_path / "compiled").suits(client)
+    assert not fake_package(tmp_path / "stale", sbx_version="v0.1.0").suits(client)
+    forged = await KitCache().package(client, "shell")
+    assert forged.compiled_with is None
+    assert forged.suits(client)
 
 
 def test_the_environment_names_the_directory(
@@ -149,37 +138,34 @@ def test_a_cache_that_compiles_with_the_cli_keeps_its_packages_on_disk(
 
 
 async def test_a_cache_given_the_cli_compiles_into_its_directory(
-    client: fastsandbox.Client, compiled: list[dict[str, Any]], tmp_path: Path
+    client: fastsandbox.Client, daemon: FakeDaemon, fake_sbx: FakeSbx, tmp_path: Path
 ) -> None:
-    kit = Kit(base="shell", mixins=("./kits/tools",), args={"model": "fast"})
-    cache = KitCache(tmp_path, sbx="/opt/sbx", timeout=60)
+    mixin = tools(1).save(tmp_path / "mixins" / "tools")
+    kit = Kit(base="shell", mixins=(mixin.reference,), args={"model": "fast"})
+    cache = KitCache(tmp_path / "kits", sbx=fake_sbx.path, timeout=60)
     package = await cache.package(client, kit)
-    assert package.dir == tmp_path / kit.cache_key
-    assert await cache.package(client, kit) is package
-    assert compiled == [
-        {
-            "sbx": "/opt/sbx",
-            "timeout": 60,
-            "base": "shell",
-            "output": tmp_path / kit.cache_key,
-            "mixins": ("./kits/tools",),
-            "args": {"model": "fast"},
-        }
-    ]
+    assert package.dir is not None
+    assert package.dir.parent == tmp_path / "kits"
+    assert package.compiled_with == client.health.version
+    assert package.kit_refs == ["docker.io/sbx/shell:latest", mixin.reference]
+    again = await cache.package(client, kit)
+    assert again.dir == package.dir
+    [run] = fake_sbx.runs
+    assert (run["base"], run["mixins"], run["args"]) == ("shell", [mixin.reference], kit.args)
+    # The throw-away sandbox of the compilation is gone.
+    assert daemon.sandboxes == {}
 
 
-async def test_a_cache_given_the_cli_compiles_a_package_forged_into_its_directory(
-    client: fastsandbox.Client, compiled: list[dict[str, Any]], tmp_path: Path
+async def test_the_packages_the_cli_compiles_are_kept_apart_from_those_forged(
+    client: fastsandbox.Client, fake_sbx: FakeSbx, tmp_path: Path
 ) -> None:
     forged = await KitCache(tmp_path).package(client, "shell")
+    compiled = await KitCache(tmp_path, sbx=fake_sbx.path).package(client, "shell")
     assert forged.compiled_with is None
-    package = await KitCache(tmp_path, sbx="sbx").package(client, "shell")
-    assert package.compiled_with == client.health.version
-    assert len(compiled) == 1
-    # A cache that forges takes the compiled package as it is.
-    again = await KitCache(tmp_path).package(client, "shell")
-    assert again.compiled_with == client.health.version
-    assert len(compiled) == 1
+    assert compiled.compiled_with == client.health.version
+    assert compiled.dir != forged.dir
+    await KitCache(tmp_path, sbx=fake_sbx.path).refresh(client, "shell")
+    assert len(fake_sbx.runs) == 2
 
 
 async def test_clients_share_the_cache_of_the_process(client: fastsandbox.Client) -> None:

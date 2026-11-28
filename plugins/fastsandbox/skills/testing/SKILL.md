@@ -91,13 +91,12 @@ Two ways:
 2. **Through the environment**, for an application declared as in production
    (`FastSandbox("ci")`, kits of `sbx`): set `DOCKER_SANDBOXES_API`
    (`fastsandbox.SOCKET_ENV`) to the socket of the fake, and
-   either let the kits be forged against the fake, which serves the published
-   `shell` and `claude` kits (`daemon.kits`, a `PublishedKit` each, extended
-   with a kit of one's own), or set `FASTSANDBOX_KIT_CACHE` to a directory
-   where `fake_package` wrote a package under the cache key of each kit used,
-   `Kit(base="shell").cache_key`. The default `sbx_version` of `fake_package`
-   matches the version the fake reports, so the cache uses the package as it
-   is.
+   let the kits be forged against the fake, which serves the published `shell`
+   and `claude` kits (`daemon.kits`, a `PublishedKit` each, extended with a kit
+   of one's own); set `FASTSANDBOX_KIT_CACHE` to a directory of the test, so
+   that the kit cache of the process keeps the packages of that test apart. A
+   package of `fake_package` is given to the task or the application itself,
+   `kit=fake_package(...)`: the cache names its directories itself.
 
 ## A complete test
 
@@ -107,9 +106,9 @@ from pathlib import Path
 import pytest
 
 import fastsandbox
-from fastsandbox import Context, FastSandbox, Kit, Network
+from fastsandbox import Context, FastSandbox, Network
 from fastsandbox.models import ExecOutput
-from fastsandbox.testing import FakeDaemon, fake_package
+from fastsandbox.testing import FakeDaemon
 
 app = FastSandbox("ci")
 
@@ -122,10 +121,8 @@ async def python_version(ctx: Context) -> str:
 
 async def test_python_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     async with FakeDaemon() as daemon:
-        kits = tmp_path / "kits"
-        fake_package(kits / Kit(base="shell").cache_key)
         monkeypatch.setenv(fastsandbox.SOCKET_ENV, str(daemon.socket_path))
-        monkeypatch.setenv("FASTSANDBOX_KIT_CACHE", str(kits))
+        monkeypatch.setenv("FASTSANDBOX_KIT_CACHE", str(tmp_path / "kits"))
         daemon.on_exec(lambda sandbox, cmd: ExecOutput(exit_code=0, stdout="Python 3.14.0\n"))
 
         assert await app.run("python_version") == "Python 3.14.0"

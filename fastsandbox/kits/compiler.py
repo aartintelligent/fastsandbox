@@ -1,19 +1,25 @@
-"""Kits compiled into packages by the `sbx` CLI, run once behind a capturing proxy."""
+"""Kits compiled into packages by the `sbx` CLI, run once behind a capturing proxy.
+
+`docker-sandbox-kit` compiles: it runs `sbx create` against a proxy that captures what the CLI
+sends, then writes the package. This module hands it a composition and a scratch directory.
+"""
 
 from __future__ import annotations
 
+import contextlib
 import os
-import shutil
 import tempfile
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .. import _native
-from .mixins import Mixin
+from .kit import Kit, mixin_args
 from .package import KitPackage
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from ..client import Client
+    from .mixins import Mixin
 
 __all__ = ["KitCompiler"]
 
@@ -21,7 +27,8 @@ __all__ = ["KitCompiler"]
 class KitCompiler:
     """Compiles kits into packages with the `sbx` CLI.
 
-    It runs the CLI once behind a capturing proxy, on a throw-away sandbox.
+    It runs the CLI once behind a capturing proxy, on a throw-away sandbox, which it removes
+    whatever happens.
     """
 
     def __init__(
@@ -43,7 +50,7 @@ class KitCompiler:
         """
         self._client = client
         self._sbx = os.fspath(sbx)
-        self._work_dir = Path(work_dir) if work_dir is not None else None
+        self._work_dir = os.fspath(work_dir) if work_dir is not None else None
         self._timeout = timeout
 
     async def compile(
@@ -56,36 +63,41 @@ class KitCompiler:
     ) -> KitPackage:
         """Compiles a kit into the package directory `output`.
 
-        `base` is `shell`, an agent, a reference or a kit directory, composed with `mixins` and
-        kit `args`. A mixin written in Python is given to the CLI as a directory holding its
-        `spec.yaml`, named after it and removed after the compilation: the CLI lists it under
-        the path of that directory.
+        `base` is the base kit as `sbx create` takes it, composed with `mixins` and kit `args`.
+        A mixin given as text goes to the CLI as it is (`--kit`); a mixin written in Python is
+        written into a directory of the scratch directory, given to the CLI, and removed with
+        it: the package lists it under the path of that directory, as the CLI lists a local
+        kit.
 
         Raises:
             KitCompileError: When the `sbx` CLI cannot compile the kit.
-
+            InvalidKitError: When the crate refuses a mixin written in Python.
+            SandboxTimeoutError: When the compilation runs over the deadline.
         """
-        work = self._work_dir or Path(tempfile.mkdtemp(prefix="fastsandbox-kc-"))
-        written = Path(tempfile.mkdtemp(prefix="fastsandbox-mixins-"))
-        try:
-            dirs = [
-                os.fspath(write_mixin(mixin, written / str(index)))
-                if isinstance(mixin, Mixin)
-                else mixin
-                for index, mixin in enumerate(mixins)
-            ]
-            compiler = _native.KitCompiler(self._sbx, self._client.native, work, self._timeout)
-            native = await compiler.compile(base, output, dirs, dict(args or {}))
-            return KitPackage(native)
-        finally:
-            shutil.rmtree(written, ignore_errors=True)
-            if self._work_dir is None:
-                shutil.rmtree(work, ignore_errors=True)
+        job = compile_job(Kit(base=base, mixins=tuple(mixins), args=dict(args or {})), output)
+        with native_compiler(self._client, self._sbx, self._work_dir, self._timeout) as compiler:
+            return KitPackage(await compiler.compile(job))
 
 
-def write_mixin(mixin: Mixin, parent: Path) -> Path:
-    """Writes the `spec.yaml` of `mixin` into a directory of `parent` named after it."""
-    directory = parent / mixin.name
-    directory.mkdir(parents=True)
-    (directory / "spec.yaml").write_text(mixin.descriptor.to_spec())
-    return directory
+@contextlib.contextmanager
+def native_compiler(
+    client: Client, sbx: str, work_dir: str | None, timeout: float | None
+) -> Iterator[_native.KitCompiler]:
+    """The compiler of the crate that runs `sbx` for the daemon of `client`.
+
+    Its scratch directory is `work_dir`, or a temporary one, removed after it.
+    """
+    if work_dir is not None:
+        yield _native.KitCompiler(sbx, client.native, work_dir, timeout)
+        return
+    with tempfile.TemporaryDirectory(prefix="fastsandbox-kc-") as work:
+        yield _native.KitCompiler(sbx, client.native, work, timeout)
+
+
+def compile_job(kit: Kit, output: str | os.PathLike[str]) -> _native.CompileJob:
+    """The job of the crate that compiles `kit` into the package directory `output`.
+
+    Raises:
+        InvalidKitError: When the crate refuses a mixin written in Python.
+    """
+    return _native.CompileJob(kit.base, os.fspath(output), mixin_args(kit.mixins), dict(kit.args))

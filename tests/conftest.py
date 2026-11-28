@@ -1,13 +1,13 @@
-"""Fixtures: a fake daemon, a client connected to it, kit packages, a stand-in for
-the `sbx` CLI, and an environment where code written for the real daemon runs
-against the fake one."""
+"""Fixtures: a fake daemon, a client connected to it, kit packages, a fake `sbx` CLI,
+and an environment where code written for the real daemon runs against the fake one."""
 
 from __future__ import annotations
 
 import importlib.util
-import os
+import json
 import sys
 from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -15,12 +15,15 @@ from typing import Any
 import pytest
 
 import fastsandbox
-from fastsandbox import FastSandbox, Kit
+from fastsandbox import FastSandbox
 from fastsandbox.models import ExecOutput
 from fastsandbox.testing import FakeDaemon, fake_package
 
 DOCS_SRC = Path(__file__).parent.parent / "docs_src"
 """The examples of the documentation, each tested by `tests/test_docs_src/`."""
+
+SUPPORT = Path(__file__).parent / "support"
+"""The programs the tests run in place of the tools they need."""
 
 CLAUDE_ARTIFACT = {
     "manifest": {"name": "claude", "binary": "claude", "runOptions": ["--yolo"]},
@@ -59,49 +62,36 @@ def make_app(daemon: FakeDaemon, package: fastsandbox.KitPackage) -> Callable[..
     return build
 
 
-@pytest.fixture
-def compiled(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
-    """Stands in for the `sbx` CLI: `KitCompiler` writes a `fake_package()`.
+@dataclass(frozen=True)
+class FakeSbx:
+    """An `sbx` program that plays the CLI for the kit compiler (`tests/support/sbx.py`).
 
-    Each compilation is recorded, with the program, the deadline and the
-    composition it was given.
+    Attributes:
+        path: The program, to give the compiler as its `sbx`.
+        log: Where each run is recorded, one JSON line each.
     """
-    calls: list[dict[str, Any]] = []
 
-    class Compiler:
-        def __init__(
-            self,
-            client: fastsandbox.Client,
-            *,
-            sbx: str | os.PathLike[str] = "sbx",
-            work_dir: str | os.PathLike[str] | None = None,
-            timeout: float | None = None,
-        ) -> None:
-            self.sbx = os.fspath(sbx)
-            self.timeout = timeout
+    path: Path
+    log: Path
 
-        async def compile(
-            self,
-            base: str,
-            output: str | os.PathLike[str],
-            *,
-            mixins: tuple[str, ...] | list[str] = (),
-            args: dict[str, str] | None = None,
-        ) -> fastsandbox.KitPackage:
-            calls.append(
-                {
-                    "sbx": self.sbx,
-                    "timeout": self.timeout,
-                    "base": base,
-                    "output": Path(output),
-                    "mixins": tuple(mixins),
-                    "args": dict(args or {}),
-                }
-            )
-            return fake_package(output)
+    @property
+    def runs(self) -> list[dict[str, Any]]:
+        """What each run was given: the base kit, the mixins, the kit arguments, their specs."""
+        if not self.log.exists():
+            return []
+        return [json.loads(line) for line in self.log.read_text().splitlines()]
 
-    monkeypatch.setattr("fastsandbox.kits.cache.KitCompiler", Compiler)
-    return calls
+
+@pytest.fixture
+def fake_sbx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeSbx:
+    """An `sbx` program the kit compiler runs as it runs the CLI, against the fake daemon."""
+    program = tmp_path / "bin" / "sbx"
+    program.parent.mkdir()
+    program.write_text(f"#!/bin/sh\nexec '{sys.executable}' -I '{SUPPORT / 'sbx.py'}' \"$@\"\n")
+    program.chmod(0o755)
+    log = tmp_path / "sbx.jsonl"
+    monkeypatch.setenv("FAKE_SBX_LOG", str(log))
+    return FakeSbx(program, log)
 
 
 @pytest.fixture
@@ -110,16 +100,14 @@ def fake_environment(
 ) -> FakeDaemon:
     """Points code written for the real daemon at the fake one.
 
-    `DOCKER_SANDBOXES_API` names its socket, and the kit cache already holds
-    packages of the `shell` and `claude` kits, compiled for its `sbx` version:
-    `connect()`, `client.create(kit="shell")` and `FastSandbox()` need no
-    change and no `sbx` CLI. Commands echo their last argument.
+    `DOCKER_SANDBOXES_API` names its socket, and the kit cache of the process
+    keeps its packages in a directory of the test: `connect()`,
+    `client.create(kit="shell")` and `FastSandbox()` need no change and no
+    `sbx` CLI, their kits forged against the published kits of the fake.
+    Commands echo their last argument.
     """
-    cache = tmp_path / "kits"
-    fake_package(cache / Kit(base="shell").cache_key)
-    fake_package(cache / Kit(base="claude").cache_key, agent="claude", artifact=CLAUDE_ARTIFACT)
     monkeypatch.setenv(fastsandbox.SOCKET_ENV, str(daemon.socket_path))
-    monkeypatch.setenv("FASTSANDBOX_KIT_CACHE", str(cache))
+    monkeypatch.setenv("FASTSANDBOX_KIT_CACHE", str(tmp_path / "kits"))
     daemon.on_exec(lambda sandbox, cmd: ExecOutput(exit_code=0, stdout=f"{cmd[-1]}\n"))
     return daemon
 

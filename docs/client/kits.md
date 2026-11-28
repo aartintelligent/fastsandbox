@@ -24,8 +24,18 @@ client, [`client.kits`][fastsandbox.Client.kits], a
 - The package is kept in memory for the process: nothing is written on the
   host. A later process forges it again.
 - `KitCache(directory)`, or `FASTSANDBOX_KIT_CACHE`, keeps the packages in a
-  directory instead, for later processes too. A forged package is used again
-  while the daemon speaks the API it was forged for.
+  directory too, one directory per composition, for later processes.
+- A composition is its base kit, its arguments and its mixins, the text of the
+  `spec.yaml` of a mixin directory and the descriptor of a mixin written in
+  Python included: a mixin changed is forged again. A package is used again
+  while it suits the daemon ([`KitPackage.suits()`][fastsandbox.KitPackage.suits]):
+  one forged by this version of fastsandbox for the API the daemon speaks.
+- A composition is made once at a time, whatever the callers and their event
+  loops; [`refresh()`][fastsandbox.KitCache.refresh] makes it again, for a
+  base kit of a registry that moved since.
+
+`docker-sandbox-kit` keeps the packages: the cache only chooses where, and
+whether they are forged or compiled.
 
 ```python title="docs_src/client/kits.py" hl_lines="7 11"
 --8<-- "docs_src/client/kits.py"
@@ -37,10 +47,11 @@ kit, made now unless kept; given a package, it returns it as it is.
 ### Compiling with the CLI
 
 The forge rebuilds published kits and reads mixins from their directories. A
-kit only the CLI resolves raises
-[`KitForgeError`][fastsandbox.exceptions.KitForgeError]: the directory of a
-local base kit, or a mixin given by reference. A cache given the `sbx` program
-compiles kits with it instead:
+base kit only the CLI builds, a directory or a Git repository, raises
+[`KitForgeError`][fastsandbox.exceptions.KitForgeError]; a mixin only the CLI
+resolves, an image, a ZIP file or a Git repository, raises
+[`InvalidKitError`][fastsandbox.exceptions.InvalidKitError]. A cache given the
+`sbx` program compiles kits with it instead:
 
 ```python
 from fastsandbox import KitCache
@@ -54,9 +65,10 @@ The CLI runs `sbx create` once, on a throw-away sandbox, behind a proxy that
 captures what it sends. It can take a few minutes for an agent kit; the kit
 images it pulls stay on the daemon, as the cache of the next sandboxes. Such a
 cache keeps its packages in `~/.cache/fastsandbox/kits`, or under
-`$XDG_CACHE_HOME`, unless given a directory, and compiles a package again when
-the daemon runs another `sbx` version, or when the package of its directory
-was forged. To compile ahead of time, from a shell or a deployment script:
+`$XDG_CACHE_HOME`, unless given a directory, apart from the packages forged
+there, and compiles a package again when the daemon runs another `sbx`
+version, or when a mixin changed. To compile ahead of time, from a shell or a
+deployment script:
 
 ```sh
 fastsandbox kits compile claude
@@ -66,13 +78,19 @@ fastsandbox kits compile claude --mixin ./kits/my-mixin --arg model=claude-haiku
 ## Compositions
 
 A [`Kit`][fastsandbox.Kit] composes a `base` kit with `mixins`, in order, and
-kit `args`, as `sbx create --kit-arg` takes them. The base is an agent or
-`shell`, a published kit reference, or, for the CLI only, the directory of a
-local kit, given as a path (`./kits/my-kit`): a bare name, `shell` or
-`claude`, is always the published kit. A mixin is a directory, whose
-`spec.yaml` the forge reads when it is written in the JSON subset of YAML, or
-a mixin [written in Python](#mixins-written-in-python). Each composition is
-kept apart, under its [`cache_key`][fastsandbox.Kit.cache_key].
+kit `args`, as `sbx create --kit-arg` takes them. Its kits are named as
+`sbx create` names them, and `docker-sandbox-kit` reads them as the CLI does,
+by rules its audit measured on the CLI:
+
+| Text | As the base kit | As a mixin |
+|---|---|---|
+| a name without a slash: `claude`, `tools` | an agent `sbx` knows, whatever the working directory holds; any other name is refused | a directory of the working directory; refused when there is none |
+| a path written as one: `./kit`, `../kit`, `/srv/kit`, `~/kit` | a directory, which only the CLI builds | a directory, whose `spec.yaml` the forge reads |
+| a name with a slash: `ghcr.io/acme/kit:1`, or `oci://…` | a published image, which the forge rebuilds | an image, which only the CLI resolves |
+| `git+https://…`, `git+ssh://…` | a Git repository, which only the CLI builds | a Git repository, which only the CLI resolves |
+
+A mixin may also be [written in Python](#mixins-written-in-python). The forge
+reads a `spec.yaml` written in the JSON subset of YAML.
 
 ```python
 from fastsandbox import Kit
@@ -84,12 +102,14 @@ sandbox = await client.create(kit=kit)
 The forge gives the arguments to the base kit, and checks them as the CLI
 does: an argument the kit does not declare, or a value it refuses, raises
 [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError] before anything
-is created, as does a mixin it cannot take. As the CLI, an argument may name
-its kit, `claude.model=…` for the base kit `claude`; a mixin declares none. A
-path to no directory, for
-the base or a mixin, raises
-[`HostFileError`][fastsandbox.exceptions.HostFileError]. [`KitForge`][fastsandbox.KitForge]
-forges without the cache, in memory or into a directory of one's choice;
+is created, as does a mixin it cannot take, or a kit not named as the CLI
+names one. As the CLI, an argument may name its kit, `claude.model=…` for the
+base kit `claude`; a mixin declares none. A mixin directory that cannot be read
+raises [`HostFileError`][fastsandbox.exceptions.HostFileError].
+[`KitForge`][fastsandbox.KitForge] forges without the cache, in memory or into
+a directory of one's choice, and [`check(kit)`][fastsandbox.KitForge.check]
+checks a kit before anything is pulled: its base kit, the arguments that name
+it, and the kit policy of the daemon;
 [`KitCompiler`][fastsandbox.KitCompiler] compiles with the CLI, and raises
 [`KitCompileError`][fastsandbox.exceptions.KitCompileError] when the CLI
 cannot.
@@ -131,16 +151,17 @@ takes it as it takes a directory:
   is written, not when a sandbox is created from it.
 - The reference is a path, as the CLI lists a local kit, whose last part names
   the mixin: the kit list of the sandbox shows it. The daemon finds the mixin
-  by its image, so the path need not exist. A cache given the CLI writes the
-  mixin into a directory named after it, for the CLI, which lists the mixin
-  under that directory.
+  by its image, so the path need not exist. The compiler writes the mixin into
+  a directory of its own named after it, for the CLI, which lists the mixin
+  under that directory; [`Mixin.save(dir)`][fastsandbox.Mixin.save] writes it
+  into a directory of one's choice, as the CLI reads a local kit.
 
 ### MCP servers for the agent
 
 [`Mixin.mcp(agent, *servers)`][fastsandbox.Mixin.mcp] is a mixin the crate
 builds: it registers [`McpServer`][fastsandbox.McpServer]s in the
 configuration of the agent when the sandbox is created, `claude mcp add` for
-Claude Code, the one agent it has an adapter for, and allows their hosts. A
+Claude Code, and the same for Copilot and OpenCode, and allows their hosts. A
 server of the host ([`McpServer.host(name, port)`][fastsandbox.McpServer.host])
 is reached from the sandbox at `host.docker.internal`, with a bearer token the
 creation request gives:
@@ -167,7 +188,8 @@ holds none. It records:
   the daemon receives for them;
 - `dir`, its directory, `None` for a package held in memory;
 - `compiled_with`, the `sbx` version that compiled it, `None` for a forged
-  package, and `compiled_api`, the daemon API it was written for;
+  package, and `compiled_api`, the daemon API it was written for, which
+  [`suits(client)`][fastsandbox.KitPackage.suits] compares with the daemon;
 - `images`, the image archives of the kits, which
   [`load_images(client)`][fastsandbox.KitPackage.load_images] loads into the
   daemon; those of a package held in memory have no path;
@@ -179,6 +201,8 @@ holds none. It records:
 [`request(name)`][fastsandbox.KitPackage.request] gives the creation request
 of a sandbox of the kit, which [`create_with(client, request)`][fastsandbox.KitPackage.create_with]
 creates once adjusted, loading the images first; `client.create()` does both.
+[`save(dir)`][fastsandbox.KitPackage.save] writes a package, one held in
+memory included, into a directory.
 
 ## Kits added to a running sandbox
 

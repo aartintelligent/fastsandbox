@@ -21,13 +21,12 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from fastsandbox import Kit, KitCache, KitPackage
-from fastsandbox.exceptions import KitPackageError
+from fastsandbox import Kit, KitCache
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from fastsandbox import Client
+    from fastsandbox import Client, KitPackage
 
 __all__ = ["package"]
 
@@ -44,8 +43,8 @@ async def package(
 
     Args:
         client: The client of the daemon the package is for.
-        base: The base kit: `shell`, an agent or a published reference; a kit
-            directory needs `sbx`.
+        base: The base kit, as `sbx create` takes it: `shell`, an agent or an
+            image; a kit directory or a Git repository needs `sbx`.
         mixins: Directories of mixin kits composed on top of the base, in
             order; a composition is kept apart from its base kit.
         args: Kit arguments (`name=value` for every kit, `kit.name=value` for
@@ -53,28 +52,22 @@ async def package(
         sbx: Compiles the kit with the `sbx` CLI instead of forging it.
 
     Raises:
-        KitForgeError: When only the `sbx` CLI resolves the kit, and `sbx` is not set.
-        InvalidKitError: When the forge refuses a mixin, an argument the kit
-            does not declare or a value its pattern refuses.
+        KitForgeError: When only the `sbx` CLI builds the kit, and `sbx` is not set.
+        InvalidKitError: When a kit is not named as the CLI names one, or the
+            forge refuses a mixin, an argument the kit does not declare or a
+            value its pattern refuses.
         KitCompileError: When the `sbx` CLI cannot compile the kit.
     """
     kit = _kit(base, mixins, args)
     if not sbx:
         print(f"forging the {kit.label} kit without the sbx CLI", file=sys.stderr)
         return await client.package(kit)
-    cache = KitCache(sbx="sbx")
-    try:
-        directory = cache.directory or Path()
-        cached = KitPackage.open(directory / kit.cache_key)
-        fresh = cached.compiled_with == client.health.version
-    except KitPackageError:
-        fresh = False
-    if not fresh:
-        print(
-            f"compiling the {kit.label} kit with the sbx CLI (first run only, it can take a while)",
-            file=sys.stderr,
-        )
-    return await cache.package(client, kit)
+    print(
+        f"compiling the {kit.label} kit with the sbx CLI, unless the cache holds it (the first"
+        " run can take a while)",
+        file=sys.stderr,
+    )
+    return await KitCache(sbx="sbx").package(client, kit)
 
 
 def _kit(

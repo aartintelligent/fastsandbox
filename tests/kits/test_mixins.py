@@ -6,15 +6,18 @@ import asyncio
 import json
 import os
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 
 import pytest
 
 import fastsandbox
-from fastsandbox import Kit, KitCompiler, KitDescriptor, KitForge, LifecycleStep, Mixin, _native
+from fastsandbox import Kit, KitCompiler, KitDescriptor, KitForge, LifecycleStep, Mixin
 from fastsandbox.exceptions import HostFileError, InvalidKitError
 from fastsandbox.kits import GATEWAY_ENV, LifecycleCapability, NetworkCapability
-from fastsandbox.testing import fake_package
+from fastsandbox.testing import FakeDaemon
+
+if TYPE_CHECKING:
+    from tests.conftest import FakeSbx
 
 ACME = (
     KitDescriptor.mixin("Acme")
@@ -164,38 +167,29 @@ async def test_written_mixins_are_forged_in_order_with_those_of_directories(
     assert package.kit_refs[1:] == ["/kits/acme-tools", os.fspath(directory.resolve())]
 
 
-def test_each_written_mixin_is_kept_apart() -> None:
-    first = Mixin(reference="/kits/acme-tools", descriptor=ACME)
-    second = Mixin(reference="/kits/acme-tools", descriptor=ACME.with_version("2.0.0"))
-    keys = {Kit(mixins=(mixin,)).cache_key for mixin in (first, second)}
-    assert len(keys) == 2
-    assert Kit(mixins=(first,)).cache_key == Kit(mixins=(first,)).cache_key
+def test_a_mixin_written_in_python_is_saved_as_the_cli_reads_a_local_kit(tmp_path: Path) -> None:
+    acme = Mixin(reference="/kits/acme-tools", descriptor=ACME)
+    assert acme.to_json() == {"reference": "/kits/acme-tools", "descriptor": ACME.to_json()}
+    saved = acme.save(tmp_path / "acme-tools")
+    assert saved.reference == str((tmp_path / "acme-tools").resolve())
+    assert saved.name == "acme-tools"
+    assert saved.descriptor == ACME
+    assert KitDescriptor.read(tmp_path / "acme-tools" / "spec.yaml") == ACME
+    assert Mixin.read(tmp_path / "acme-tools") == saved
 
 
 async def test_the_cli_is_given_written_mixins_as_directories(
-    client: fastsandbox.Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    client: fastsandbox.Client, daemon: FakeDaemon, fake_sbx: FakeSbx, tmp_path: Path
 ) -> None:
-    given: list[tuple[str, str]] = []
-
-    class Compiler:
-        def __init__(self, sbx: str, native: Any, work: Path, timeout: float | None) -> None:
-            pass
-
-        async def compile(
-            self, base: str, output: Path, mixins: list[str], args: dict[str, str]
-        ) -> _native.KitPackage:
-            for mixin in mixins:
-                spec = Path(mixin) / "spec.yaml"
-                given.append((mixin, spec.read_text() if spec.is_file() else ""))
-            fake_package(output)
-            return _native.KitPackage.open(output)
-
-    monkeypatch.setattr(_native, "KitCompiler", Compiler)
     acme = Mixin(reference="/kits/acme-tools", descriptor=ACME)
-    await KitCompiler(client).compile("shell", tmp_path / "out", mixins=[acme, "./kits/other"])
-    (written, spec), (other, _) = given
-    assert Path(written).name == "acme-tools"
-    assert KitDescriptor.parse(spec) == ACME
+    compiler = KitCompiler(client, sbx=fake_sbx.path)
+    package = await compiler.compile("shell", tmp_path / "out", mixins=[acme, "./kits/other"])
+    [run] = fake_sbx.runs
+    # The mixins given as text come first, then those written in Python.
+    other, written = run["mixins"]
     assert other == "./kits/other"
+    assert Path(written).name == "acme-tools"
+    assert KitDescriptor.parse(run["specs"][written]) == ACME
+    assert package.kit_refs[1:] == [other, written]
     # The directory written for the CLI goes with the compilation.
     assert not await asyncio.to_thread(Path(written).exists)

@@ -10,7 +10,6 @@ import pytest
 import fastsandbox
 from fastsandbox import Kit, KitForge, KitPackage
 from fastsandbox.exceptions import (
-    HostFileError,
     InvalidKitError,
     KitForgeError,
     OperationFailedError,
@@ -117,33 +116,53 @@ async def test_an_argument_the_kit_does_not_declare_is_refused(client: fastsandb
     assert "model" in refused.value.message
 
 
-async def test_kits_only_the_cli_resolves_say_so(
-    client: fastsandbox.Client, tmp_path: Path
-) -> None:
+async def test_kits_only_the_cli_builds_say_so(client: fastsandbox.Client, tmp_path: Path) -> None:
     local = tmp_path / "local-kit"
     local.mkdir()
-    with pytest.raises(KitForgeError, match='KitCache\\(sbx="sbx"\\)'):
-        await KitForge(client).forge(str(local))
-    with pytest.raises(KitForgeError, match="not a directory"):
-        await KitForge(client).forge(Kit(base="shell", mixins=("docker.io/acme/mixin:1",)))
+    for base in (str(local), "git+https://github.com/acme/kit.git"):
+        with pytest.raises(KitForgeError, match="the sbx CLI builds"):
+            await KitForge(client).forge(base)
+    for mixin_text in ("docker.io/acme/mixin:1", "git+https://github.com/acme/mixin.git"):
+        with pytest.raises(InvalidKitError, match="the sbx CLI resolves"):
+            await KitForge(client).forge(Kit(base="shell", mixins=(mixin_text,)))
 
 
-async def test_a_bare_name_is_the_published_kit_whatever_the_working_directory_holds(
+async def test_a_name_without_a_slash_is_an_agent_whatever_the_working_directory_holds(
     client: fastsandbox.Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / "shell").mkdir()
     monkeypatch.chdir(tmp_path)
     package = await KitForge(client).forge("shell")
     assert package.kit_refs[0].startswith("docker.io/sbx/shell@sha256:")
+    with pytest.raises(InvalidKitError, match="unknown agent") as unknown:
+        await KitForge(client).forge("acme")
+    assert unknown.value.kit == "acme"
 
 
-async def test_a_path_to_no_directory_says_so(client: fastsandbox.Client, tmp_path: Path) -> None:
-    missing = tmp_path / "missing"
-    with pytest.raises(HostFileError) as base:
-        await KitForge(client).forge(str(missing))
-    assert base.value.path == str(missing)
-    with pytest.raises(HostFileError):
-        await KitForge(client).forge(Kit(base="shell", mixins=("./missing-mixin",)))
+async def test_a_mixin_is_read_from_its_directory_as_the_cli_reads_it(
+    client: fastsandbox.Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mixin(tmp_path / "tools")
+    monkeypatch.chdir(tmp_path)
+    # A text without a slash names a directory of the working directory.
+    package = await KitForge(client).forge(Kit(base="shell", mixins=("tools",)))
+    assert package.kit_refs[1:] == [str((tmp_path / "tools").resolve())]
+    with pytest.raises(InvalidKitError, match="neither a path that exists nor an image"):
+        await KitForge(client).forge(Kit(base="shell", mixins=("missing",)))
+    with pytest.raises(InvalidKitError, match="not a directory"):
+        await KitForge(client).forge(Kit(base="shell", mixins=("./missing",)))
+
+
+async def test_a_kit_is_checked_before_it_is_forged(
+    client: fastsandbox.Client, daemon: FakeDaemon
+) -> None:
+    await KitForge(client).check(Kit(base="claude", args={"claude.model": "fast"}))
+    with pytest.raises(InvalidKitError, match="no kit named codex is composed"):
+        await KitForge(client).check(Kit(base="claude", args={"codex.model": "fast"}))
+    daemon.settings["kit.requireSignature"] = True
+    with pytest.raises(KitForgeError, match="signed kits"):
+        await KitForge(client).check("shell")
+    assert daemon.requests_to("POST", "/docker/images/create") == []
 
 
 async def test_the_kit_policy_of_the_daemon_is_followed(
