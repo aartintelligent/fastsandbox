@@ -26,6 +26,10 @@ fastsandbox run docs_src/tasks/host_paths.py inventory --repo . --data ~/dataset
 
 - A task has at most one `WorkspaceDir`: a run with two raises
   [`TaskError`][fastsandbox.exceptions.TaskError].
+- The daemon mounts further directories only beside a workspace: a run that
+  mounts a `Mounted` input without a `WorkspaceDir` raises `TaskError` before
+  any sandbox is created. A task that only reads data takes a workspace for
+  what it writes, or copies the data in with `Uploaded`.
 - The paths are expanded (`~`) and resolved to absolute paths on the host
   before they are mounted or copied.
 - The parameter keeps the value the caller gave: a relative path such as `.`

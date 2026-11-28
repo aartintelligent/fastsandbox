@@ -55,9 +55,7 @@ The application connects to the daemon of the current user, through the socket
 - `kits=` gives the [`KitCache`][fastsandbox.KitCache] the kits come from,
   instead of the one of the process: one that keeps them in a directory, or
   one that compiles them with the `sbx` CLI (`KitCache(sbx="sbx")`). A cache
-  that compiles launches each sandbox from the package it compiled, whose
-  agent gets no key from the environment (see
-  [Agents](agents.md#keys)).
+  that compiles launches each sandbox from the package it compiled.
 
 That is also how tests point an application at the fake daemon: see
 [Testing](../guides/testing.md).

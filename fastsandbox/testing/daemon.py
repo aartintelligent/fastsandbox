@@ -429,6 +429,9 @@ class FakeDaemon:
         name = body.get("name", "")
         if name in self.sandboxes:
             return _message(409, f'sandbox "{name}" already exists')
+        if body.get("additional_workspaces") and not body.get("workspace"):
+            # As the daemon answers, before anything is created.
+            return _message(400, "additional_workspaces requires a primary workspace")
         sandbox = {
             "id": str(uuid.uuid4()),
             "name": name,

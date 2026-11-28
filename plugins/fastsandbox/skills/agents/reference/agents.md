@@ -27,15 +27,14 @@ Model provider keys (`docker-agent`, `opencode`), each given when set:
 `NEBIUS_API_KEY`, `XAI_API_KEY`.
 
 The sandbox of each run is launched from a spec that names the keys of the
-agent (`SandboxSpec.with_agent_keys()`, each optional); every key found in the
+agent (`Agent.keys`, each optional); every key found in the
 environment goes to the proxy of that sandbox only (`ProxiedKey`): the sandbox
 holds a placeholder in the variable, the proxy writes the key in the requests
 to the hosts the kit declares for its service, and it goes with the sandbox,
 whatever the daemon authorizes. A key whose service no kit declares is left
-out. Only a kit named after its agent (`"claude"`, `Kit(base="claude", ...)`)
-gets the keys: an image (`docker.io/sbx/claude:latest`), a `KitPackage`, or a
-cache that compiles (`KitCache(sbx="sbx")`) gets none, and
-`ctx.lease.report.keys` is then empty. Nothing set: the credential the daemon
+out, whatever the kit of the task (the agent's own, an image, a `KitPackage`, a
+kit the CLI compiles); `ctx.lease.report.keys` says where each went. Nothing
+set: the credential the daemon
 holds for the kit applies, a
 subscription or a secret stored with `sbx secret set`; one it withholds gets
 nothing from the proxy, and the run logs a warning naming it on the logger of

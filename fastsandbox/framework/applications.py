@@ -177,7 +177,7 @@ class FastSandbox:
         agent: Agent | str,
         *,
         name: str | None = None,
-        kit: Kit | str | None = None,
+        kit: Kit | KitPackage | str | None = None,
         network: Network | None = None,
         mcp: Sequence[McpServer] = (),
         timeout: float | str | timedelta | None = None,
@@ -195,9 +195,9 @@ class FastSandbox:
 
         The keys of the agent are read from the environment (e.g. `ANTHROPIC_API_KEY`), as its
         profile names them (`Agent.keys`), and given to the proxy of its sandbox only: the
-        sandbox holds a placeholder. They go with a kit named after the agent, composed or
-        not; a kit given as an image or a package, or made by a cache that compiles, gets
-        none, and the credential the daemon holds applies.
+        sandbox holds a placeholder. They do whatever the kit: the agent's own, composed or
+        not, an image, a package or a kit the CLI compiles; a key whose service no kit of the
+        sandbox declares is left out.
 
         Args:
             agent: The agent.

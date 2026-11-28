@@ -50,10 +50,9 @@ placeholder.
   stored with `sbx secret set`). A credential the daemon withholds gets nothing
   from the proxy: the run logs a warning naming it on `fastsandbox.task.<name>`.
   `ctx.lease.report.keys` / `keys_left_out` say what went where.
-- **Keys need the agent's kit by its name** (`"claude"`, or
-  `Kit(base="claude", ...)` with mixins and arguments). A kit given as an image
-  (`docker.io/sbx/claude:latest`) or a `KitPackage`, or an application whose
-  cache compiles (`KitCache(sbx="sbx")`), gets no key from the environment.
+- **The keys follow the agent, whatever its kit**: the agent's own, an image,
+  a `KitPackage` or a kit the CLI compiles; a key whose service no kit of the
+  sandbox declares is left out.
 - **`kiro` is the exception**: `sbx` has no service for it, so `KIRO_API_KEY`
   is set in the sandbox as an environment variable, and its value is visible
   inside it.
