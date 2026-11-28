@@ -33,7 +33,7 @@ from pydantic import TypeAdapter
 
 from ..client import Client, connect
 from ..exceptions import SandboxTimeoutError, TaskError
-from ..kits import Agent, Kit, KitCache, KitPackage
+from ..kits import Agent, Kit, KitCache, KitPackage, McpServer
 from ..utils import as_coroutine, parse_timeout, unique_name
 from .agents import AgentRunner, coding_agent
 from .context import Context
@@ -43,7 +43,7 @@ from .runs import report_withheld, run_sandbox, upload
 from .tasks import Task
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+    from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
     from datetime import timedelta
 
     from ..types import Lifespan, ProgressHandler
@@ -166,6 +166,7 @@ class FastSandbox:
                 description=description,
                 max_concurrency=max_concurrency,
                 agent=None,
+                mcp=(),
             )
 
         return register(fn) if fn is not None else register
@@ -177,6 +178,7 @@ class FastSandbox:
         name: str | None = None,
         kit: Kit | str | None = None,
         network: Network | None = None,
+        mcp: Sequence[McpServer] = (),
         timeout: float | str | timedelta | None = None,
         env: Mapping[str, str] | None = None,
         cpus: int | None = None,
@@ -199,6 +201,9 @@ class FastSandbox:
             name: The name of the task; the name of the function by default.
             kit: The kit, the agent's own by default, e.g. composed with mixins.
             network: The network rules of its sandbox.
+            mcp: MCP servers registered in the agent, for `claude`, `copilot` and
+                `opencode`; the token of a server of the host is drawn for each run, and
+                `ctx.mcp_token(name)` gives it to the task.
             timeout: The deadline of a run.
             env: Environment variables of its sandbox.
             cpus: Number of virtual CPUs.
@@ -226,6 +231,7 @@ class FastSandbox:
                 description=description,
                 max_concurrency=max_concurrency,
                 agent=coding,
+                mcp=tuple(mcp),
             )
 
         return register
@@ -246,6 +252,7 @@ class FastSandbox:
         description: str | None,
         max_concurrency: int | None,
         agent: Agent | None,
+        mcp: tuple[McpServer, ...],
     ) -> Task:
         """Builds and registers a task."""
         task_name = name or fn.__name__
@@ -272,6 +279,7 @@ class FastSandbox:
             memory=memory,
             keep=keep,
             agent=agent,
+            mcp=mcp,
             parameters=parameters,
             input_model=get_input_model(task_name, fn, parameters),
             output=output,
@@ -398,7 +406,7 @@ class FastSandbox:
                 self,
                 task,
                 client,
-                lease.sandbox,
+                lease,
                 agent,
                 state,
                 asyncio.get_running_loop(),

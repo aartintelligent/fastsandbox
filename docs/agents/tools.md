@@ -2,41 +2,43 @@
 
 An agent in a sandbox reaches MCP servers in one of two ways:
 
-- **Given by a mixin**: a mixin of its kit registers the servers in the
+- **Registered in the agent**: the servers of the task are registered in the
   configuration of the agent, inside the sandbox, when the sandbox is created.
   Nothing is registered with the daemon or written on the host, and the `sbx`
   CLI is not needed. Claude Code, Copilot and OpenCode, for now.
 - **Through the MCP gateway** of its sandbox: servers registered on the host
   with the `sbx` CLI, which a task loads into the gateway of its sandbox.
 
-## A server given by a mixin
+## A server of the task
 
-[`Mixin.mcp(agent, *servers)`][fastsandbox.Mixin.mcp] makes the mixin that
-registers [`McpServer`][fastsandbox.McpServer]s in the agent, and a task
-composes it with the kit of its agent:
+`@app.agent(..., mcp=[...])` registers [`McpServer`][fastsandbox.McpServer]s
+in the agent of the sandbox of each run, and
+[`ctx.mcp_token(name)`][fastsandbox.Context.mcp_token] gives the task the token
+of a server of the host, drawn for that run:
 
-```python title="docs_src/agents/mcp_mixin.py" hl_lines="8 9 16 17"
+```python title="docs_src/agents/mcp_mixin.py" hl_lines="9 21 24"
 --8<-- "docs_src/agents/mcp_mixin.py"
 ```
 
 - **Line 9**: [`McpServer.host(name, port)`][fastsandbox.McpServer.host] is a
   server that a program of the host serves on a port of its loopback, in any
-  language. The sandbox reaches it at `http://host.docker.internal:<port>/mcp`,
-  over streamable HTTP.
-- **Line 16**: the mixin registers the server in Claude Code when the sandbox
-  is created (`claude mcp add`, as the user `agent`), and allows its host.
-  [`Mixin.mcp`][fastsandbox.Mixin.mcp] raises
-  [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError] for an agent
-  other than `claude`, `copilot` or `opencode`, a name or a URL it cannot
-  register, or two servers of the same name. For copilot and opencode, the
-  mixin writes the servers into the configuration file of the agent instead.
-- **Lines 8 and 17**: the server takes a bearer token, which the creation
-  request gives in the variable the server names,
-  `DOCKER_SANDBOX_MCP_<NAME>_TOKEN`:
-  [`tools.env(TOKEN)`][fastsandbox.McpServer.env] is that variable. The proxy
-  rewrites no request to the host, so the sandbox holds the token: make it
-  random, as here, and have the server refuse any other. The token is not part
-  of the mixin, so one kit serves sandboxes with tokens of their own.
+  language, here this one. The sandbox reaches it at
+  `http://host.docker.internal:<port>/mcp`, over streamable HTTP.
+- **Line 21**: the sandbox of each run is launched with the server registered
+  in Claude Code (`claude mcp add`, as the user `agent`, at its creation) and
+  its host allowed, by a mixin `docker-sandbox-kit` builds,
+  `/kits/docker-sandbox-mcp-claude`. An agent other than `claude`, `copilot` or
+  `opencode`, a name or a URL the crate cannot register, or two servers of the
+  same name, fail the run with
+  [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError] or
+  [`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError] before anything
+  is created.
+- **Line 24**: the token of the server, 32 random bytes drawn at the launch of
+  the sandbox, which the sandbox holds in the variable the server names,
+  `DOCKER_SANDBOX_MCP_<NAME>_TOKEN`. The proxy rewrites no request to the host,
+  so the token is what tells this run apart from any other process: the server
+  accepts the tokens of the runs, here kept in the state of the lifespan, and
+  refuses any other.
 
 The proxy of the sandbox forwards the requests to the loopback of the host,
 which names `localhost:<port>` in their `Host` header: a server bound to
@@ -49,9 +51,9 @@ A remote server, which the agent calls itself, is
 [`McpServer.remote(name, url)`][fastsandbox.McpServer.remote]; behind a token,
 [`with_bearer_env(env)`][fastsandbox.McpServer.with_bearer_env] sends the
 content of the variable `env` of the sandbox as its bearer. For a key the
-sandbox must not hold, give the sandbox a
-[`CustomSecret`][fastsandbox.models.CustomSecret] for the host of the server whose
-`env_name` is that variable: the variable holds its placeholder, which the
+sandbox must not hold, give it as a key of the spec, or a
+[`ProxiedKey`](../client/credentials.md#proxied-keys) for the host of the
+server whose variable is `env`: the variable holds its placeholder, which the
 proxy replaces with the key.
 
 A server the agent starts inside the sandbox, as the user `agent`, and speaks to
@@ -67,9 +69,13 @@ Each server has the JSON form of `docker-sandbox-kit`,
 "docs-tools", "port": 47813}`), which
 [`McpServer.from_json()`][fastsandbox.McpServer.from_json] reads back.
 
-The client creates such a sandbox the same way:
-`client.create(kit=Kit(base="claude", mixins=(Mixin.mcp("claude", tools),)), env=tools.env(token))`.
-The mixin is one of the [mixins written in Python](../client/kits.md#mixins-written-in-python).
+With the client, a [sandbox spec](../client/blueprint.md) registers them
+(`SandboxSpec.with_mcp(server)`, the token in `lease.mcp_token(name)`), and
+[`Mixin.mcp(agent, *servers)`][fastsandbox.Mixin.mcp] is the mixin itself, to
+compose in a `Kit`: one of the
+[mixins written in Python](../client/kits.md#mixins-written-in-python), whose
+tokens the creation request gives
+([`server.env(token)`][fastsandbox.McpServer.env]).
 
 ## A server of the MCP gateway
 

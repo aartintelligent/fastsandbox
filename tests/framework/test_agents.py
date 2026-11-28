@@ -9,10 +9,13 @@ import pytest
 
 from fastsandbox import (
     AgentRunner,
+    Context,
     FastSandbox,
     KitPackage,
+    McpServer,
     Network,
 )
+from fastsandbox.exceptions import TaskError
 from fastsandbox.testing import FakeDaemon, Request, Response
 
 
@@ -105,3 +108,28 @@ async def test_a_credential_withheld_at_creation_is_reported(
     [warning] = warnings_of(caplog, "fix")
     assert "the daemon withholds the credentials anthropic" in warning
     assert "unless a key of the environment is given in their place" in warning
+
+
+async def test_an_agent_task_gives_its_agent_mcp_servers_and_their_tokens(
+    daemon: FakeDaemon, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    tools = McpServer.host("tools", 47813)
+    app = FastSandbox("ci", socket=str(daemon.socket_path))
+    tokens: list[str] = []
+
+    @app.agent("claude", mcp=[tools])
+    async def review(ctx: Context) -> None:
+        tokens.append(ctx.mcp_token("tools"))
+        with pytest.raises(TaskError, match="servers of the host are tools"):
+            ctx.mcp_token("docs")
+        assert ctx.lease.report.mcp[0].agent == "claude"
+
+    assert app.get_task("review").mcp == (tools,)
+    await app.run("review")
+    await app.run("review")
+    created = [request.json() for request in daemon.requests_to("POST", "/sandbox")]
+    assert all(body["kits"][-1] == "/kits/docker-sandbox-mcp-claude" for body in created)
+    # Each run draws a token of its own, which its sandbox holds.
+    assert [body["environment"][tools.token_env] for body in created] == tokens
+    assert len(set(tokens)) == 2

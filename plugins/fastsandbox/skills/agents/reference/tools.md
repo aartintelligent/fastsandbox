@@ -4,16 +4,24 @@ Full page: https://aartintelligent.github.io/fastsandbox/agents/tools/
 
 An agent reaches MCP servers in one of two ways:
 
-- **Given by a mixin** (Claude Code, Copilot and OpenCode, for now): `Mixin.mcp("claude", *servers)`
-  registers the servers in the configuration of the agent when the sandbox is
-  created (`claude mcp add`, inside the sandbox) and allows their hosts.
-  Nothing is registered with the daemon or written on the host; the `sbx` CLI
-  is not needed. Prefer it.
+- **Registered in the agent** (Claude Code, Copilot and OpenCode, for now):
+  `@app.agent("claude", mcp=[server, ...])` registers the servers in the
+  configuration of the agent when the sandbox of each run is created
+  (`claude mcp add`, inside the sandbox) and allows their hosts;
+  `ctx.mcp_token(name)` is the token of a server of the host, drawn for that
+  run, which the server is to check. Nothing is registered with the daemon or
+  written on the host; the `sbx` CLI is not needed. Prefer it.
 - **Through the MCP gateway** of the sandbox, at
   `http://mcp-gateway.docker.internal/mcp`: servers registered on the host with
   `sbx mcp add`, which a task loads into the gateway of its sandbox.
 
 ## API
+
+- `@app.agent(agent, *, mcp=[...], ...)`: the servers of the task; a server of
+  the host gets a token of 32 random bytes per run, in the variable
+  `DOCKER_SANDBOX_MCP_<NAME>_TOKEN` of the sandbox. `ctx.mcp_token(name) -> str`
+  gives it to the task (`TaskError` for a server the task does not register);
+  the server of the host accepts the tokens of the runs, and no other.
 
 - `McpServer.host(name, port)`: a server a program of the host serves on
   `127.0.0.1:<port>`, in any language, over streamable HTTP; the sandbox

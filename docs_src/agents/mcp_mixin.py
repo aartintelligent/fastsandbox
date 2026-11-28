@@ -1,28 +1,35 @@
-import secrets
+import contextlib
+from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastsandbox import Context, FastSandbox, Kit, McpServer, Mixin, WorkspaceDir
+from fastsandbox import Context, FastSandbox, McpServer, WorkspaceDir
 
-# Served by a program of the host on 127.0.0.1:47813, which checks this token.
-TOKEN = secrets.token_urlsafe(32)
+# Served by this program on 127.0.0.1:47813: it accepts the tokens of the runs, and no other.
 tools = McpServer.host("docs-tools", 47813)
 
-app = FastSandbox("docs-checks")
+
+@contextlib.asynccontextmanager
+async def lifespan(app: FastSandbox) -> AsyncIterator[dict[str, Any]]:
+    # The tokens the server of the host checks in the `Authorization` header of a request.
+    yield {"tokens": set()}
 
 
-@app.agent(
-    "claude",
-    kit=Kit(base="claude", mixins=(Mixin.mcp("claude", tools),)),
-    env=tools.env(TOKEN),
-    timeout="20m",
-)
+app = FastSandbox("docs-checks", lifespan=lifespan)
+
+
+@app.agent("claude", mcp=[tools], timeout="20m")
 async def check_docs(ctx: Context, repo: Annotated[Path, WorkspaceDir(clone=True)]) -> str:
     """Has Claude Code check a README against the docs, with the tools of an MCP server."""
-    workdir = str(repo.resolve())
-    await ctx.agent.prompt(
-        "With the tools of the docs-tools MCP server, check that README.md matches "
-        "the documentation, and write what differs to DIFFERENCES.md.",
-        working_dir=workdir,
-    )
-    return await ctx.sandbox.read_text(f"{workdir}/DIFFERENCES.md")
+    token = ctx.mcp_token("docs-tools")
+    ctx.state["tokens"].add(token)
+    try:
+        workdir = str(repo.resolve())
+        await ctx.agent.prompt(
+            "With the tools of the docs-tools MCP server, check that README.md matches "
+            "the documentation, and write what differs to DIFFERENCES.md.",
+            working_dir=workdir,
+        )
+        return await ctx.sandbox.read_text(f"{workdir}/DIFFERENCES.md")
+    finally:
+        ctx.state["tokens"].discard(token)

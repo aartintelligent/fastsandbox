@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
     from pydantic import BaseModel, TypeAdapter
 
-    from ..kits import Agent, Kit, KitPackage
+    from ..kits import Agent, Kit, KitPackage, McpServer
     from .applications import FastSandbox
     from .dependencies.models import Parameter
     from .network import Network
@@ -38,6 +38,7 @@ class Task:
         memory: Memory limit of its sandbox, e.g. `4g`.
         keep: Whether the sandbox is kept after the run, for debugging.
         agent: The agent of the task, for one declared with `app.agent`.
+        mcp: The MCP servers registered in its agent.
         input_model: The Pydantic model of the inputs.
         output: The validator of the result, from the return annotation.
     """
@@ -54,6 +55,7 @@ class Task:
     memory: str | None
     keep: bool
     agent: Agent | None
+    mcp: tuple[McpServer, ...]
     parameters: list[Parameter] = field(repr=False)
     input_model: type[BaseModel] = field(repr=False)
     output: TypeAdapter[Any] | None = field(repr=False)

@@ -9,7 +9,7 @@ Full page: https://aartintelligent.github.io/fastsandbox/framework/dependencies/
 
 | Annotation | Receives |
 |---|---|
-| `Context` | the context of the run (`sandbox`, `client`, `task`, `app`, `state`, `run_id`, `logger`) |
+| `Context` | the context of the run (`sandbox`, `lease`, `client`, `task`, `app`, `state`, `run_id`, `logger`; `mcp_token(name)` for an agent task) |
 | `Sandbox` | the sandbox of the run, `ctx.sandbox` |
 | `Client` | the client of the daemon, `ctx.client` |
 | `AgentRunner` | the agent, `ctx.agent`, for a task declared with `@app.agent` |
