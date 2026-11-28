@@ -11,10 +11,10 @@ instead of running the example.
 It takes the arguments of `agent-claude`: the directory the agent works on,
 mounted read-write at the same path, and arguments for the agent after `--`.
 
-Credentials: an Anthropic key in `ANTHROPIC_API_KEY`, pushed as the `anthropic`
-service secret of the sandbox, which its proxy injects into outgoing requests
-while the agent never sees it. A secret stored with `sbx secret set` serves as
-well; without any, log in inside the session with `/login`.
+Credentials: an Anthropic key in `ANTHROPIC_API_KEY`: it reaches the agent as a
+placeholder the proxy of the sandbox replaces in the requests to the hosts of
+its service, and the agent never sees it. A secret stored with `sbx secret set`
+serves as well; without any, log in inside the session with `/login`.
 
 Run it with:
 

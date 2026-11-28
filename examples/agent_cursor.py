@@ -11,10 +11,10 @@ arguments for the agent after `--`: options added to its default command, or a
 prompt in its place. Without a directory, nothing of the host is mounted: the
 agent works in the filesystem of the sandbox.
 
-Credentials: a Cursor key in `CURSOR_API_KEY`, pushed as the `cursor` service
-secret of the sandbox, which its proxy injects into outgoing requests while the
-agent never sees it. A secret stored with `sbx secret set` serves as well;
-without any, log in inside the session.
+Credentials: a Cursor key in `CURSOR_API_KEY`: it reaches the agent as a
+placeholder the proxy of the sandbox replaces in the requests to the hosts of
+its service, and the agent never sees it. A secret stored with `sbx secret set`
+serves as well; without any, log in inside the session.
 
 Run it with:
 

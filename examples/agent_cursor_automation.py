@@ -17,9 +17,9 @@ The command comes from the documentation of the agent
 every command, `--trust` trusts the workspace, and `stream-json` reports every
 step: the example prints a summary of each event as it comes.
 
-Credentials, required since nobody can log in: `CURSOR_API_KEY`, pushed as the
-`cursor` service secret of the sandbox. A secret stored with `sbx secret set`
-serves as well.
+Credentials, required since nobody can log in: `CURSOR_API_KEY`. The key
+reaches the agent through the proxy of the sandbox alone, as a placeholder. A
+secret stored with `sbx secret set` serves as well.
 
 Run it with:
 

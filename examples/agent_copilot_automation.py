@@ -19,8 +19,9 @@ every tool, and `--no-ask-user` keeps it from stopping on a question. It prints
 text, relayed as it comes.
 
 Credentials, required since nobody can log in: `COPILOT_GITHUB_TOKEN`,
-`GH_TOKEN` or `GITHUB_TOKEN`, pushed as the `copilot` service secret of the
-sandbox. A secret stored with `sbx secret set` serves as well.
+`GH_TOKEN` or `GITHUB_TOKEN`. The key reaches the agent through the proxy of
+the sandbox alone, as a placeholder. A secret stored with `sbx secret set`
+serves as well.
 
 Run it with:
 

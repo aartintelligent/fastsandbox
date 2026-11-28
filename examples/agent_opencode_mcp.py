@@ -13,10 +13,11 @@ mounted read-write at the same path, and arguments for the agent after `--`.
 
 Credentials: the key of any model provider: `ANTHROPIC_API_KEY`,
 `OPENAI_API_KEY`, `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), `OPENROUTER_API_KEY`,
-`GROQ_API_KEY`, `MISTRAL_API_KEY`, `NEBIUS_API_KEY` or `XAI_API_KEY`, each
-pushed as the service secret of its provider, which its proxy injects into
-outgoing requests while the agent never sees it. A secret stored with `sbx
-secret set` serves as well; without any, log in inside the session.
+`GROQ_API_KEY`, `MISTRAL_API_KEY`, `NEBIUS_API_KEY` or `XAI_API_KEY`: each
+reaches the agent as a placeholder the proxy of the sandbox replaces in the
+requests to the hosts of its provider, and the agent never sees it; a key whose
+provider the kit declares no credential for is left out. A secret stored with
+`sbx secret set` serves as well; without any, log in inside the session.
 
 Run it with:
 

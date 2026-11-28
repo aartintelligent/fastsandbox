@@ -19,8 +19,8 @@ off, since the Docker sandbox isolates it, and `--json` reports every step: the
 example prints a summary of each event as it comes.
 
 Credentials, required since nobody can log in: `OPENAI_API_KEY` or
-`CODEX_API_KEY`, pushed as the `openai` service secret of the sandbox. A secret
-stored with `sbx secret set` serves as well.
+`CODEX_API_KEY`. The key reaches the agent through the proxy of the sandbox
+alone, as a placeholder. A secret stored with `sbx secret set` serves as well.
 
 Run it with:
 
