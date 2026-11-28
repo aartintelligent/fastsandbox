@@ -27,8 +27,9 @@ composes it with the kit of its agent:
   is created (`claude mcp add`, as the user `agent`), and allows its host.
   [`Mixin.mcp`][fastsandbox.Mixin.mcp] raises
   [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError] for an agent
-  other than `claude`, `copilot` or `opencode`, a name or a URL it cannot register, or two servers of
-  the same name.
+  other than `claude`, `copilot` or `opencode`, a name or a URL it cannot
+  register, or two servers of the same name. For copilot and opencode, the
+  mixin writes the servers into the configuration file of the agent instead.
 - **Lines 8 and 17**: the server takes a bearer token, which the creation
   request gives in the variable the server names,
   `DOCKER_SANDBOX_MCP_<NAME>_TOKEN`:
@@ -52,6 +53,19 @@ sandbox must not hold, give the sandbox a
 [`CustomSecret`][fastsandbox.models.CustomSecret] for the host of the server whose
 `env_name` is that variable: the variable holds its placeholder, which the
 proxy replaces with the key.
+
+A server the agent starts inside the sandbox, as the user `agent`, and speaks to
+over its standard input and output, is
+[`McpServer.stdio(name, program)`][fastsandbox.McpServer.stdio], its arguments
+given by [`with_args(*args)`][fastsandbox.McpServer.with_args]. It reaches no
+host by itself and takes no token: it inherits the variables of the sandbox.
+Installing its program is the work of another mixin, or of the image of the
+kit.
+
+Each server has the JSON form of `docker-sandbox-kit`,
+[`to_json()`][fastsandbox.McpServer.to_json] (`{"kind": "host", "name":
+"docs-tools", "port": 47813}`), which
+[`McpServer.from_json()`][fastsandbox.McpServer.from_json] reads back.
 
 The client creates such a sandbox the same way:
 `client.create(kit=Kit(base="claude", mixins=(Mixin.mcp("claude", tools),)), env=tools.env(token))`.

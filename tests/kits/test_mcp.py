@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 import fastsandbox
-from fastsandbox import Kit, KitForge, LifecycleStep, McpServer, Mixin
+from fastsandbox import Agent, Kit, KitForge, LifecycleStep, McpServer, Mixin
 from fastsandbox.exceptions import InvalidKitError
 from fastsandbox.kits import LifecycleCapability, NetworkCapability
 from fastsandbox.testing import FakeDaemon
@@ -20,12 +22,77 @@ PATH = 'export PATH="$HOME/.local/bin:$HOME/.claude/local:$PATH"\n'
 """The first line of every command of the mixin: where the kit installs Claude Code."""
 
 
+FILES = McpServer.stdio("files", "mcp-fs").with_args("/work")
+"""A server the agent starts in the sandbox, over its standard input and output."""
+
+
 def test_a_server_of_the_host_is_reached_under_the_name_of_the_host() -> None:
+    assert TOOLS.kind == "host"
     assert TOOLS.name == "project-tools"
+    assert TOOLS.port == 47813
     assert TOOLS.url == "http://host.docker.internal:47813/mcp"
     assert TOOLS.token_env == "DOCKER_SANDBOX_MCP_PROJECT_TOOLS_TOKEN"
     assert TOOLS.env("a-token") == {"DOCKER_SANDBOX_MCP_PROJECT_TOOLS_TOKEN": "a-token"}
     assert McpServer.model_validate_json(TOOLS.model_dump_json()) == TOOLS
+
+
+def test_a_stdio_server_is_a_program_of_the_sandbox() -> None:
+    assert (FILES.kind, FILES.command) == ("stdio", ("mcp-fs", "/work"))
+    assert FILES.url is None
+    assert FILES.token_env is None
+    with pytest.raises(ValueError, match="files takes no token"):
+        FILES.env("a-token")
+
+
+@pytest.mark.parametrize(
+    ("server", "form"),
+    [
+        (TOOLS, {"kind": "host", "name": "project-tools", "port": 47813}),
+        (
+            TOOLS.with_bearer_env("TOOLS_TOKEN"),
+            {"kind": "host", "name": "project-tools", "port": 47813, "token_env": "TOOLS_TOKEN"},
+        ),
+        (
+            DOCS,
+            {
+                "kind": "remote",
+                "name": "docs",
+                "url": "https://mcp.example.com/v1?x#y",
+                "token_env": "DOCS_TOKEN",
+            },
+        ),
+        (FILES, {"kind": "stdio", "name": "files", "command": ["mcp-fs", "/work"]}),
+    ],
+    ids=["host", "host-token", "remote", "stdio"],
+)
+def test_a_server_has_the_json_form_of_the_crate(server: McpServer, form: dict[str, Any]) -> None:
+    assert server.to_json() == form
+    assert McpServer.from_json(form) == server
+
+
+def test_a_form_that_names_no_server_is_refused() -> None:
+    with pytest.raises(ValueError, match="not an MCP server"):
+        McpServer.from_json({"kind": "ftp", "name": "files"})
+    with pytest.raises(InvalidKitError, match="takes no bearer token"):
+        FILES.with_bearer_env("FILES_TOKEN").to_json()
+
+
+@pytest.mark.parametrize(
+    ("agent", "configuration"),
+    [("copilot", "/home/agent/.copilot"), ("opencode", "/home/agent/.config/opencode")],
+)
+def test_copilot_and_opencode_are_given_servers_too(agent: str, configuration: str) -> None:
+    mixin = Mixin.mcp(Agent(agent), TOOLS, DOCS, FILES)
+    assert mixin.reference == f"/kits/docker-sandbox-mcp-{agent}"
+    lifecycle, network = mixin.descriptor.capabilities
+    assert isinstance(lifecycle, LifecycleCapability)
+    # One install command per server, each editing the configuration of the agent.
+    steps = lifecycle.config.install
+    assert len(steps) == 3
+    assert all(configuration in str(step.command) for step in steps)
+    assert isinstance(network, NetworkCapability)
+    # The stdio server reaches no host by itself: only the others are allowed.
+    assert network.config.runtime.allow == ("host.docker.internal:47813", "mcp.example.com")
 
 
 def test_a_remote_server_takes_a_token_only_when_given_one() -> None:
@@ -95,8 +162,23 @@ def test_the_mixin_registers_each_server_in_claude_and_allows_its_host() -> None
         ("claude", (McpServer.remote("q", "https://example.com/'"),), "its command cannot carry"),
         ("claude", (McpServer.remote("h", "https:///mcp"),), "names no host"),
         ("claude", (DOCS.with_bearer_env("1BAD"),), "is not the name of an environment variable"),
+        ("claude", (FILES.with_bearer_env("FILES_TOKEN"),), "takes no bearer token"),
+        ("claude", (TOOLS.with_args("--verbose"),), "it takes no arguments"),
     ],
-    ids=["agent", "unknown", "none", "twice", "name", "gateway", "scheme", "quote", "host", "env"],
+    ids=[
+        "agent",
+        "unknown",
+        "none",
+        "twice",
+        "name",
+        "gateway",
+        "scheme",
+        "quote",
+        "host",
+        "env",
+        "stdio-token",
+        "url-args",
+    ],
 )
 def test_a_mixin_the_crate_refuses_is_refused_when_made(
     agent: str, servers: tuple[McpServer, ...], reason: str

@@ -22,6 +22,6 @@ pub(crate) use self::cache::KitCache;
 pub(crate) use self::compiler::{CompileJob, KitCompiler};
 pub(crate) use self::forge::KitForge;
 pub(crate) use self::mixin::{
-    check_mixin, mcp_host_server, mcp_mixin, parse_descriptor, read_mixin, save_mixin,
+    check_mixin, mcp_mixin, mcp_server, mcp_server_form, parse_descriptor, read_mixin, save_mixin,
 };
 pub(crate) use self::package::{KitAgent, KitPackage};

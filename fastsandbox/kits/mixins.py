@@ -17,6 +17,7 @@ from .. import _native
 from .descriptor import KitDescriptor
 
 if TYPE_CHECKING:
+    from .agents import Agent
     from .mcp import McpServer
 
 __all__ = ["Mixin"]
@@ -86,23 +87,23 @@ class Mixin(BaseModel):
         return {"reference": self.reference, "descriptor": self.descriptor.to_json()}
 
     @classmethod
-    def mcp(cls, agent: str, *servers: McpServer) -> Mixin:
+    def mcp(cls, agent: Agent | str, *servers: McpServer) -> Mixin:
         """The mixin that registers `servers` in the configuration of the agent `agent`.
 
-        Built by the crate. Its install commands register the servers inside the sandbox, as
-        the kit of the agent registers its MCP gateway: `claude mcp add`, as the user `agent`,
-        for `claude`. It allows their hosts. The tokens are not part of it: they are given at
-        creation, in the variables `token_env` of the servers (`McpServer.env()`), so that one
-        package serves sandboxes with tokens of their own. Its reference is
-        `/kits/docker-sandbox-mcp-<agent>`.
+        Built by the crate, for `claude`, `copilot` and `opencode`. Its install commands
+        register the servers inside the sandbox, as the user `agent`, as the kit of the agent
+        registers its MCP gateway (`claude mcp add` for `claude`), and it allows the hosts of
+        those reached at a URL. The tokens are not part of it: they are given at creation, in
+        the variables `token_env` of the servers (`McpServer.env()`), which the agent reads when
+        it connects, so that one package serves sandboxes with tokens of their own. Its
+        reference is `/kits/docker-sandbox-mcp-<agent>`.
 
         Raises:
-            InvalidKitError: For an agent without an MCP adapter (all but `claude`, `copilot`
-                and `opencode` for now), no server, two servers of the same name, a name or a
-                variable that is not one, or a URL that is not an http or https one or holds a
-                character a shell command cannot carry.
+            InvalidKitError: For an agent without an MCP adapter, no server, two servers of the
+                same name, a name or a variable that is not one, a URL that is not an http or
+                https one or holds a character a shell command cannot carry, a stdio server
+                without a program or given a token, or a server reached at a URL given
+                arguments.
         """
-        form = _native.mcp_mixin(
-            agent, [(server.name, server.url, server.token_env) for server in servers]
-        )
+        form = _native.mcp_mixin(str(agent), [server.model_dump() for server in servers])
         return cls.model_validate(form)
