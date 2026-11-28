@@ -15,7 +15,8 @@ through the HTTP proxy of the sandbox (`HTTP_PROXY`, unless `NO_PROXY` names
 the host), as those of an agent do, and the proxy adds the credential of the
 gateway on the way. A server that checks a bearer token of its own, as the
 server of the host a mixin registers for an agent does, gets it in every
-request with `--header`, as the agent sends the headers it registered.
+request with `--header`, as the agent sends the headers it registered, their
+variables (`${NAME}`) expanded from the environment of the sandbox.
 
 It speaks the initialize handshake of the streamable HTTP transport: every
 message is a `POST` to the URL, answered with JSON or with a stream of
@@ -27,6 +28,7 @@ MCP SDK, and its network may be closed to package indexes.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -189,7 +191,8 @@ def main(argv: list[str]) -> int:
         if not colon or not name.strip():
             print(f"not a header, <name>: <value>: {argv[1]!r}", file=sys.stderr)
             return 2
-        headers[name.strip()] = value.strip()
+        # The agents expand the variables of the headers they registered at each request.
+        headers[name.strip()] = os.path.expandvars(value.strip())
         argv = argv[2:]
     if not argv or len(argv[1:]) % 2:
         print(USAGE, file=sys.stderr)

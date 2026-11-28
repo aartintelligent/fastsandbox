@@ -116,7 +116,7 @@ async def main() -> None:
             await check_arguments(sandbox)
             registered = await registrations(sandbox)
             await check_server(sandbox, http, registered)
-            check_remote(registered, docs.name, docs_token)
+            check_remote(registered, docs.name)
 
 
 async def check_arguments(sandbox: Sandbox) -> None:
@@ -178,15 +178,16 @@ async def check_server(sandbox: Sandbox, http: mcp.HttpServer, registered: dict[
     print(f"the server received the token given at creation ({http.authorized} requests)")
 
 
-def check_remote(registered: dict[str, Any], name: str, token: str) -> None:
-    """Checks the registration of the remote server `name`: its URL, and `token` as its bearer.
+def check_remote(registered: dict[str, Any], name: str) -> None:
+    """Checks the registration of the remote server `name`: its URL, and its bearer variable.
 
-    The example never calls it.
+    Claude Code registers the variable, `${EXAMPLE_DOCS_TOKEN}`, which it expands at each
+    request: the token itself is not in its configuration. The example never calls the server.
     """
     server = registered.get(name)
     if not isinstance(server, dict):
         raise common.ExampleError(f"{CLAUDE_CONFIG} registers no {name}")
-    bearer = (server.get("headers") or {}).get("Authorization") == f"Bearer {token}"
+    bearer = (server.get("headers") or {}).get("Authorization") == f"Bearer ${{{REMOTE_TOKEN}}}"
     common.expect(
         server.get("type") == "http" and server.get("url") == REMOTE and bearer,
         f"unexpected registration of {name}: {server.get('type')} {server.get('url')}, "
