@@ -112,9 +112,10 @@ ExecHandler = Callable[[str, list[str]], ExecOutput | Awaitable[ExecOutput]]
 from the sandbox name and the command."""
 
 
-def _message(status: int, message: str) -> Response:
-    """An error answer in the shape of the daemon."""
-    return Response(status, {"message": message})
+def _message(status: int, message: str, code: str | None = None) -> Response:
+    """An error answer in the shape of the daemon, with its `code` when it gives one."""
+    body = {"message": message} if code is None else {"message": message, "code": code}
+    return Response(status, body)
 
 
 class FakeDaemon:
@@ -386,10 +387,23 @@ class FakeDaemon:
         )
 
     def _delete(self, request: Request) -> Response:
-        """`DELETE /sandbox/{name}`."""
+        """`DELETE /sandbox/{name}`: only the sandbox of the identifier `expected_id`.
+
+        Another identifier is a `409 sandbox_identity_changed`, as the daemon answers: the
+        sandbox of that name was made by someone else, and stays.
+        """
         name = request.params["name"]
-        if self.sandboxes.pop(name, None) is None:
-            return _message(404, f'sandbox "{name}" not found')
+        sandbox = self.sandboxes.get(name)
+        if sandbox is None:
+            return _message(404, f'sandbox "{name}" not found', "sandbox_not_found")
+        expected = request.query.get("expected_id")
+        if expected is not None and expected != sandbox["id"]:
+            return _message(
+                409,
+                f'sandbox "{name}" is not the sandbox {expected}',
+                "sandbox_identity_changed",
+            )
+        del self.sandboxes[name]
         self._release(name)
         for key in [key for key in self.files if key[0] == name]:
             del self.files[key]

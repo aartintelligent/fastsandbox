@@ -471,10 +471,10 @@ class Mixin(BaseModel):
         `/kits/docker-sandbox-mcp-<agent>`.
 
         Raises:
-            InvalidKitError: For an agent without an MCP adapter (all but `claude` for now),
-                no server, two servers of the same name, a name or a variable that is not
-                one, or a URL that is not an http or https one or holds a character a shell
-                command cannot carry.
+            InvalidKitError: For an agent without an MCP adapter (all but `claude`, `copilot`
+                and `opencode` for now), no server, two servers of the same name, a name or a
+                variable that is not one, or a URL that is not an http or https one or holds a
+                character a shell command cannot carry.
         """
         reference, descriptor = _native.mcp_mixin(
             agent, [(server.name, server.url, server.token_env) for server in servers]

@@ -376,7 +376,8 @@ pub(crate) fn mcp_host_server(name: String, port: u16) -> ServerParts {
     let server = McpServer::host(name, port);
     (
         server.name().to_owned(),
-        server.url().to_owned(),
+        // A server of the host is always reached at a URL.
+        server.url().unwrap_or_default().to_owned(),
         server.token_env().map(str::to_owned),
     )
 }

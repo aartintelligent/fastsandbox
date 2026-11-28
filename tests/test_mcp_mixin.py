@@ -47,21 +47,21 @@ def test_the_mixin_registers_each_server_in_claude_and_allows_its_host() -> None
     )
     lifecycle, network = mixin.descriptor.capabilities
     assert isinstance(lifecycle, LifecycleCapability)
+    # The token is read from its variable by the agent, at each request: the configuration
+    # holds the name of the variable, and one package serves sandboxes of their own tokens.
     assert lifecycle.config.install == (
         LifecycleStep(
             command=PATH + "claude mcp add 'project-tools' 'http://host.docker.internal:47813/mcp'"
             " --transport http --scope user"
-            ' --header "Authorization: Bearer $DOCKER_SANDBOX_MCP_PROJECT_TOOLS_TOKEN"',
+            " --header 'Authorization: Bearer ${DOCKER_SANDBOX_MCP_PROJECT_TOOLS_TOKEN}'",
             user="agent",
             description="Registers the MCP server project-tools",
-            env=("DOCKER_SANDBOX_MCP_PROJECT_TOOLS_TOKEN",),
         ),
         LifecycleStep(
             command=PATH + "claude mcp add 'docs' 'https://mcp.example.com/v1?x#y'"
-            ' --transport http --scope user --header "Authorization: Bearer $DOCS_TOKEN"',
+            " --transport http --scope user --header 'Authorization: Bearer ${DOCS_TOKEN}'",
             user="agent",
             description="Registers the MCP server docs",
-            env=("DOCS_TOKEN",),
         ),
         LifecycleStep(
             command=PATH + "claude mcp add 'plain' 'https://plain.example.com/mcp'"
@@ -81,7 +81,11 @@ def test_the_mixin_registers_each_server_in_claude_and_allows_its_host() -> None
 @pytest.mark.parametrize(
     ("agent", "servers", "reason"),
     [
-        ("codex", (TOOLS,), "codex has no MCP adapter yet: only claude has one"),
+        (
+            "codex",
+            (TOOLS,),
+            "codex has no MCP adapter yet: only claude, copilot and opencode have one",
+        ),
         ("someone", (TOOLS,), "not an agent sbx knows"),
         ("claude", (), "no MCP server to register"),
         ("claude", (TOOLS, TOOLS), "two MCP servers are named project-tools"),

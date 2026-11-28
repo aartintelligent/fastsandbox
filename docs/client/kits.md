@@ -84,8 +84,9 @@ sandbox = await client.create(kit=kit)
 The forge gives the arguments to the base kit, and checks them as the CLI
 does: an argument the kit does not declare, or a value it refuses, raises
 [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError] before anything
-is created, as does a mixin it cannot take. An argument of one kit of the
-composition, `kit.name=value`, only the CLI takes. A path to no directory, for
+is created, as does a mixin it cannot take. As the CLI, an argument may name
+its kit, `claude.model=…` for the base kit `claude`; a mixin declares none. A
+path to no directory, for
 the base or a mixin, raises
 [`HostFileError`][fastsandbox.exceptions.HostFileError]. [`KitForge`][fastsandbox.KitForge]
 forges without the cache, in memory or into a directory of one's choice;
