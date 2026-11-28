@@ -306,6 +306,38 @@ What a kit package records.
     options:
       heading_level: 3
 
+## Sandbox specs
+
+What a launch from a sandbox spec did.
+
+::: fastsandbox.models.Report
+    options:
+      heading_level: 3
+
+::: fastsandbox.models.NetworkReport
+    options:
+      heading_level: 3
+
+::: fastsandbox.models.HttpRuleReport
+    options:
+      heading_level: 3
+
+::: fastsandbox.models.KeyReport
+    options:
+      heading_level: 3
+
+::: fastsandbox.models.LeftOutKey
+    options:
+      heading_level: 3
+
+::: fastsandbox.models.LeftOutReason
+    options:
+      heading_level: 3
+
+::: fastsandbox.models.ServerReport
+    options:
+      heading_level: 3
+
 ## Base
 
 The base of every model and the helpers that give their wire shape.

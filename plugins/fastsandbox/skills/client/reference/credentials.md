@@ -13,6 +13,13 @@ requests to their hosts. Inside, the sandbox only sees placeholders.
 | `await sandbox.push_credentials(update: CredentialsUpdate) -> CredentialsOutcome` | sends custom secrets, service credentials and their sources |
 | `await sandbox.push_service_secret(service, value) -> CredentialsOutcome` | the secret of a service `sbx` knows (`github`, `openai`…) for this sandbox, as `sbx secret set SERVICE --sandbox` |
 | `await sandbox.remove_service_secret(service) -> CredentialsOutcome` | takes it back, as `sbx secret rm` |
+| `await sandbox.push_proxied_keys(*keys: ProxiedKey) -> CredentialsOutcome` | gives the proxy keys of the program's own, set as placeholders at creation (`CreateRequest.with_proxied_key(key)`); replaces the custom secrets |
+
+`ProxiedKey(env, hosts, value)` or `ProxiedKey.for_service(package, service, env, value)`
+(the hosts the kits of `package` declare for `service`; `InvalidRequestError` when none
+does): its `placeholder`, `sbx-cs-…`, goes in the variable `env`; its value never comes
+back to Python. Unlike a service credential, it does not depend on the daemon authorizing
+the credential of a kit.
 
 The daemon accepts an update even when it withholds it: `CredentialsOutcome.withheld`
 names the services whose credential no kit of the sandbox is authorized, for which

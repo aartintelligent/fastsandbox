@@ -20,6 +20,8 @@ repository.
     one module per concept: `kit.py` (the composition), `forge.py`, `compiler.py`, `cache.py`,
     `descriptor.py` (the v3 descriptor of a mixin), `mixins.py`, `mcp.py` (the MCP servers of an
     agent);
+  - `blueprint/` — `docker-sandbox-blueprint`: `spec.py` (`SandboxSpec`), `keys.py` (`KeySpec`,
+    `Keys`), `lease.py` (`Launch`, `Lease`), each method the one of the crate;
   - `framework/` — FastSandbox, one module per concept: `applications.py` (`FastSandbox`,
     `run`), `tasks.py`, `params.py` (markers), `dependencies/` (`models.py`, `utils.py`),
     `context.py`, `network.py`, `agents.py` (profiles of the agents `sbx` knows, `AgentRunner`);
@@ -32,11 +34,12 @@ repository.
   - each `__init__.py` re-exports the public API of its subpackage only (`from .x import Y as
     Y`), and that of the package re-exports theirs. Within a subpackage a module imports its
     siblings; across subpackages, it imports the subpackage.
-- `fastsandbox-native/` — the native extension `fastsandbox._native` (Rust, PyO3), a thin bridge to
-  the crates, laid out as the package: `client/` (one module per domain), `kit/`, beside
-  `convert.rs` and `error.rs`. One frozen class per handle, every async method an awaitable on the
-  shared tokio runtime of `pyo3-async-runtimes`, payloads in their serde shape (`pythonize`),
-  errors raised as the classes of `fastsandbox.exceptions`. No logic of its own.
+- `fastsandbox-native/` — the native extension `fastsandbox._native` (Rust, PyO3), a thin bridge
+  to the crates, laid out as the package: `client/` (one module per domain), `kit/` and
+  `blueprint/`, beside `convert.rs` and `error.rs`. One frozen class per handle, every async
+  method an awaitable on the shared tokio runtime of `pyo3-async-runtimes`, payloads in their
+  serde shape (`pythonize`), errors raised as the classes of `fastsandbox.exceptions`. No logic
+  of its own.
 - `docs/` — the pages of the documentation site, built with Zensical (`zensical.toml`; no
   MkDocs, no `mkdocs.yml`), one directory per section of the `nav` (`overview/`, `get-started/`,
   `agents/`, `framework/`, `client/`, `guides/`, `reference/`, `project/`): their code is included from `docs_src/`
@@ -50,7 +53,8 @@ repository.
   they share, `common/programs/` the scripts run inside sandboxes (standard library only). They
   create real sandboxes: linted and type-checked in `just ci`, run locally only.
 - `tests/` — one file per behavior against the fake daemon, laid out as the package (`client/`,
-  `kits/`, `framework/`, `models/`, `testing/`); `tests/live/` against the real one.
+  `kits/`, `blueprint/`, `framework/`, `models/`, `testing/`), `support/` the programs they run in
+  place of the tools they need (a fake `sbx`); `tests/live/` against the real one.
 - `plugins/fastsandbox/` — the Claude Code plugin users install, listed by the marketplace
   `.claude-plugin/marketplace.json`: skills per domain of the library (`fastsandbox`, `client`,
   `tasks`, `agents`, `testing`, `troubleshooting`) with `reference/` files, the user-invoked

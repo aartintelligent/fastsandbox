@@ -37,6 +37,39 @@ custom secrets replace those of the sandbox, with one exception:
 | `CredentialsUpdate()`, or one with service credentials only | left as they are (`custom_secrets` is `None`) |
 | `CredentialsUpdate().without_custom_secrets()` | all removed |
 
+## Proxied keys
+
+A [`ProxiedKey`][fastsandbox.ProxiedKey] is the custom secret of an API key,
+made by `docker-sandbox`, whose value never comes back to Python: the key of
+the program's own, for the hosts it names, or for those the kits of a package
+declare for a service.
+
+```python
+from fastsandbox import ProxiedKey
+
+key = ProxiedKey.for_service(package, "anthropic", "ANTHROPIC_API_KEY", api_key)
+request = package.request("job-42").with_proxied_key(key)
+async with client.create(kit=package, request=request) as sandbox:
+    await sandbox.push_proxied_keys(key)
+```
+
+- `ProxiedKey(env, hosts, value)` writes the key for `hosts`;
+  [`ProxiedKey.for_service(package, service, env, value)`][fastsandbox.ProxiedKey.for_service]
+  for the hosts the kits of `package` inject the key of `service` into, and
+  raises [`InvalidRequestError`][fastsandbox.exceptions.InvalidRequestError]
+  when no kit declares the service.
+- [`CreateRequest.with_proxied_key(key)`][fastsandbox.models.CreateRequest.with_proxied_key]
+  sets its generated placeholder, `sbx-cs-…`, in the variable `env`, for the
+  sandbox and every command run in it.
+- [`sandbox.push_proxied_keys(*keys)`][fastsandbox.Sandbox.push_proxied_keys]
+  gives the proxy the keys, once the sandbox exists: they replace the custom
+  secrets of the sandbox, so one call carries every key.
+
+Unlike the credential of a service, a proxied key does not depend on the daemon
+authorizing the credential a kit declares (see
+[Withheld credentials](#withheld-credentials)). A
+[sandbox spec](blueprint.md#keys) gives its keys this way.
+
 ## Credentials of services
 
 The services `sbx` knows, `github` or `openai` for instance, have credentials

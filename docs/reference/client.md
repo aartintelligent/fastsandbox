@@ -12,6 +12,8 @@ manager.
 
 ::: fastsandbox.Creation
 
+::: fastsandbox.ProxiedKey
+
 ::: fastsandbox.default_socket_path
 
 ::: fastsandbox.SOCKET_ENV

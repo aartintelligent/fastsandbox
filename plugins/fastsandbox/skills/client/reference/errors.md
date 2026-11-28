@@ -34,6 +34,8 @@ and `transient` (whether the same call may succeed later).
 | `KitCompileError` | `SandboxError` | the `sbx` CLI could not compile a kit | |
 | `InvalidKitError` | `SandboxError` | the forge refuses a kit: a descriptor it cannot take, an argument the kit does not declare or a value it refuses | `kit`, `reason` |
 | `KitForgeError` | `SandboxError` | a kit could not be forged without the `sbx` CLI: one only the CLI resolves, or the kit policy of the daemon forbids it | |
+| `InvalidSpecError` | `SandboxError`, `ValueError` | a sandbox spec breaks a rule of a launch, named with its field | |
+| `LaunchError` | `SandboxError` | a launch failed once its sandbox existed, removed unless `kept`; the daemon error is its `__cause__` | `sandbox`, `id`, `step`, `kept` |
 | `TaskError` | `SandboxError` | a FastSandbox task failed or is misdeclared | |
 
 `code` is the daemon's machine-readable code when it gives one, e.g.

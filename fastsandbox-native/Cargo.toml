@@ -41,6 +41,8 @@ bytes = "1"
 #
 # The library the extension exposes.
 docker-sandbox = { git = "https://github.com/aartintelligent/docker-sandbox", rev = "2cf4c052c423551b812235e4238541e85a2c7cb1", version = "=0.4.0" }
+# A whole sandbox described as data, checked, launched and owned by a lease.
+docker-sandbox-blueprint = { git = "https://github.com/aartintelligent/docker-sandbox", rev = "2cf4c052c423551b812235e4238541e85a2c7cb1", version = "=0.4.0" }
 # The kit forge and the kit compiler of the API, which `docker-sandbox` left
 # for this crate: kits forged through the socket alone by default, compiled by
 # the `sbx` CLI when asked.

@@ -70,6 +70,11 @@ class KitCache:
         self._timeout = timeout
         self._native = _native.KitCache(self.directory)
 
+    @property
+    def native(self) -> _native.KitCache:
+        """The handle of the native extension."""
+        return self._native
+
     @classmethod
     def default(cls) -> KitCache:
         """The kit cache of the process, shared by the clients given none.

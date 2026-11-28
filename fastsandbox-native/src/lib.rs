@@ -11,6 +11,7 @@
 //! `fastsandbox.models` validate them. Errors become the exception hierarchy
 //! of `fastsandbox.exceptions`. This module is private: the package wraps it.
 
+mod blueprint;
 mod client;
 mod convert;
 mod error;
@@ -26,6 +27,8 @@ mod _native {
     use pyo3::prelude::*;
 
     #[pymodule_export]
+    use crate::blueprint::{Keys, Lease, SandboxSpec};
+    #[pymodule_export]
     use crate::client::Sandbox;
     #[pymodule_export]
     use crate::client::exec::{ExecSession, SessionGuard};
@@ -34,7 +37,9 @@ mod _native {
     #[pymodule_export]
     use crate::client::stream::ItemStream;
     #[pymodule_export]
-    use crate::client::{Client, Daemon, Events, Images, Mcp, Policy, Prompts, Sandboxes};
+    use crate::client::{
+        Client, Daemon, Events, Images, Mcp, Policy, Prompts, ProxiedKey, Sandboxes,
+    };
     #[pymodule_export]
     use crate::kit::{
         CompileJob, KitAgent, KitCache, KitCompiler, KitForge, KitPackage, agent_forwarded_env,

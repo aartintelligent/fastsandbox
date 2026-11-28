@@ -42,6 +42,8 @@ working.
 | [`KitCompileError`][fastsandbox.exceptions.KitCompileError] | the `sbx` CLI could not compile a kit | |
 | [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError] | the forge refuses a kit: a descriptor it cannot take, an argument the kit does not declare or a value it refuses | `kit`, `reason` |
 | [`KitForgeError`][fastsandbox.exceptions.KitForgeError] | a kit could not be forged without the `sbx` CLI: one only the CLI resolves, or the kit policy of the daemon forbids it | |
+| [`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError] | a [sandbox spec](blueprint.md) breaks a rule of a launch, which the message names with its field | |
+| [`LaunchError`][fastsandbox.exceptions.LaunchError] | a launch failed once its sandbox existed; the sandbox was removed unless `kept`, and the error of the daemon is its `__cause__` | `sandbox`, `id`, `step`, `kept` |
 | [`TaskError`][fastsandbox.exceptions.TaskError] | a task of a FastSandbox application failed or is misdeclared | |
 
 `NotFoundError`, `ConflictError` and `InvalidInputError` derive from

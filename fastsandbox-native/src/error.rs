@@ -1,4 +1,5 @@
-//! Errors of `docker-sandbox` as the exceptions of `fastsandbox.exceptions`.
+//! Errors of the crates of `docker-sandbox` as the exceptions of
+//! `fastsandbox.exceptions`.
 //!
 //! The exception classes are Python, so that they carry typed attributes and
 //! documentation and can be caught without importing the extension: this
@@ -39,6 +40,70 @@ pub(crate) fn kit_to_py(err: docker_sandbox_kit::Error) -> PyErr {
         return to_py(client);
     }
     Python::attach(|py| build_kit(py, &err).unwrap_or_else(|failure| failure))
+}
+
+/// Converts an error of `docker-sandbox-blueprint` into the matching Python
+/// exception: an error of the client or of the kits as [`to_py`] and
+/// [`kit_to_py`] do, a spec that breaks a rule of a launch as
+/// `InvalidSpecError`, and a launch that failed once its sandbox existed as
+/// `LaunchError`, the error of the client as its cause.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the signature of the `map_err` callbacks it is used as"
+)]
+pub(crate) fn blueprint_to_py(err: docker_sandbox_blueprint::Error) -> PyErr {
+    match err {
+        docker_sandbox_blueprint::Error::Client(client) => to_py(client),
+        docker_sandbox_blueprint::Error::Kit(kit) => kit_to_py(kit),
+        other => Python::attach(|py| build_blueprint(py, &other).unwrap_or_else(|failure| failure)),
+    }
+}
+
+/// Builds the exception of `err`, an error of `docker-sandbox-blueprint` of
+/// its own, or the error met while building it.
+fn build_blueprint(py: Python<'_>, err: &docker_sandbox_blueprint::Error) -> PyResult<PyErr> {
+    let details = PyDict::new(py);
+    let mut cause = None;
+    let class = match err {
+        docker_sandbox_blueprint::Error::InvalidSpec(_) => "InvalidSpecError",
+        docker_sandbox_blueprint::Error::Launch {
+            sandbox,
+            id,
+            step,
+            kept,
+            source,
+            ..
+        } => {
+            details.set_item("sandbox", sandbox)?;
+            details.set_item("id", id)?;
+            details.set_item("step", launch_step(*step))?;
+            details.set_item("kept", kept)?;
+            details.set_item("transient", source.is_transient())?;
+            cause = Some(build(py, source).unwrap_or_else(|failure| failure));
+            "LaunchError"
+        }
+        // A variant added by a newer `docker-sandbox-blueprint`: still a
+        // SandboxError.
+        _ => "SandboxError",
+    };
+    let module = py.import(ERRORS_MODULE)?;
+    let instance = module
+        .getattr(class)?
+        .call((err.to_string(),), Some(&details))?;
+    let error = PyErr::from_value(instance);
+    error.set_cause(py, cause);
+    Ok(error)
+}
+
+/// The name of the step of a launch, as `LaunchError.step` holds it.
+fn launch_step(step: docker_sandbox_blueprint::LaunchStep) -> &'static str {
+    match step {
+        docker_sandbox_blueprint::LaunchStep::Start => "start",
+        docker_sandbox_blueprint::LaunchStep::Network => "network",
+        docker_sandbox_blueprint::LaunchStep::Keys => "keys",
+        // A step added by a newer `docker-sandbox-blueprint`.
+        _ => "unknown",
+    }
 }
 
 /// Builds the exception of `err`, an error of `docker-sandbox-kit` that is

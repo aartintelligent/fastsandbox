@@ -84,6 +84,11 @@ class KitPackage:
     def __init__(self, native: _native.KitPackage) -> None:
         self._native = native
 
+    @property
+    def native(self) -> _native.KitPackage:
+        """The handle of the native extension."""
+        return self._native
+
     @classmethod
     def open(cls, dir: str | os.PathLike[str]) -> KitPackage:
         """Opens the package forged or compiled into `dir`.

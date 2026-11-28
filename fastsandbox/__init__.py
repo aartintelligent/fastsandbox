@@ -9,6 +9,11 @@ from ._native import SOCKET_ENV as SOCKET_ENV
 from ._native import SUPPORTED_API as SUPPORTED_API
 from ._native import __version__ as __version__
 from ._native import default_socket_path as default_socket_path
+from .blueprint import Keys as Keys
+from .blueprint import KeySpec as KeySpec
+from .blueprint import Launch as Launch
+from .blueprint import Lease as Lease
+from .blueprint import SandboxSpec as SandboxSpec
 from .client import Client as Client
 from .client import Creation as Creation
 from .client import Daemon as Daemon
@@ -18,6 +23,7 @@ from .client import Interactive as Interactive
 from .client import Mcp as Mcp
 from .client import Policy as Policy
 from .client import Prompts as Prompts
+from .client import ProxiedKey as ProxiedKey
 from .client import Sandbox as Sandbox
 from .client import Sandboxes as Sandboxes
 from .client import Session as Session
@@ -28,6 +34,8 @@ from .exceptions import ApiError as ApiError
 from .exceptions import CommandFailedError as CommandFailedError
 from .exceptions import ConflictError as ConflictError
 from .exceptions import DaemonUnavailableError as DaemonUnavailableError
+from .exceptions import InvalidSpecError as InvalidSpecError
+from .exceptions import LaunchError as LaunchError
 from .exceptions import NotFoundError as NotFoundError
 from .exceptions import SandboxError as SandboxError
 from .exceptions import SandboxTimeoutError as SandboxTimeoutError

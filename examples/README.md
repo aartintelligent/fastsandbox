@@ -225,7 +225,7 @@ just example agent-codex-automation "Add a div operation to calc.sh, with its te
 | Docker Agent | [`agent-docker-agent-automation`](agent_docker_agent_automation.py) | `docker-agent run --yolo --exec <prompt>` |
 
 The command is the headless command of the agent's profile in
-`fastsandbox.framework.agents`, the one `FastSandbox.agent` and `ctx.agent.prompt(...)`
+`fastsandbox.Agent` (`Agent.headless`), the one `FastSandbox.agent` and `ctx.agent.prompt(...)`
 run in an application; the program and its run options come from the kit
 itself (`KitPackage.agent`), the non-interactive flags from the documentation
 of each agent, linked from each example. A credential is required, since
@@ -240,6 +240,23 @@ The network of the sandbox is not narrowed to the hosts of the agent: a
 sandbox rule cannot override the global `default-allow-all` rule, since deny
 rules take precedence over allow rules. The examples report instead what the
 agent reached, from the activity log of the proxy.
+
+### The same task, as a spec
+
+[`blueprint`](blueprint.py) runs the task of `agent-claude-automation` from a
+sandbox spec (`SandboxSpec`), launched in one call: the kit forged without the
+CLI, the project as the workspace and its copy read-only, the MCP tools of the
+examples served on the host with a token the launch draws for this sandbox
+(`Lease.mcp_token`), a host refused from the creation, and the keys of the agent
+read from the environment (`with_agent_keys`, `Keys.from_env`), which reach the
+agent through the proxy alone. Leaving the `async with` block of the launch
+shuts the lease down, on an error or Ctrl-C too. The work is checked as in the
+other examples, then the report of the launch is printed: it never holds a key
+or a token.
+
+```sh
+just example blueprint
+```
 
 ## `common`
 
