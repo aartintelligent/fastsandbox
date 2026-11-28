@@ -9,7 +9,7 @@ task. It exits with an error when the tests still fail.
 
 The command comes from the documentation of the agent
 (https://kiro.dev/docs/cli/headless); it is the `kiro` profile of
-`fastsandbox.agents`, whose program and run options come from the kit itself:
+`fastsandbox.framework.agents`, whose program and run options come from the kit itself:
 
     kiro chat --trust-all-tools --no-interactive <prompt>
 

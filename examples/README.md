@@ -141,7 +141,7 @@ just example agent-claude ~/my-project -- "explain this project"
 Provider keys: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` (or
 `GOOGLE_API_KEY`), `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `MISTRAL_API_KEY`,
 `NEBIUS_API_KEY`, `XAI_API_KEY`. The credentials of each agent are those of
-its profile in `fastsandbox.agents`, the ones `FastSandbox.agent` uses.
+its profile in `fastsandbox.framework.agents`, the ones `FastSandbox.agent` uses.
 
 A key found in the environment is given to the sandbox of the example only,
 as a sandbox-scoped service secret: the proxy of the sandbox injects it on
@@ -225,7 +225,7 @@ just example agent-codex-automation "Add a div operation to calc.sh, with its te
 | Docker Agent | [`agent-docker-agent-automation`](agent_docker_agent_automation.py) | `docker-agent run --yolo --exec <prompt>` |
 
 The command is the headless command of the agent's profile in
-`fastsandbox.agents`, the one `FastSandbox.agent` and `ctx.agent.prompt(...)`
+`fastsandbox.framework.agents`, the one `FastSandbox.agent` and `ctx.agent.prompt(...)`
 run in an application; the program and its run options come from the kit
 itself (`KitPackage.agent`), the non-interactive flags from the documentation
 of each agent, linked from each example. A credential is required, since

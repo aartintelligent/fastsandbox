@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Literal
 
 if TYPE_CHECKING:
-    from .applications import FastSandbox
+    from .framework import FastSandbox
 
 __all__ = ["Command", "Lifespan", "ProgressHandler", "VersionPolicy"]
 

@@ -33,13 +33,13 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel
 
-from .applications import FastSandbox
 from .client import connect
 from .exceptions import SandboxError
+from .framework import FastSandbox
 from .kits import Kit, KitCache
 
 if TYPE_CHECKING:
-    from .tasks import Task
+    from .framework import Task
 
 __all__ = ["load_app", "main"]
 

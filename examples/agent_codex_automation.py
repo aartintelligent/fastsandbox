@@ -9,7 +9,7 @@ task. It exits with an error when the tests still fail.
 
 The command comes from the documentation of the agent
 (https://learn.chatgpt.com/docs/non-interactive-mode); it is the `codex`
-profile of `fastsandbox.agents`, whose program and run options come from the
+profile of `fastsandbox.framework.agents`, whose program and run options come from the
 kit itself:
 
     codex exec --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check --json <prompt>

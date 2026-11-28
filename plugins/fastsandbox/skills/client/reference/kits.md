@@ -44,7 +44,7 @@ composition on first use and keeps it:
 none; `client.kits` is the cache of a client; `await client.package(kit)` goes
 through it (a `KitPackage` is returned as is).
 
-### Mixins written in Python (`fastsandbox.mixins`)
+### Mixins written in Python (`fastsandbox.kits`)
 
 Frozen Pydantic models of the v3 descriptor of a mixin, its `spec.yaml`, field
 for field under the names of the format: `model_dump_json()` is the descriptor

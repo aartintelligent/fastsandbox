@@ -11,7 +11,7 @@ The agent works on the files of the host, as with `sbx run`: nothing is copied
 back.
 
 The non-interactive command of each agent is its profile in
-`fastsandbox.agents`, built from the program and the run options its kit
+`fastsandbox.framework.agents`, built from the program and the run options its kit
 declares (`KitPackage.agent`). In an application, `FastSandbox.agent` and
 `ctx.agent.prompt(...)` run the same command; the examples spell the flow out
 with the client, to relay the output of the agent as it comes.
@@ -36,7 +36,7 @@ import common
 import fastsandbox
 from common import agent, kit
 from fastsandbox import SandboxTimeoutError
-from fastsandbox.agents import agent_profile
+from fastsandbox.framework.agents import agent_profile
 from fastsandbox.models import AttachSpec, Workspace
 
 if TYPE_CHECKING:
