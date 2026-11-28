@@ -80,3 +80,10 @@ def test_the_cache_directory_follows_its_variable(
     monkeypatch.delenv("FASTSANDBOX_KIT_CACHE")
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     assert default_cache_dir() == tmp_path / "cache" / "fastsandbox" / "kits"
+
+
+def test_a_package_is_saved_into_a_directory(package: KitPackage, tmp_path: Path) -> None:
+    saved = package.save(tmp_path / "saved")
+    assert saved.dir == tmp_path / "saved"
+    assert saved.kit_refs == package.kit_refs
+    assert KitPackage.open(tmp_path / "saved").kit_refs == package.kit_refs
