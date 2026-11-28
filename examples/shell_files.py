@@ -1,8 +1,14 @@
 """Files in and out of a shell sandbox, from one file to whole directories.
 
-The example writes a configuration file and an executable script, copies whole
-directories in both directions, and moves tar archives as they are, for a
-program that stores or streams them itself.
+The example writes a configuration file and an executable script, copies a
+directory of the host into the sandbox and back, and moves tar archives as
+they are, for a program that stores or streams them itself. Every transfer
+goes through the socket, as a tar archive the daemon extracts or builds:
+nothing of the host is mounted, and the sandbox sees only what is copied.
+
+It needs the daemon running for the current user. The project it copies is
+made under a temporary directory of the host, removed at the end with the
+sandbox: nothing is left behind.
 
 Run it with:
 
@@ -12,12 +18,12 @@ Run it with:
 from __future__ import annotations
 
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
-import common
 import fastsandbox
-from common import kit
+from fastsandbox import NotFoundError
 
 SUM_SCRIPT = """#!/bin/sh
 awk '{ s += $1 } END { print s }' "$1" > /tmp/project/result.txt
@@ -27,33 +33,65 @@ awk '{ s += $1 } END { print s }' "$1" > /tmp/project/result.txt
 
 async def main() -> None:
     """Runs the example."""
-    client = await common.connect()
-    package = await kit.package(client, "shell")
-    # A small project on the host, copied into the sandbox below.
-    host = make_project()
+    # 1. Connect to the daemon of the current user.
+    # `connect()` finds the socket the `sbx` CLI uses, checks the health and the API version
+    # of the daemon, and raises `DaemonUnavailableError` when it is not running. One client
+    # serves the whole program: it opens a connection per request.
+    client = await fastsandbox.connect()
+    print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
+
+    # 2. Take the package of the `shell` kit.
+    # The kit cache of the client forges it without the `sbx` CLI on first use: the daemon
+    # pulls the image of the kit once, then it takes a few seconds.
+    print("forging the shell kit without the sbx CLI", file=sys.stderr)
+    package = await client.package("shell")
+
+    # 3. Make a small project on the host: `project/src/data.txt`, three numbers to sum.
+    host = Path(tempfile.mkdtemp(prefix="example-files-"))
     project = host / "project"
+    (project / "src").mkdir(parents=True)
+    (project / "src" / "data.txt").write_text("1\n2\n3\n")
     try:
+        # 4. Create the sandbox, and keep it running during the transfers.
+        # A transfer to or from a stopped sandbox raises `ConflictError`: the session of
+        # `sandbox.running()` keeps it running, and the `async with` block deletes it on the
+        # way out.
         async with (
             client.create(fastsandbox.unique_name("example-files"), kit=package) as sandbox,
             sandbox.running(),
         ):
-            # A single file, then an executable script.
+            # 5. Write a single file, read it back, then write an executable script.
+            # A string is written as UTF-8, replacing any file there, owned by root with mode
+            # 0644 unless `mode` says otherwise. The directory must exist: the daemon
+            # extracts into it, and answers a missing one with a server error.
             await sandbox.write_file("/tmp/settings.toml", 'level = "debug"\n')
             settings = await sandbox.read_text("/tmp/settings.toml")
             print(f"settings.toml: {settings}", end="")
             await sandbox.write_file("/tmp/sum.sh", SUM_SCRIPT, mode=0o755)
+            # A path that does not exist is not found, a typed error as any other.
+            try:
+                await sandbox.read_file("/tmp/no-such-file")
+            except NotFoundError:
+                print("a file that does not exist: not found")
+            else:
+                raise SystemExit("error: a file that does not exist was read")
 
-            # The host directory lands under its own name: /tmp/project.
+            # 6. Copy the host directory in: it lands under its own name, /tmp/project.
+            # `upload_dir()` copies into an existing directory of the sandbox, symbolic links
+            # as links; the script then works on the copy.
             await sandbox.upload_dir(project, "/tmp")
             await sandbox.exec(["/tmp/sum.sh", "/tmp/project/src/data.txt"], check=True)
 
-            # And comes back, results included, under ./back/project.
+            # 7. Copy it back, results included, under ./back/project.
+            # `download_dir()` creates the host directory when missing, and skips any entry
+            # that would land outside it.
             await sandbox.download_dir("/tmp/project", host / "back")
-            result = read_text(host / "back" / "project" / "result.txt")
+            result = (host / "back" / "project" / "result.txt").read_text()
             print(f"sum computed in the sandbox: {result.strip()}")
 
-            # The same directory as a tar archive, kept as bytes, then
-            # extracted elsewhere: the directory must exist first.
+            # 8. Move the same directory as a tar archive, kept as bytes.
+            # Its entries are named after the last part of the path, `project/...`; it is
+            # extracted elsewhere, into a directory created first.
             archive = await sandbox.download_archive("/tmp/project")
             await sandbox.exec(["mkdir", "-p", "/tmp/copy"], check=True)
             await sandbox.upload_archive("/tmp/copy", archive)
@@ -63,25 +101,11 @@ async def main() -> None:
                 f"result.txt reads {copied.stdout.strip()}"
             )
     finally:
+        # 9. Remove the project of the host, whatever happened.
         shutil.rmtree(host, ignore_errors=True)
 
 
-def make_project() -> Path:
-    """Writes a small project under a new temporary directory of the host, and returns it.
-
-    The directory holds `project/src/data.txt`, three numbers to sum.
-    """
-    host = Path(tempfile.mkdtemp(prefix="example-files-"))
-    source = host / "project" / "src"
-    source.mkdir(parents=True)
-    (source / "data.txt").write_text("1\n2\n3\n")
-    return host
-
-
-def read_text(path: Path) -> str:
-    """The contents of the file `path` of the host."""
-    return path.read_text()
-
-
 if __name__ == "__main__":
-    common.main(main)
+    # `fastsandbox.run` runs `main` on an event loop of its own; Ctrl-C cancels it, and the
+    # `async with` blocks above remove what the example created on the way out.
+    fastsandbox.run(main())

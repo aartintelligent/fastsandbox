@@ -137,6 +137,10 @@ convention = "google"
 # so the types they name must be imported for real.
 "docs_src/**" = ["D", "TC"]
 "tests/**"    = ["D", "TC"]
+# The applications of the examples: FastSandbox evaluates the annotations of
+# their tasks and dependencies at run time, so the types they name must be
+# imported for real (`TC`).
+"examples/app_*.py" = ["TC"]
 # The project templates of the Claude Code plugin are user projects, where
 # fastsandbox is a third-party package (`I`), and their tasks are evaluated at
 # run time (`TC`); their tests document themselves through their names (`D`).

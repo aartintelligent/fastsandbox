@@ -47,8 +47,6 @@ import uvicorn
 from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
-import common
-from common import program
 from fastsandbox.models import McpServerCheck
 
 if TYPE_CHECKING:
@@ -64,6 +62,7 @@ __all__ = [
     "SERVE_ARG",
     "CallOutcome",
     "HttpServer",
+    "McpError",
     "Registration",
     "SandboxClient",
     "Session",
@@ -78,6 +77,14 @@ __all__ = [
     "stored_secret",
     "tools",
 ]
+
+PROGRAMS = Path(__file__).parent / "programs"
+"""The scripts of the standard library the examples run inside sandboxes."""
+
+
+class McpError(Exception):
+    """A step of the MCP plumbing of the examples that did not do what it should."""
+
 
 SERVE_ARG = "mcp-serve"
 """The argument with which `sbx` starts an example as the MCP server of the examples."""
@@ -135,7 +142,7 @@ def serve_if_requested() -> bool:
     """Serves the MCP tools on standard input and output when started with `SERVE_ARG`.
 
     Returns whether it did, in which case the program has nothing else to do.
-    Call it first, before `common.main`: the server runs its own event loop,
+    Call it first, before `fastsandbox.run`: the server runs its own event loop,
     and nothing else may write to standard output, which carries the MCP
     session.
     """
@@ -245,7 +252,7 @@ class HttpServer:
             if self._task.done():
                 # The server failed to start: its error is the one to report.
                 await self._task
-                raise common.ExampleError("the MCP server stopped before it started")
+                raise McpError("the MCP server stopped before it started")
             await asyncio.sleep(0.01)
         self._port = port
         self._url = f"http://127.0.0.1:{port}/mcp"
@@ -319,7 +326,7 @@ class Registration:
         the MCP SDK: `<python> <script> mcp-serve`.
 
         Raises:
-            ExampleError: When the policy refuses the server or `sbx mcp add`
+            McpError: When the policy refuses the server or `sbx mcp add`
                 fails.
         """
         command = _server_command()
@@ -343,7 +350,7 @@ class Registration:
         which is passed: the example trusts its own server.
 
         Raises:
-            ExampleError: When the policy refuses the server or `sbx mcp add`
+            McpError: When the policy refuses the server or `sbx mcp add`
                 fails.
         """
         await _check(client, McpServerCheck.remote(name, url))
@@ -361,7 +368,7 @@ class Registration:
         """Removes the server with `sbx mcp rm`.
 
         Raises:
-            ExampleError: When `sbx mcp rm` fails.
+            McpError: When `sbx mcp rm` fails.
         """
         await _sbx(["mcp", "rm", self._name, "-f"])
         print(f"removed the MCP server {self._name}", file=sys.stderr)
@@ -411,7 +418,7 @@ async def set_secret(server: str, placeholder: str, value: str) -> None:
     server again for it to use a new one.
 
     Raises:
-        ExampleError: When `sbx secret set` fails.
+        McpError: When `sbx secret set` fails.
     """
     key = f"mcp:{server}:{placeholder}"
     await _sbx(["secret", "set", key, "-f"], stdin=value)
@@ -427,7 +434,7 @@ async def remove_secret(server: str, placeholder: str) -> None:
     succeeds.
 
     Raises:
-        ExampleError: When `sbx secret rm` fails.
+        McpError: When `sbx secret rm` fails.
     """
     key = f"mcp:{server}:{placeholder}"
     await _sbx(["secret", "rm", key, "-f"])
@@ -468,10 +475,10 @@ class CallOutcome:
         """The text of the result.
 
         Raises:
-            ExampleError: When the tool reported an error.
+            McpError: When the tool reported an error.
         """
         if self.is_error:
-            raise common.ExampleError(f"the tool {self.tool} failed: {self.text}")
+            raise McpError(f"the tool {self.tool} failed: {self.text}")
         return self.text
 
 
@@ -523,13 +530,16 @@ class SandboxClient:
         Raises:
             SandboxError: When the client cannot be copied.
         """
-        return cls(sandbox, await program.install(sandbox, "mcp_client"))
+        path = "/tmp/example-mcp_client.py"
+        await sandbox.write_file(path, (PROGRAMS / "mcp_client.py").read_bytes(), mode=0o755)
+        print("mcp_client copied into the sandbox", file=sys.stderr)
+        return cls(sandbox, ["python3", path])
 
     async def list_tools(self, url: str) -> Session:
         """Opens a session with `url` and lists the tools.
 
         Raises:
-            ExampleError: When the client cannot connect.
+            McpError: When the client cannot connect.
         """
         return await self.session(url, [])
 
@@ -537,12 +547,12 @@ class SandboxClient:
         """Opens a session with `url`, calls `tool` with `arguments`, and returns its text.
 
         Raises:
-            ExampleError: When the client cannot connect or the tool reports an
+            McpError: When the client cannot connect or the tool reports an
                 error.
         """
         session = await self.session(url, [(tool, arguments)])
         if not session.calls:
-            raise common.ExampleError("the client printed no result")
+            raise McpError("the client printed no result")
         return session.calls[0].text_or_raise()
 
     async def session(
@@ -558,7 +568,7 @@ class SandboxClient:
         instance.
 
         Raises:
-            ExampleError: When the client cannot connect or a call breaks the
+            McpError: When the client cannot connect or a call breaks the
                 session; a tool reporting an error is a `CallOutcome` with
                 `is_error` set.
         """
@@ -570,7 +580,7 @@ class SandboxClient:
             command += [tool, json.dumps(arguments)]
         output = await self._sandbox.exec(command)
         if not output.ok:
-            raise common.ExampleError(f"the MCP client failed: {output.stderr.strip()}")
+            raise McpError(f"the MCP client failed: {output.stderr.strip()}")
         lines = []
         for line in output.stdout.splitlines():
             with contextlib.suppress(ValueError):
@@ -582,10 +592,10 @@ def gateway_url(gateway: McpGateway) -> str:
     """The URL of `gateway`, as the sandbox reaches it.
 
     Raises:
-        ExampleError: When the gateway has no URL.
+        McpError: When the gateway has no URL.
     """
     if not gateway.url:
-        raise common.ExampleError("the gateway has no URL")
+        raise McpError("the gateway has no URL")
     return gateway.url
 
 
@@ -596,7 +606,7 @@ async def check_gateway(sandbox: Sandbox) -> None:
     of the sandbox will.
 
     Raises:
-        ExampleError: When the gateway lists no `sum` tool, or the tool
+        McpError: When the gateway lists no `sum` tool, or the tool
             answers wrongly.
         SandboxError: When the client cannot be installed.
     """
@@ -605,10 +615,10 @@ async def check_gateway(sandbox: Sandbox) -> None:
     session = await client.list_tools(url)
     sum_tool = session.tool("sum")
     if sum_tool is None:
-        raise common.ExampleError("the gateway lists no sum tool")
+        raise McpError("the gateway lists no sum tool")
     answer = await client.call(url, sum_tool, {"a": 2, "b": 3})
     if answer != "5":
-        raise common.ExampleError(f"the gateway answered sum(2, 3) = {answer}")
+        raise McpError(f"the gateway answered sum(2, 3) = {answer}")
     print("checked from inside the sandbox: the gateway answers sum(2, 3) = 5", file=sys.stderr)
 
 
@@ -616,15 +626,15 @@ def _server_command() -> list[str]:
     """The command that starts the running example as the MCP server of the examples.
 
     Raises:
-        ExampleError: When the example is not run from a script, or its path
+        McpError: When the example is not run from a script, or its path
             holds a comma, which `sbx mcp add --args` would split.
     """
     script = getattr(sys.modules["__main__"], "__file__", None)
     if script is None:
-        raise common.ExampleError("the example must run from its script to serve MCP")
+        raise McpError("the example must run from its script to serve MCP")
     path = str(Path(script).resolve())
     if "," in path:
-        raise common.ExampleError(f"sbx mcp add cannot take a path holding a comma: {path}")
+        raise McpError(f"sbx mcp add cannot take a path holding a comma: {path}")
     return [sys.executable, path, SERVE_ARG]
 
 
@@ -632,11 +642,11 @@ async def _check(client: Client, server: McpServerCheck) -> None:
     """Checks `server` against the MCP policy of the daemon.
 
     Raises:
-        ExampleError: When the policy refuses it.
+        McpError: When the policy refuses it.
     """
     check = await client.mcp.check_registration(server)
     if not check.allowed:
-        raise common.ExampleError(f"the MCP policy of the daemon refuses the server {server.name}")
+        raise McpError(f"the MCP policy of the daemon refuses the server {server.name}")
 
 
 def _session(lines: Sequence[Any]) -> Session:
@@ -673,7 +683,7 @@ async def _sbx(args: Sequence[str], stdin: str | None = None) -> None:
     """Runs the `sbx` CLI without prompts, writing `stdin` to it when given.
 
     Raises:
-        ExampleError: When `sbx` cannot be run or fails.
+        McpError: When `sbx` cannot be run or fails.
     """
     try:
         process = await asyncio.create_subprocess_exec(
@@ -685,10 +695,10 @@ async def _sbx(args: Sequence[str], stdin: str | None = None) -> None:
             stderr=asyncio.subprocess.PIPE,
         )
     except OSError as error:
-        raise common.ExampleError(f"cannot run sbx: {error}") from error
+        raise McpError(f"cannot run sbx: {error}") from error
     _, stderr = await process.communicate(f"{stdin}\n".encode() if stdin is not None else None)
     if process.returncode != 0:
         # The arguments may name a secret, never hold its value: they are safe
         # to show.
         message = stderr.decode(errors="replace").strip()
-        raise common.ExampleError(f"sbx {' '.join(args)} failed: {message}")
+        raise McpError(f"sbx {' '.join(args)} failed: {message}")
