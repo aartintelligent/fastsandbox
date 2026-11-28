@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from pydantic import BaseModel, TypeAdapter
 
     from ..kits import Agent, Kit, KitPackage, McpServer
+    from ..utils import PerLoop
     from .applications import FastSandbox
     from .dependencies.models import Parameter
     from .network import Network
@@ -59,7 +60,7 @@ class Task:
     parameters: list[Parameter] = field(repr=False)
     input_model: type[BaseModel] = field(repr=False)
     output: TypeAdapter[Any] | None = field(repr=False)
-    semaphore: asyncio.Semaphore | None = field(default=None, repr=False)
+    semaphore: PerLoop[asyncio.Semaphore] | None = field(default=None, repr=False)
 
     async def __call__(self, **arguments: Any) -> Any:
         """Runs the task through its application (see `FastSandbox.run`)."""
