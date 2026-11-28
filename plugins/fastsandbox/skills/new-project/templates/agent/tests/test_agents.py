@@ -14,7 +14,7 @@ from fastsandbox import WorkspaceDir
 def test_fix_runs_claude_code() -> None:
     task = app.get_task("fix")
     assert task.agent is not None
-    assert task.agent.name == "claude"
+    assert task.agent == "claude"
     assert task.timeout == 1800
 
 

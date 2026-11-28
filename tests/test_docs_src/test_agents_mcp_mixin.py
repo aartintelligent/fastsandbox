@@ -15,7 +15,7 @@ def test_check_docs_gets_the_server_and_its_token(
     example = load_example("agents/mcp_mixin.py")
     task = example.app.get_task("check_docs")
     assert task.agent is not None
-    assert task.agent.name == "claude"
+    assert task.agent == "claude"
     assert example.tools.url == "http://host.docker.internal:47813/mcp"
     assert task.kit == Kit(base="claude", mixins=(Mixin.mcp("claude", example.tools),))
     assert task.env == {"DOCKER_SANDBOX_MCP_DOCS_TOOLS_TOKEN": example.TOKEN}

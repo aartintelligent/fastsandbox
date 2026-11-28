@@ -141,7 +141,7 @@ def _tasks(app_spec: str | None) -> int:
     """`fastsandbox tasks`."""
     app = load_app(app_spec)
     for task in app.tasks.values():
-        kind = f"agent {task.agent.name}" if task.agent is not None else "task"
+        kind = f"agent {task.agent}" if task.agent is not None else "task"
         print(f"{task.name}  ({kind}, kit {getattr(task.kit, 'label', task.kit)})")
         if task.description:
             print("    " + task.description.splitlines()[0])

@@ -27,6 +27,11 @@ class KitAgent:
     def __init__(self, native: _native.KitAgent) -> None:
         self._native = native
 
+    @property
+    def native(self) -> _native.KitAgent:
+        """The handle of the native extension."""
+        return self._native
+
     @classmethod
     def from_artifact(cls, artifact: Any) -> KitAgent | None:
         """The agent described by a kit artifact, if it describes one."""

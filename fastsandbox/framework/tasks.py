@@ -11,8 +11,7 @@ if TYPE_CHECKING:
 
     from pydantic import BaseModel, TypeAdapter
 
-    from ..kits import Kit, KitPackage
-    from .agents import AgentProfile
+    from ..kits import Agent, Kit, KitPackage
     from .applications import FastSandbox
     from .dependencies.models import Parameter
     from .network import Network
@@ -56,7 +55,7 @@ class Task:
     cpus: int | None
     memory: str | None
     keep: bool
-    agent: AgentProfile | None
+    agent: Agent | None
     allow_agent_hosts: bool
     parameters: list[Parameter] = field(repr=False)
     input_model: type[BaseModel] = field(repr=False)

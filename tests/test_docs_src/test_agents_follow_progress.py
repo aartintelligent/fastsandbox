@@ -17,7 +17,7 @@ def test_review_reports_progress(
     module = load_example("agents/follow_progress.py")
     task = module.app.get_task("review")
     assert task.agent is not None
-    assert task.agent.output == "jsonl"
+    assert task.agent == "claude"
     assert [p.marker for p in task.parameters if p.name == "repo"] == [WorkspaceDir(clone=True)]
     module.show(3, None, "the agent took a step")
     assert capsys.readouterr().out == "step 3: the agent took a step\n"

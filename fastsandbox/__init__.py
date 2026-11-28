@@ -32,12 +32,9 @@ from .exceptions import NotFoundError as NotFoundError
 from .exceptions import SandboxError as SandboxError
 from .exceptions import SandboxTimeoutError as SandboxTimeoutError
 from .exceptions import TaskError as TaskError
-from .framework import AGENTS as AGENTS
-from .framework import AgentProfile as AgentProfile
 from .framework import AgentRun as AgentRun
 from .framework import AgentRunner as AgentRunner
 from .framework import Context as Context
-from .framework import Credential as Credential
 from .framework import Depends as Depends
 from .framework import FastSandbox as FastSandbox
 from .framework import Mounted as Mounted
@@ -46,6 +43,9 @@ from .framework import Task as Task
 from .framework import Uploaded as Uploaded
 from .framework import WorkspaceDir as WorkspaceDir
 from .framework import run as run
+from .kits import Agent as Agent
+from .kits import AgentKey as AgentKey
+from .kits import Headless as Headless
 from .kits import Kit as Kit
 from .kits import KitAgent as KitAgent
 from .kits import KitCache as KitCache

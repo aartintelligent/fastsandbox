@@ -12,8 +12,7 @@ from fastsandbox import WorkspaceDir
 def test_review_is_an_agent_task(load_example: Callable[[str], ModuleType]) -> None:
     task = load_example("agents/review_stream.py").app.get_task("review")
     assert task.agent is not None
-    assert task.agent.name == "claude"
-    assert task.agent.output == "jsonl"
+    assert task.agent == "claude"
     assert task.input_schema["required"] == ["repo"]
     assert [p.marker for p in task.parameters if p.name == "repo"] == [WorkspaceDir()]
     assert task.timeout == 1800

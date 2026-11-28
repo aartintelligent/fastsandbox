@@ -177,7 +177,7 @@ impl KitPackage {
 #[derive(Debug, Clone)]
 pub(crate) struct KitAgent {
     /// The agent of the library.
-    inner: LibAgent,
+    pub(super) inner: LibAgent,
 }
 
 #[pymethods]

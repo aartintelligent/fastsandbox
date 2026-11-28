@@ -92,7 +92,7 @@ How the agent runs:
 
 | Need | API | Reference |
 |---|---|---|
-| The agents, their keys, outputs, commands; model choice | `AGENTS`, `AgentProfile`, `Credential`, `AgentRunner`, `AgentRun`, `Kit(base=..., args=...)` | [agents.md](reference/agents.md) |
+| The agents, their keys, outputs, commands; model choice | `Agent`, `AgentKey`, `Headless`, `AgentRunner`, `AgentRun`, `Kit(base=..., args=...)` | [agents.md](reference/agents.md) |
 | Getting the code in and the work out | `WorkspaceDir`, `Uploaded`, `Mounted`, `read_text`, `download_dir` | [repository.md](reference/repository.md) |
 | Network rules and the activity log | `Network`, `allow_agent_hosts`, `ctx.client.policy.log()` | [network.md](reference/network.md) |
 | Events, progress, logs, debugging a run | `stream`, `ctx.report_progress`, `ctx.log`, `keep=True` | [follow.md](reference/follow.md) |

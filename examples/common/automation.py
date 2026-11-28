@@ -10,9 +10,9 @@ project's own tests, and show what changed and which hosts the agent reached.
 The agent works on the files of the host, as with `sbx run`: nothing is copied
 back.
 
-The non-interactive command of each agent is its profile in
-`fastsandbox.framework.agents`, built from the program and the run options its kit
-declares (`KitPackage.agent`). In an application, `FastSandbox.agent` and
+The non-interactive command of each agent is its profile, `Agent.headless()`,
+as `docker-sandbox-kit` writes it, built from the program and the run options
+its kit declares (`KitPackage.agent`). In an application, `FastSandbox.agent` and
 `ctx.agent.prompt(...)` run the same command; the examples spell the flow out
 with the client, to relay the output of the agent as it comes.
 
@@ -26,6 +26,7 @@ import argparse
 import asyncio
 import functools
 import json
+import os
 import shlex
 import shutil
 import sys
@@ -35,12 +36,11 @@ from typing import TYPE_CHECKING, Any, BinaryIO, Literal
 import common
 import fastsandbox
 from common import agent, kit
-from fastsandbox import SandboxTimeoutError
-from fastsandbox.framework.agents import agent_profile
+from fastsandbox import Agent, SandboxTimeoutError
 from fastsandbox.models import AttachSpec, Workspace
 
 if TYPE_CHECKING:
-    from fastsandbox import AgentProfile, Sandbox
+    from fastsandbox import Sandbox
     from fastsandbox.models import ExecOutput
 
 __all__ = ["DEFAULT_PROMPT", "RUNS", "main", "run", "summarize"]
@@ -97,11 +97,11 @@ def main(name: str) -> None:
     )
     words: list[str] = parser.parse_args().prompt
     prompt = " ".join(words) or DEFAULT_PROMPT
-    common.main(functools.partial(run, agent_profile(name), prompt))
+    common.main(functools.partial(run, Agent(name), prompt))
 
 
-async def run(profile: AgentProfile, prompt: str) -> None:
-    """Runs the agent of `profile` unattended on `prompt`, and checks its work.
+async def run(profile: Agent, prompt: str) -> None:
+    """Runs the agent `profile` unattended on `prompt`, and checks its work.
 
     The sandbox is removed in every case; the task stays on the host.
 
@@ -112,12 +112,12 @@ async def run(profile: AgentProfile, prompt: str) -> None:
         ExampleError: When the kit declares no agent, or when the tests of the
             task still fail after the agent.
     """
-    forwarded = profile.forwarded_values()
-    if not profile.found_credentials() and not forwarded:
+    forwarded = {name: value for name in profile.forwarded_env if (value := os.environ.get(name))}
+    if not agent.found_keys(profile) and not forwarded:
         # The credential the daemon holds for the kit, a subscription or a
         # secret stored with `sbx secret set`, applies to the sandbox, and the
         # socket does not tell whether there is one.
-        names = [name for credential in profile.credentials for name in credential.env]
+        names = [name for key in profile.keys for name in key.env]
         print(
             f"no credential in the environment ({', '.join([*names, *profile.forwarded_env])}): "
             "the agent relies on the credential the daemon holds for its kit, since nobody can "
@@ -125,11 +125,11 @@ async def run(profile: AgentProfile, prompt: str) -> None:
             file=sys.stderr,
         )
     client = await common.connect()
-    package = await kit.package(client, profile.name)
+    package = await kit.package(client, profile.value)
     described = package.agent
     if described is None:
-        raise common.ExampleError(f"the {profile.name} kit declares no agent program")
-    name = fastsandbox.unique_name(f"example-{profile.name}-auto")
+        raise common.ExampleError(f"the {profile.value} kit declares no agent program")
+    name = fastsandbox.unique_name(f"example-{profile.value}-auto")
 
     # The task lives on the host, mounted as the workspace of the sandbox at
     # its own path: the agent changes the files of the host. A pristine copy,
@@ -154,12 +154,15 @@ async def run(profile: AgentProfile, prompt: str) -> None:
         before = await _tests(sandbox, project)
         print(f"tests before the agent: exit code {before.exit_code}", file=sys.stderr)
 
-        command = profile.headless(described, prompt)
+        headless = profile.headless(described, prompt)
+        if headless is None:
+            raise common.ExampleError(f"the {profile.value} kit declares no unattended run")
+        command = list(headless.command)
         print(f"running {shlex.join(command)} without a terminal", file=sys.stderr)
         spec = AttachSpec(cmd=command, working_dir=project, env=forwarded)
         try:
             async with asyncio.timeout(AGENT_DEADLINE):
-                code = await _run_agent(sandbox, spec, profile.output)
+                code = await _run_agent(sandbox, spec, headless.output)
         except TimeoutError:
             raise SandboxTimeoutError(
                 "the agent did not finish within its deadline",

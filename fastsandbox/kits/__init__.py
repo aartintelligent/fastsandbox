@@ -3,9 +3,13 @@
 The kit domain of `docker-sandbox` (a kit package and the agent it describes) and
 `docker-sandbox-kit`: the forge, which writes a package without the `sbx` CLI, the compiler,
 which captures it from the CLI, the cache that keeps packages for the next sandboxes, the
-descriptors of the mixins written in Python, and the MCP servers of an agent.
+descriptors of the mixins written in Python, the MCP servers of an agent, and the agents `sbx`
+knows with their profiles.
 """
 
+from .agents import Agent as Agent
+from .agents import AgentKey as AgentKey
+from .agents import Headless as Headless
 from .cache import KitCache as KitCache
 from .cache import default_cache_dir as default_cache_dir
 from .compiler import KitCompiler as KitCompiler
