@@ -7,6 +7,11 @@ host with the `sbx` CLI (`sbx mcp add`), then loaded into the gateway of a
 sandbox on demand. This page covers the settings of the daemon, the gateway of
 a sandbox, and the static and dynamic gateways.
 
+An agent can also be given MCP servers in its own configuration, without the
+gateway, the daemon or the CLI: a server of the host, a remote one, or a
+program it starts in the sandbox, registered by a mixin for `claude`,
+`copilot` and `opencode` (see [MCP servers for the agent](kits.md#mcp-servers-for-the-agent)).
+
 ```python title="docs_src/client/mcp.py" hl_lines="7 12 17 18 20"
 --8<-- "docs_src/client/mcp.py"
 ```

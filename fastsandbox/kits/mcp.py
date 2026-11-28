@@ -97,9 +97,10 @@ class McpServer(BaseModel):
     def with_bearer_env(self, env: str) -> McpServer:
         """The server, sent the content of the variable `env` of the sandbox as its bearer token.
 
-        For a key the sandbox must not hold, give the sandbox a `CustomSecret` for the host of
-        the server whose `env_name` is `env`: the variable holds its placeholder, which the
-        proxy replaces with the key. A stdio server takes none: `Mixin.mcp()` refuses it.
+        For a key the sandbox must not hold, give the sandbox a `ProxiedKey` read from `env`
+        for the host of the server, or a key of its spec (`KeySpec.for_hosts`): the variable
+        holds its placeholder, which the proxy replaces with the key. A stdio server takes
+        none: `Mixin.mcp()` refuses it.
         """
         return self.model_copy(update={"token_env": env})
 

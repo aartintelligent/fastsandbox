@@ -22,6 +22,10 @@ what they change.
 
 Each takes host patterns. `|` combines rules into one `Network`: a `Network` is
 a value, which can be named once, as `PYPI` here, and shared by several tasks.
+It holds its rules as a spec does, `allowed`, `denied`, `http_allowed` and
+`http_denied`, and [`apply_to(spec)`][fastsandbox.Network.apply_to] gives them
+to a [`SandboxSpec`][fastsandbox.SandboxSpec], for a sandbox launched with the
+client.
 
 - The host rules are a mixin of the kit of the sandbox,
   `/kits/docker-sandbox-network`: the daemon applies them from its creation,

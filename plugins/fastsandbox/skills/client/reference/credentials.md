@@ -19,7 +19,8 @@ requests to their hosts. Inside, the sandbox only sees placeholders.
 (the hosts the kits of `package` declare for `service`; `InvalidRequestError` when none
 does): its `placeholder`, `sbx-cs-…`, goes in the variable `env`; its value never comes
 back to Python. Unlike a service credential, it does not depend on the daemon authorizing
-the credential of a kit.
+the credential of a kit: it is the way to give an agent an API key of the program's own.
+A `SandboxSpec` gives its keys this way (`KeySpec`, `with_agent_keys()`).
 
 The daemon accepts an update even when it withholds it: `CredentialsOutcome.withheld`
 names the services whose credential no kit of the sandbox is authorized, for which
@@ -54,6 +55,7 @@ service credential comes from, never a value.
 import os
 
 import fastsandbox
+from fastsandbox import ProxiedKey
 from fastsandbox.models import CredentialsUpdate, CustomSecret
 
 
@@ -75,6 +77,15 @@ async def main() -> None:
         await sandbox.remove_service_secret("github")
         await sandbox.push_credentials(CredentialsUpdate().without_custom_secrets())
 
+    # An API key of the program's own: a placeholder in the sandbox, the key for its hosts.
+    package = await client.package("claude")
+    key = ProxiedKey.for_service(
+        package, "anthropic", "ANTHROPIC_API_KEY", os.environ["ANTHROPIC_API_KEY"]
+    )
+    request = package.request(fastsandbox.unique_name()).with_proxied_key(key)
+    async with client.create(kit=package, request=request) as sandbox, sandbox.running():
+        await sandbox.push_proxied_keys(key)
+
 
 if __name__ == "__main__":
     fastsandbox.run(main())
@@ -86,9 +97,12 @@ if __name__ == "__main__":
   with `sbx secret set`: the socket does not expose them, and a program does
   not ask for them.
 - `env_name` is recorded with a custom secret, but no such variable is set in
-  the environment of a command.
+  the environment of a command: the creation request sets it
+  (`with_proxied_key()` for a `ProxiedKey`).
+- `push_proxied_keys()` replaces the custom secrets of the sandbox: one call
+  carries every key.
 - Secrets stay through a stop and a start, and go with the sandbox when it is
   deleted. Push only what a sandbox needs.
 - In tests, push dummy values only.
-- Agent tasks push the credentials of their agent from the environment
-  themselves: load the agents skill.
+- Agent tasks give their agent its keys from the environment, as proxied
+  keys, themselves: load the agents skill.

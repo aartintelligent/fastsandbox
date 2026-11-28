@@ -18,8 +18,9 @@ placeholder.
 - **Declare with `@app.agent("<kit>", ...)`**, always called, never bare. It takes
   the options of `@app.task` (`timeout`, `network`, `env`, `cpus`, `memory`,
   `keep`, `max_concurrency`, `name`, `description`), plus `kit` (a `Kit` or a kit
-  name, the agent's own by default). An unknown agent, or `shell`, raises
-  `TaskError` when the task is declared.
+  name, the agent's own by default) and `mcp` (`McpServer`s registered in the
+  agent, for `claude`, `copilot` and `opencode`). An unknown agent, or `shell`,
+  raises `TaskError` when the task is declared; `task.agent` is the `Agent`.
 - **Start with `WorkspaceDir(clone=True)`**: the agent works on a private Git
   clone, the host repository stays as it is, and what you keep is what the task
   returns. The directory must be a Git repository.
@@ -35,17 +36,24 @@ placeholder.
   clone or an upload goes with the sandbox.
 - **Give unattended agents `network` rules** (`Network.allow`, `allow_http`,
   `deny`, `deny_http`). Rules add to the daemon's policy, whose default allows
-  every host: an allowance does not block the rest, a refusal blocks its host,
-  from the creation of the sandbox. Read what the sandbox reached afterwards
-  with `(await ctx.client.policy.log()).for_sandbox(ctx.sandbox.name)`.
+  every host: an allowance does not block the rest, a refusal blocks its host.
+  Host rules apply from the creation of the sandbox, HTTP rules (`methods=`
+  required) once it runs. Read what the sandbox reached afterwards with
+  `(await ctx.client.policy.log()).for_sandbox(ctx.sandbox.name)`.
 - **The agent keeps its own hosts**: those its kit declares; a refusal covering
   the host a key of the agent goes to fails the run before anything is created.
-- **Keys come from the caller's environment** (`ANTHROPIC_API_KEY`, ...). Never
-  print, log, hard-code or pass a key as an input; tell the user which variable
-  to export. If none is set, none is given and the credential the daemon
-  holds for the kit applies (a subscription, a secret stored with
-  `sbx secret set`). A credential the daemon withholds gets nothing from the
-  proxy: the run logs a warning naming it on `fastsandbox.task.<name>`.
+- **Keys come from the caller's environment** (`ANTHROPIC_API_KEY`, ...) and go
+  to the proxy of the sandbox (the agent sees a placeholder). Never print, log,
+  hard-code or pass a key as an input, nor put one in `env` (in clear); tell
+  the user which variable to export. If none is set, none is given and the
+  credential the daemon holds for the kit applies (a subscription, a secret
+  stored with `sbx secret set`). A credential the daemon withholds gets nothing
+  from the proxy: the run logs a warning naming it on `fastsandbox.task.<name>`.
+  `ctx.lease.report.keys` / `keys_left_out` say what went where.
+- **Keys need the agent's kit by its name** (`"claude"`, or
+  `Kit(base="claude", ...)` with mixins and arguments). A kit given as an image
+  (`docker.io/sbx/claude:latest`) or a `KitPackage`, or an application whose
+  cache compiles (`KitCache(sbx="sbx")`), gets no key from the environment.
 - **`kiro` is the exception**: `sbx` has no service for it, so `KIRO_API_KEY`
   is set in the sandbox as an environment variable, and its value is visible
   inside it.
@@ -95,8 +103,8 @@ How the agent runs:
 | The agents, their keys, outputs, commands; model choice | `Agent`, `AgentKey`, `Headless`, `AgentRunner`, `AgentRun`, `Kit(base=..., args=...)` | [agents.md](reference/agents.md) |
 | Getting the code in and the work out | `WorkspaceDir`, `Uploaded`, `Mounted`, `read_text`, `download_dir` | [repository.md](reference/repository.md) |
 | Network rules and the activity log | `Network`, `ctx.client.policy.log()` | [network.md](reference/network.md) |
-| Events, progress, logs, debugging a run | `stream`, `ctx.report_progress`, `ctx.log`, `keep=True` | [follow.md](reference/follow.md) |
-| MCP tools for the agent | `Mixin.mcp`, `McpServer`; `ctx.sandbox.load_mcp_server` | [tools.md](reference/tools.md) |
+| Events, progress, logs, debugging a run | `stream`, `ctx.report_progress`, `ctx.log`, `ctx.lease.report`, `keep=True` | [follow.md](reference/follow.md) |
+| MCP tools for the agent | `@app.agent(..., mcp=[...])`, `McpServer.host`/`remote`/`stdio`, `ctx.mcp_token`; `ctx.sandbox.load_mcp_server` | [tools.md](reference/tools.md) |
 | Several agents or runs at once | `max_concurrency`, `async with app`, `asyncio.gather` | [several.md](reference/several.md) |
 
 ## References
@@ -109,8 +117,8 @@ How the agent runs:
   activity log.
 - [reference/follow.md](reference/follow.md): streaming events, progress, logs,
   keeping the sandbox, interactive sessions.
-- [reference/tools.md](reference/tools.md): MCP servers given to the agent by a
-  mixin, or loaded into the gateway of its sandbox.
+- [reference/tools.md](reference/tools.md): MCP servers registered in the
+  agent by the task (`mcp=`), or loaded into the gateway of its sandbox.
 - [reference/several.md](reference/several.md): several agents on one issue,
   many runs of one agent, failures.
 

@@ -21,8 +21,8 @@ command line.
 
 An agent works on a repository in its own sandbox: Claude Code, Codex,
 Copilot, Cursor, Devin, Docker Agent, Droid, Kiro or OpenCode. Its API key is
-pushed to that sandbox only, and the tests run after it decide whether its
-work holds.
+given to the proxy of that sandbox only, and the tests run after it decide
+whether its work holds.
 
 - **A fix on the workspace.** The repository is mounted as the workspace of
   the agent, which changes it in place.
@@ -40,13 +40,25 @@ work holds.
 
 ## Agents with tools
 
-An agent gets the tools of MCP servers: a server of the host or a remote one,
-registered in Claude Code by a mixin of its kit, with a token of the sandbox
-and without the `sbx` CLI; or, through the MCP gateway of its sandbox, a local
-server loaded into the gateway, a remote one behind a token the gateway
+An agent gets the tools of MCP servers, registered in Claude Code, Copilot or
+OpenCode by its task, without the `sbx` CLI: a server of the host, which tells
+the sandbox of a run by the token drawn for it, a remote one, or a program the
+agent starts in the sandbox. Through the MCP gateway of its sandbox, it gets a
+local server loaded into the gateway, a remote one behind a token the gateway
 injects, or a set chosen when the sandbox is created.
 
 [:lucide-arrow-right: Give it tools](../agents/tools.md)
+
+## Sandboxes described as data
+
+A job that launches many sandboxes alike, a fleet of reviewers or a batch of
+checks, describes them once: a sandbox spec holds the kit, the mounts, the
+network rules, the keys and the MCP servers, is checked before anything is
+created, and launches each sandbox in one call, the kit forged once for all of
+them through a kit cache.
+Its JSON form lets a program in another language write it.
+
+[:lucide-arrow-right: Sandbox specs](../client/blueprint.md)
 
 ## Interactive sessions
 

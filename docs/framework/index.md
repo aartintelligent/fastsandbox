@@ -20,8 +20,9 @@ first application and runs it; the next pages take each part in turn.
   named after it. Without a `kit`, its sandbox comes from the kit of the
   application, `shell` by default.
 - The `ctx: Context` parameter is injected: the [`Context`][fastsandbox.Context]
-  of the run gives the sandbox (`ctx.sandbox`), the client, the task and a
-  logger. Parameters that are not injected are the inputs of the task.
+  of the run gives the sandbox (`ctx.sandbox`), the lease that owns it
+  (`ctx.lease`), the client, the task and a logger. Parameters that are not
+  injected are the inputs of the task.
 - [`ctx.sandbox.exec(...)`][fastsandbox.Sandbox.exec] runs a command in the
   sandbox; `check=True` raises
   [`CommandFailedError`][fastsandbox.exceptions.CommandFailedError] on a
@@ -64,6 +65,25 @@ flowchart TD
     G --> H["Shut the sandbox down, unless keep=True"]
     H --> I["Validate the result"]
 ```
+
+- The spec holds the kit of the task, its network rules, its variables and
+  resources, the host directories its inputs mount, and, for an agent task,
+  the keys of the agent found in the environment. A kit the forge takes is
+  forged at launch through the kit cache of the client, once per composition;
+  a package, or a kit the cache compiles with the `sbx` CLI, is launched from
+  its directory.
+- The launch creates the sandbox with its host rules, starts it, applies its
+  HTTP rules and pushes its keys. A failure there removes the sandbox, unless
+  the task keeps it, and raises
+  [`LaunchError`][fastsandbox.exceptions.LaunchError]; a run cancelled while
+  its sandbox is launched leaves none.
+- The directories the inputs upload are copied once the sandbox runs; a
+  credential the daemon withholds from it is logged as a warning on the logger
+  of the task.
+- The run holds the [`Lease`][fastsandbox.Lease] of its sandbox,
+  `ctx.lease`, with what the launch did, and shuts it down at the end, which
+  removes the sandbox, its rules and its keys; with `keep=True` it lets the
+  sandbox go instead (see [Tasks](tasks.md#the-sandbox-of-a-run)).
 
 The function itself runs on the host, in the process of the caller: what runs
 in the sandbox is what it asks the sandbox to run, through `ctx.sandbox`.

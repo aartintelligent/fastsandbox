@@ -15,16 +15,17 @@ repository.
   - `client/` — `docker-sandbox`, the client: `client.py` (`connect`, `Client`, `Creation`),
     then one module per domain of the crate: `daemon.py`, `sandboxes.py`, `sandbox.py`,
     `sessions.py`, `ssh.py`, `images.py`, `events.py`, `policy.py`, `mcp.py`, `prompts.py`,
-    `streams.py`;
+    `streams.py`, `keys.py` (`ProxiedKey`);
   - `kits/` — the kits: the packages of `docker-sandbox` (`package.py`) and `docker-sandbox-kit`,
     one module per concept: `kit.py` (the composition), `forge.py`, `compiler.py`, `cache.py`,
     `descriptor.py` (the v3 descriptor of a mixin), `mixins.py`, `mcp.py` (the MCP servers of an
-    agent);
+    agent), `agents.py` (`Agent` and its profile, from the crate);
   - `blueprint/` — `docker-sandbox-blueprint`: `spec.py` (`SandboxSpec`), `keys.py` (`KeySpec`,
     `Keys`), `lease.py` (`Launch`, `Lease`), each method the one of the crate;
   - `framework/` — FastSandbox, one module per concept: `applications.py` (`FastSandbox`,
     `run`), `tasks.py`, `params.py` (markers), `dependencies/` (`models.py`, `utils.py`),
-    `context.py`, `network.py`, `agents.py` (profiles of the agents `sbx` knows, `AgentRunner`);
+    `context.py`, `network.py`, `runs.py` (the spec of the sandbox of a run), `agents.py`
+    (`AgentRunner`, how a task runs its agent);
   - `models/` — Pydantic models mirroring the serde types of the crates, one module per domain
     (field names of the crate, aliases for the daemon's own names, `extra="allow"`); `wire()`
     gives the shape the extension expects;

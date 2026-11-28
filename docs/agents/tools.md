@@ -51,10 +51,12 @@ A remote server, which the agent calls itself, is
 [`McpServer.remote(name, url)`][fastsandbox.McpServer.remote]; behind a token,
 [`with_bearer_env(env)`][fastsandbox.McpServer.with_bearer_env] sends the
 content of the variable `env` of the sandbox as its bearer. For a key the
-sandbox must not hold, give it as a key of the spec, or a
-[`ProxiedKey`](../client/credentials.md#proxied-keys) for the host of the
-server whose variable is `env`: the variable holds its placeholder, which the
-proxy replaces with the key.
+sandbox must not hold, a sandbox launched with the client gets it as a key of
+its spec, or a [`ProxiedKey`](../client/credentials.md#proxied-keys), for the
+host of the server and the variable `env`: the variable holds its
+placeholder, which the proxy replaces with the key. An agent task has no key
+of its own beside those of its agent, and its `env` is in clear in the
+sandbox: never put a key there.
 
 A server the agent starts inside the sandbox, as the user `agent`, and speaks to
 over its standard input and output, is

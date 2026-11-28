@@ -37,7 +37,10 @@ The kit is forged without the `sbx` CLI on first use (see [kits](kits.md)). A
 sandbox runs right after its creation. Errors: `ConflictError` for a name in
 use, `InvalidInputError` for a request the daemon refuses (an unknown
 governance `profile`…), `ValueError` when `kit=None` and no `request`,
-`KitForgeError` or `InvalidKitError` when the kit cannot be forged.
+`KitForgeError` or `InvalidKitError` when the kit cannot be forged. A
+`SandboxSpec` launches a sandbox with its network rules from the creation, its
+API keys and its MCP servers in one call, and removes it (see
+[blueprint](blueprint.md)).
 
 `Workspace(dir: str, read_only: bool = False, target: str | None = None)`
 mounts a further host directory or file (at `target`, else at its own path).

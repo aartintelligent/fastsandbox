@@ -25,14 +25,14 @@ A spec starts from its base kit, then each method returns a new spec:
 |---|---|
 | `SandboxSpec.agent(agent)` | the kit of an [`Agent`][fastsandbox.Agent], resolved as `sbx create <agent>` resolves it |
 | `SandboxSpec.base(reference)` | a published kit, `docker.io/sbx/shell:latest` |
-| `SandboxSpec.package(dir)` | the kit package of a directory, compiled by the CLI or saved ([`KitPackage.save`][fastsandbox.KitPackage.save]) |
+| `SandboxSpec.package(dir)` | the kit package of a directory, compiled by the CLI or saved ([`KitPackage.save`][fastsandbox.KitPackage.save]), which must suit the daemon; with mixins, network rules or MCP servers in the spec, its base kit must be its only kit |
 | `with_arg(name, value)` | an argument of the base kit, `model` for `claude` |
 | `with_mixin(mixin)`, `with_mixin_dir(dir)` | a [mixin written in Python](kits.md#mixins-written-in-python), or the mixin of a directory |
 | `with_workspace(dir)`, `with_cloned_workspace(repository)` | a host directory as its workspace, or a private clone of a Git repository |
 | `with_mount(Workspace(...))` | a further host directory or file |
 | `with_network_allow(*hosts)`, `with_network_deny(*hosts)` | host rules, from its creation |
 | `with_http_allow(hosts, methods, path)`, `with_http_deny(...)` | HTTP rules, once it runs |
-| `with_key(KeySpec(...))`, `with_agent_keys()` | API keys the proxy writes for it |
+| `with_key(KeySpec.for_service(...))`, `with_agent_keys()` | API keys the proxy writes for it |
 | `with_mcp(server)` | an [MCP server](../agents/tools.md) registered in its agent |
 | `with_env(key, value)` | a variable, in clear: a secret is a key |
 | `with_cpus(n)`, `with_memory("4g")` | its resources |
@@ -40,11 +40,16 @@ A spec starts from its base kit, then each method returns a new spec:
 
 [`check(client)`][fastsandbox.SandboxSpec.check] checks a spec against the
 rules of a launch and the kit policy of the daemon, without pulling or writing
-anything; [`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError] names
-the rule a spec breaks and its field: two base kits or none, a host that is
-not a host pattern, a refusal that covers the host of a key or of an MCP
+anything but reading its mixin directories.
+[`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError], a `ValueError`,
+names the rule a spec breaks and its field: two base kits or none, a host that
+is not a host pattern, a refusal that covers the host of a key or of an MCP
 server (a refusal wins over any allowance), a variable set twice, a relative
-path, MCP servers for an agent without an adapter.
+path. A mixin or an MCP server the forge does not take, MCP servers for an
+agent other than `claude`, `copilot` or `opencode` for instance, raises
+[`InvalidKitError`][fastsandbox.exceptions.InvalidKitError], and a kit the
+forge refuses [`KitForgeError`][fastsandbox.exceptions.KitForgeError]. A
+launch makes the same checks first.
 
 ## Keys
 
@@ -92,11 +97,15 @@ The lease gives the sandbox ([`lease.sandbox`][fastsandbox.Lease.sandbox],
 with the whole client), the answer of its creation
 ([`created`][fastsandbox.Lease.created]), the agent its kit declares
 ([`agent`][fastsandbox.Lease.agent]), the token of each MCP server of the host
-([`mcp_token(name)`][fastsandbox.Lease.mcp_token]) and the report.
+([`mcp_token(name)`][fastsandbox.Lease.mcp_token]), for the server to check in
+the requests of that sandbox alone, and the report.
 [`shutdown()`][fastsandbox.Lease.shutdown] removes the sandbox, its network
 rules and its keys with it, by its identifier: never another sandbox given
 the same name since. [`detach()`][fastsandbox.Lease.detach] gives the sandbox
-and its session to the program instead, which removes it.
+and its session to the program instead, which removes it;
+[`held`][fastsandbox.Lease.held] says whether the lease still owns the
+sandbox. A lease dropped without either closes its session: the sandbox stops
+about 30 seconds later and stays, until it is removed.
 
 A launch that fails once the sandbox exists removes it and raises
 [`LaunchError`][fastsandbox.exceptions.LaunchError], which names the sandbox,
@@ -128,23 +137,25 @@ the creation of the sandbox, its install commands included, and removes them
 with it. The HTTP rules, on methods and paths, are applied once the sandbox
 runs, scoped to it: they do not cover the install commands. Every host is a
 host pattern, `api.example.com`, `*.example.com` or `example.com:8443`; a URL
-or a path is refused, since the daemon would store it and never apply it.
+or a path raises [`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError]
+before anything is created, since the daemon would store it and never apply
+it. An HTTP rule the daemon refuses fails the launch at its `network` step,
+with [`LaunchError`][fastsandbox.exceptions.LaunchError]. The rules of a sandbox
+handle, by contrast, apply to a sandbox that runs already (see
+[Network and policy](network.md)).
 
 ## From another language
 
 [`to_json()`][fastsandbox.SandboxSpec.to_json] and
 [`SandboxSpec.from_json()`][fastsandbox.SandboxSpec.from_json] are the JSON
-form of the crate, the same fields, an unknown one refused: a program in
+form of the crate, the same fields, an unknown one refused with
+[`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError]: a program in
 another language writes a spec, and a Python one launches it.
 
-```python
-spec = SandboxSpec.from_json(
-    {
-        "agent": "claude",
-        "workspace": {"mount": "/srv/project"},
-        "network": {"deny": ["*.pastebin.com"]},
-        "keys": [{"env": "ANTHROPIC_API_KEY", "service": "anthropic"}],
-        "mcp": [{"kind": "host", "name": "tools", "port": 47813}],
-    }
-)
+```json title="docs_src/client/blueprint_spec.json"
+--8<-- "docs_src/client/blueprint_spec.json"
+```
+
+```python title="docs_src/client/blueprint_json.py" hl_lines="12 14"
+--8<-- "docs_src/client/blueprint_json.py"
 ```

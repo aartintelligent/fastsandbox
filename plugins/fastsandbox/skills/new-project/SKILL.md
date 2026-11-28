@@ -23,7 +23,10 @@ questions:
     policy, images, events...).
 - For `agent`: which agent; whether it may change the repository in place or
   works on a private clone (recommend the clone); what comes back (a patch, a
-  file, a report); which hosts it needs besides its own service.
+  file, a report); which hosts it needs besides its own service, which its kit
+  declares, and which it must not reach; whether it needs MCP tools (servers of
+  the host, remote, or started in the sandbox, for `claude`, `copilot` and
+  `opencode`: `@app.agent(..., mcp=[...])`).
 - For `tasks`: what runs in the sandbox, on which files, with which hosts.
 - The directory and the project name (default: the kind's template name).
 
@@ -58,7 +61,8 @@ the user described:
   daemon (`testing` skill).
 
 Never write a secret into a file: the README names the environment variable of
-the agent's key, the user exports it.
+the agent's key, the user exports it, and the run gives it to the proxy of its
+sandbox. Never pass a key through `env=`, which the sandbox can read.
 
 ## 4. Install and test
 

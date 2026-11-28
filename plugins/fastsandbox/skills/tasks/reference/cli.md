@@ -40,14 +40,15 @@ description, and its inputs with their type and default.
 **`info`** connects (with `version_policy="warn"`) and prints the socket, the
 version and health of `sbx`, the API version of the daemon and the range this
 release supports, the number of sandboxes and the kit cache directory, or
-`memory` when kits are forged and kept in memory.
+`memory, kits forged without the sbx CLI`.
 
 **`kits compile`** compiles a kit with the `sbx` CLI into the kit cache on
 disk and prints where: `--mixin` adds a mixin kit (repeatable), `--arg
 NAME=VALUE` a kit argument (repeatable); a composition is cached apart from the
 plain kit. Tasks forge their kits without the CLI; compiling ahead of time is
 for a kit only the CLI resolves, given to an application whose cache compiles
-with the CLI (`FastSandbox(kits=KitCache(sbx="sbx"))`).
+with the CLI (`FastSandbox(kits=KitCache(sbx="sbx"))`), which reuses the
+package while it suits the daemon.
 
 **`ssh-proxy`** holds the sandbox running and relays standard input and output
 to its SSH server through the socket: an OpenSSH `ProxyCommand`.

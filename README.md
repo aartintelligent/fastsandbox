@@ -50,12 +50,15 @@ Without a library, a Python program that wants a sandbox runs the CLI and
 parses what it prints. fastsandbox talks to the socket of the daemon instead.
 
 It is built on [`docker-sandbox`](https://github.com/aartintelligent/docker-sandbox),
-a Rust crate by the same author that does all the work with the daemon. The
-crate is the client of the socket: it maps the API of the daemon version by
-version, and checks the version of the daemon when it connects. fastsandbox
-brings it to Python through a native extension, and adds two layers: a typed
-async client that reaches every route of the daemon, and **FastSandbox**,
-where the work done in a sandbox is a typed function under a decorator.
+Rust crates by the same author that do all the work with the daemon:
+`docker-sandbox` is the client of the socket, which maps the API of the daemon
+version by version and checks the version of the daemon when it connects;
+`docker-sandbox-kit` makes the kits sandboxes are created from;
+`docker-sandbox-blueprint` describes a whole sandbox as data and launches it.
+fastsandbox brings them to Python through a native extension, and adds two
+layers: a typed async client that reaches every route of the daemon, and
+**FastSandbox**, where the work done in a sandbox is a typed function under a
+decorator.
 
 What that buys you, in practice:
 
@@ -68,9 +71,12 @@ What that buys you, in practice:
   prompt run unattended, a stream of what the agent reports as it goes, or an
   interactive session.
 - **Keys that stay outside.** The API key of an agent is read from your
-  environment and pushed to the sandbox of the run only. Its proxy adds the key
-  to the requests the agent sends to its service; the agent only sees a
-  placeholder.
+  environment and given to the proxy of the sandbox of the run only, which
+  writes it into the requests the agent sends to its service; the agent only
+  sees a placeholder.
+- **Tools for the agent.** MCP servers, served by the host, remote, or started
+  in the sandbox, are registered in Claude Code, Copilot or OpenCode by the
+  task itself, with a token drawn for each run.
 - **Your repository untouched.** On a private clone, the agent may change and
   commit anything. Its work comes back as a patch to review, and your
   directory stays as it was.
@@ -91,8 +97,11 @@ What that buys you, in practice:
   copy of a repository, with access to the hosts it needs and no others.
 - **Code you would rather not run on your machine**: run it in a sandbox
   instead, then read its output and the hosts it tried to reach.
-- **Agents with tools**: the MCP servers an agent needs, given through the
-  gateway of its sandbox.
+- **Agents with tools**: the MCP servers an agent needs, registered in the
+  agent of its sandbox, or loaded into the MCP gateway of the sandbox.
+- **Sandboxes described as data**: a sandbox spec holds the kit, the mounts,
+  the network rules, the keys and the MCP servers of a sandbox, as JSON if
+  need be, and launches as many sandboxes alike as a job needs.
 - **Tooling around the daemon**: a watcher on its events, an audit of the
   network policy, a cleanup of old sandboxes and images.
 
@@ -160,7 +169,10 @@ See [With Claude Code](https://aartintelligent.github.io/fastsandbox/get-started
 fastsandbox is in alpha. Version `0.1` covers:
 
 - the whole socket API of the daemon;
-- tasks and agent tasks, with the nine agents of `sbx`;
+- kits forged without the `sbx` CLI, or compiled by it, and kept for the next
+  sandboxes;
+- sandbox specs, launched in one call;
+- tasks and agent tasks, with the nine agents of `sbx` and their MCP servers;
 - the MCP gateway;
 - the fake daemon for tests.
 
@@ -217,10 +229,13 @@ checks:
 The socket API it relies on is private, though: read the status above before
 building a product on it.
 
-**How is it organised?** A Python package over
-[`docker-sandbox`](https://github.com/aartintelligent/docker-sandbox), the Rust
-client of the socket, joined by a thin native extension. Everything about the
-daemon is in the crate: a new route or field of the daemon goes into it
+**How is it organised?** A Python package over the crates of
+[`docker-sandbox`](https://github.com/aartintelligent/docker-sandbox), joined by
+a thin native extension, and laid out as they are: `fastsandbox.client` binds
+the client of the socket, `fastsandbox.kits` the kits, `fastsandbox.blueprint`
+the sandbox specs, and `fastsandbox.framework`, FastSandbox, is Python alone;
+every public name is imported from `fastsandbox` itself. Everything about the
+daemon is in the crates: a new route or field of the daemon goes into them
 first, then into fastsandbox. Every helper and every default is Python. The
 [design page](https://aartintelligent.github.io/fastsandbox/overview/design/)
 records the layers and the decisions behind them.

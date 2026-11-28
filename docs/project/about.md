@@ -9,8 +9,8 @@ and Rust and maintained by [Aurelien Andre](https://github.com/aartintelligent).
 fastsandbox is designed, written and maintained by
 **[Aurelien Andre](https://github.com/aartintelligent)**, who also maintains
 [`docker-sandbox`](https://github.com/aartintelligent/docker-sandbox), the Rust
-client of the socket it is built on, and its audit of the API of the daemon,
-version by version. Issues, change requests and pull requests are read and
+crates it is built on (the client of the socket, the kits and the sandbox
+specs), and their audit of the API of the daemon, version by version. Issues, change requests and pull requests are read and
 reviewed by the author.
 
 ## The idea
@@ -54,7 +54,7 @@ Questions about Docker Sandboxes itself belong to the
 - [Repository](https://github.com/aartintelligent/fastsandbox) and
   [issues](https://github.com/aartintelligent/fastsandbox/issues)
 - [`docker-sandbox`](https://github.com/aartintelligent/docker-sandbox), the
-  Rust library underneath
+  Rust crates underneath
 - [fastsandbox on PyPI](https://pypi.org/project/fastsandbox/)
 - [Releases](https://github.com/aartintelligent/fastsandbox/releases)
 - [Aurelien Andre on GitHub](https://github.com/aartintelligent)

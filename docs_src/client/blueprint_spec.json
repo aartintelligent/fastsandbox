@@ -1,0 +1,7 @@
+{
+  "agent": "claude",
+  "workspace": { "mount": "/srv/project" },
+  "network": { "deny": ["*.pastebin.com"] },
+  "keys": [{ "env": "ANTHROPIC_API_KEY", "service": "anthropic" }],
+  "mcp": [{ "kind": "host", "name": "tools", "port": 47813 }]
+}

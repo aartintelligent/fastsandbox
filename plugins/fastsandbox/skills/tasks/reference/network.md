@@ -17,8 +17,9 @@ sandbox; `network.apply_to(spec)` gives them to any `SandboxSpec`.
 | `a \| b` | combines two values |
 | `Network()` | no rule (the default of a task) |
 
-- Hosts are host patterns (`*.githubusercontent.com`, `example.com:443`); a URL
-  or a path raises `InvalidSpecError` before anything is created.
+- Hosts are host patterns (`*.githubusercontent.com`, `example.com:443`, a CIDR
+  prefix); a URL, a path or a bare `*` raises `InvalidSpecError` when the task
+  runs, before anything is created.
 - The host rules are a generated mixin of the kit, `/kits/docker-sandbox-network`,
   applied from the creation, install commands included; the HTTP rules come
   once the sandbox runs, and need `methods`.

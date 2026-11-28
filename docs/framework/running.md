@@ -59,7 +59,10 @@ The sandbox of a run is deleted whatever happens, unless the task keeps it
 | Error | When |
 |---|---|
 | `pydantic.ValidationError` | The inputs do not match the signature, before anything is created; or the result does not match the return annotation, after the sandbox is deleted. |
-| [`TaskError`][fastsandbox.exceptions.TaskError] | The application has no such task, or the task is misdeclared: two workspaces, a dependency with a plain parameter, an agent kit that describes no agent. |
+| [`TaskError`][fastsandbox.exceptions.TaskError] | The application has no such task, or the task is misdeclared: two workspaces, a dependency with a plain parameter, a kit package held in memory, an agent kit that describes no agent. |
+| [`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError] | The spec of the sandbox breaks a rule, before anything is created: a host that is no host pattern, a refusal that covers the host of a key of the agent, a variable set twice. |
+| [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError], [`KitForgeError`][fastsandbox.exceptions.KitForgeError] | The kit is not named as the `sbx` CLI names one, or the forge refuses it: a kit only the CLI builds needs a cache that compiles (see [Kits](../client/kits.md)). |
+| [`LaunchError`][fastsandbox.exceptions.LaunchError] | The sandbox, once created, failed to start, to take its HTTP rules or its keys (`step`); it is removed, unless the task keeps it (`kept`). |
 | [`SandboxTimeoutError`][fastsandbox.exceptions.SandboxTimeoutError] | The task went over its [timeout](tasks.md#timeouts); `after` is the timeout in seconds. |
 | [`CommandFailedError`][fastsandbox.exceptions.CommandFailedError] | A command run with `check=True` exited with a non-zero code; `exit_code`, `stdout` and `stderr` tell how. |
 | Another [`SandboxError`][fastsandbox.exceptions.SandboxError] | The daemon refused or failed an operation: see [Errors](../client/errors.md). |

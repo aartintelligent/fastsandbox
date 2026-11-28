@@ -33,7 +33,8 @@ pulls, reads, moves and removes them. This page covers each of those.
 
 Pulls are long operations: their deadline is the long-operation deadline of
 the client (see [Deadlines](index.md#deadlines)). The images of a kit are
-loaded from its package when a sandbox is created; they need no pull.
+loaded from its package when a sandbox is created; forging the package pulls
+the image of its base kit, once (see [Kits](kits.md#the-kit-cache)).
 
 ## Moving images
 

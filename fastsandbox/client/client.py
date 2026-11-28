@@ -177,8 +177,10 @@ class Client:
 
         Args:
             name: The sandbox name; a unique one by default.
-            kit: The kit, compiled on first use; `None` to create from
-                `request` alone, e.g. with a `template`.
+            kit: The kit, its package made on first use by the kit cache of the
+                client (`Client.kits`): forged without the `sbx` CLI, or compiled
+                by it for a cache given the CLI; `None` to create from `request`
+                alone, e.g. with a `template`.
             request: A full creation request; the other arguments adjust it.
             workspace: A host directory mounted as workspace, at its own path.
             clone: The agent works on a private clone of the Git repository of

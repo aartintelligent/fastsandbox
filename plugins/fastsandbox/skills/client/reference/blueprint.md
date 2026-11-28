@@ -15,7 +15,7 @@ crate):
 
 | Member | What it does |
 |---|---|
-| `SandboxSpec.agent(agent)`, `.base(reference)`, `.package(dir)` | the base kit: an `Agent`, a published kit, or a package directory (compiled, or `KitPackage.save`d) |
+| `SandboxSpec.agent(agent)`, `.base(reference)`, `.package(dir)` | the base kit: an `Agent` (`InvalidKitError` for one `sbx` does not know), a published kit, or a package directory (compiled, or `KitPackage.save`d), which must suit the daemon |
 | `with_arg(name, value)` | an argument of the base kit |
 | `with_mixin(mixin)`, `with_mixin_dir(dir)` | a `Mixin` written in Python, or the mixin of a directory |
 | `with_workspace(dir)`, `with_cloned_workspace(repo)`, `with_mount(Workspace(...))` | host paths, absolute |
@@ -24,9 +24,9 @@ crate):
 | `with_key(KeySpec)`, `with_agent_keys()` | API keys written by the proxy; the keys of the agent's profile, each optional |
 | `with_mcp(McpServer)` | an MCP server of claude, copilot or opencode; a token drawn per launch |
 | `with_env(key, value)`, `with_cpus(n)`, `with_memory("4g")`, `keep_on_failure()` | variables in clear, resources, keep a failed sandbox |
-| `await check(client)` | the rules of a launch and the kit policy of the daemon, nothing pulled: `InvalidSpecError` names the rule and the field |
+| `await check(client)` | the rules of a launch and the kit policy of the daemon, nothing pulled: `InvalidSpecError` names the rule and the field; `InvalidKitError` for a mixin or MCP server the forge does not take (an agent without an MCP adapter), `KitForgeError` for a kit it refuses |
 | `check_keys(keys)` | a value for every key that is not optional, none for a variable no key reads |
-| `launch(client, name=None, keys=None, *, cache=None) -> Launch` | awaited, gives the `Lease`; `async with` shuts it down on exit; `cache=` a `KitCache` |
+| `launch(client, name=None, keys=None, *, cache=None) -> Launch` | awaited, gives the `Lease`; `async with` shuts it down on exit; a unique name by default; `cache=` a `KitCache`, so the sandboxes of a job forge the kit once |
 | `to_json()`, `SandboxSpec.from_json(form)` | the JSON form of the crate, an unknown field refused |
 
 `KeySpec.for_service(env, service)` (the hosts the kits declare for the
@@ -39,7 +39,40 @@ value)`, `envs`: the values stay in the extension.
 `report` (`fastsandbox.models.Report`: `kits`, `network` with its `warning`,
 `keys`, `keys_left_out`, `mcp`, `withheld`; never a value), `mcp_token(name)`,
 `held`, `await shutdown()` (removes the sandbox by its identifier, its rules and
-keys with it), `detach() -> (Sandbox, Session)`.
+keys with it), `detach() -> (Sandbox, Session)`. A lease dropped without
+either closes its session: the sandbox stops about 30 s later and stays.
+
+## Example
+
+```python
+import os
+
+import fastsandbox
+from fastsandbox import Agent, Keys, KeySpec, KitCache, SandboxSpec
+
+spec = (
+    SandboxSpec.agent(Agent.CLAUDE)
+    .with_workspace(os.getcwd())
+    .with_network_deny("*.pastebin.com")
+    .with_http_allow(["api.github.com"], ["GET"], "/repos/**")
+    .with_agent_keys()
+    .with_key(KeySpec.for_hosts("ACME_TOKEN", ["api.acme.example"]).optional())
+)
+
+
+async def main() -> None:
+    client = await fastsandbox.connect()
+    await spec.check(client)
+    cache = KitCache()
+    for job in ("review-1", "review-2"):
+        async with spec.launch(client, job, Keys.from_env(spec), cache=cache) as lease:
+            await lease.sandbox.exec(["git", "status"], check=True)
+            print(lease.report.kits, lease.report.keys_left_out, lease.report.network.warning)
+
+
+if __name__ == "__main__":
+    fastsandbox.run(main())
+```
 
 ## Gotchas
 

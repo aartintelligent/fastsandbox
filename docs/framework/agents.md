@@ -1,12 +1,12 @@
 # Agents
 
 [`@app.agent`][fastsandbox.FastSandbox.agent] declares a task whose sandbox
-runs a coding agent: its sandbox comes from the kit of the agent, the
-credentials of the agent found in the environment are given to that sandbox
-only, the hosts the agent needs are allowed along with the network rules of
+runs a coding agent: its sandbox comes from the kit of the agent, the keys of
+the agent found in the environment go to the proxy of that sandbox only, the
+hosts the agent needs are allowed by its kit along with the network rules of
 the task, and the task drives the agent through `ctx.agent`. This page covers
-the declaration, the agents there are, their credentials, and the three ways to
-run an agent from a task.
+the declaration, the agents there are, their keys, and the three ways to run
+an agent from a task.
 
 !!! tip "In a hurry?"
     The [quickstart](../get-started/quickstart.md) runs an agent in five
@@ -22,8 +22,10 @@ run an agent from a task.
 
 - `@app.agent("claude", ...)` takes the agent first, then the options of
   [`@app.task`][fastsandbox.FastSandbox.task] (see [Tasks](tasks.md)), with the
-  kit of the agent as the default kit. It is always called:
-  `@app.agent("claude")`, never bare.
+  kit of the agent as the default kit, and `mcp`, the MCP servers registered
+  in the agent (see [Give it tools](../agents/tools.md)). It is always called:
+  `@app.agent("claude")`, never bare. The [`Task`][fastsandbox.Task] it returns
+  has the [`Agent`][fastsandbox.Agent] in `task.agent`.
 - [`ctx.agent.prompt(...)`][fastsandbox.AgentRunner.prompt] runs the agent once
   on a prompt, without a terminal, and waits for it to end.
 - The task then checks the work itself, with the tests of the project: what the
@@ -69,9 +71,10 @@ The socket of the daemon never reads the secrets stored with `sbx secret set`:
 the keys of a sandbox are given to it. The sandbox of each run is launched from
 a [sandbox spec](../client/blueprint.md#keys) that names the keys its agent
 takes, as the profile of the agent says
-([`Agent.keys`][fastsandbox.Agent.keys]); the values found in the environment
-of the calling process go to the proxy of that sandbox, and of that sandbox
-only:
+([`Agent.keys`][fastsandbox.Agent.keys]), each optional
+([`SandboxSpec.with_agent_keys()`][fastsandbox.SandboxSpec.with_agent_keys]);
+the values found in the environment of the calling process go to the proxy of
+that sandbox, and of that sandbox only:
 
 - The sandbox holds a placeholder in the variable the agent reads its key from;
   the proxy writes the key in its place in the requests to the hosts the kit
@@ -90,6 +93,19 @@ only:
   `fastsandbox.task.<name>`, since the agent would fail later without saying
   why.
 
+The report of the launch, `ctx.lease.report`, names the keys given and those
+left out, with the reason, never their values (see
+[Tasks](tasks.md#the-sandbox-of-a-run)).
+
+!!! warning "Keys go with the kit of the agent"
+    The keys are those of the agent of the kit the spec names: the kit of the
+    agent by its name, `claude`, composed or not with mixins and kit arguments.
+    The agent of a kit given as an image (`docker.io/sbx/claude:latest`) or as
+    a [`KitPackage`][fastsandbox.KitPackage], or of a kit the cache compiles
+    with the `sbx` CLI, is known only once the kit is made: its sandbox gets no
+    key from the environment, and only the credential the daemon holds
+    applies.
+
 `kiro` has no service in `sbx`: `KIRO_API_KEY`, when set, is given to the
 sandbox as a variable, and to the agent process that `prompt` and `stream`
 start; its value is visible inside the sandbox.
@@ -107,7 +123,13 @@ nothing until the global policy of the daemon does.
 The task reaches the agent through [`ctx.agent`][fastsandbox.Context.agent], an
 [`AgentRunner`][fastsandbox.AgentRunner]; a parameter annotated
 `AgentRunner` receives the same object. In a task declared with `@app.task`,
-`ctx.agent` raises `TaskError`.
+`ctx.agent` raises `TaskError`. The runner holds the sandbox, the `Agent`
+(`agent`, whose `name` is its value, `"claude"`) and the
+[`KitAgent`][fastsandbox.KitAgent] its kit declares (`kit_agent`): the program
+and the options its sessions start it with, which the profile builds on. A
+program that drives an agent outside a task builds one the same way,
+`AgentRunner(sandbox, Agent.CLAUDE, kit_agent)`, with the `KitAgent` the
+package or the lease of its sandbox gives (`package.agent`, `lease.agent`).
 
 ### One prompt, unattended
 
@@ -125,8 +147,13 @@ unattended run, and returns an [`AgentRun`][fastsandbox.AgentRun]:
 over; `working_dir` defaults to the working directory of the sandbox.
 
 The command is the program and the run options the kit declares, followed by
-the arguments of the profile. [`command(prompt)`][fastsandbox.AgentRunner.command]
-returns it without running it:
+the arguments of the profile, as
+[`Agent.headless(kit_agent, prompt)`][fastsandbox.Agent.headless] gives it, a
+[`Headless`][fastsandbox.Headless] with the command and its output, `jsonl` or
+`text`. A kit that declares no program to run the agent unattended makes
+`prompt`, `stream` and `command` raise `TaskError`.
+[`command(prompt)`][fastsandbox.AgentRunner.command] returns the command
+without running it:
 
 ```python title="docs_src/agents/agent_command.py"
 --8<-- "docs_src/agents/agent_command.py"
@@ -172,5 +199,6 @@ the kit declares, such as the model of `claude`:
 ```
 
 Each composition is forged once and kept apart (see
-[Kits](../client/kits.md)). The kit must describe an agent: one that does not
-makes the run raise `TaskError`.
+[Kits](../client/kits.md)), and keeps the keys of the agent; a mixin composed
+this way adds install commands or hosts to the kit of the agent. The kit must
+describe an agent: one that does not makes the run raise `TaskError`.

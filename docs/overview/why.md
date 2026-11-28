@@ -7,9 +7,9 @@ Python program that wants a sandbox runs the CLI and parses what it prints.
 
 fastsandbox talks to the socket instead, through
 [`docker-sandbox`](https://crates.io/crates/docker-sandbox), the Rust client of
-that socket, and gives Python two layers on top of it: a typed async client,
-and FastSandbox, a framework where the work done in a sandbox is a typed
-function under a decorator.
+that socket, and its sister crates for kits and sandbox specs, and gives Python
+two layers on top of them: a typed async client, and FastSandbox, a framework
+where the work done in a sandbox is a typed function under a decorator.
 
 ## What that changes for you
 
@@ -22,7 +22,8 @@ function under a decorator.
   See [Errors](../client/errors.md).
 - **Sandboxes that clean up after themselves.** A sandbox created in an
   `async with` block is deleted when the block ends, on an error or a
-  cancellation too; a FastSandbox task deletes its sandbox whatever happened.
+  cancellation too; a sandbox launched from a spec is removed with its network
+  rules and its keys; a FastSandbox task removes its sandbox whatever happened.
 - **Work declared, not scripted.** `@app.task` and `@app.agent` state the kit,
   the network rules, the deadline and the credentials of a sandbox next to the
   function that uses it; the signature validates the inputs and the result.

@@ -13,7 +13,8 @@ errors are worth a retry.
 The errors are in [`fastsandbox.exceptions`](../reference/exceptions.md); the
 most used are also exported by `fastsandbox` itself: `SandboxError`,
 `ApiError`, `NotFoundError`, `ConflictError`, `DaemonUnavailableError`,
-`SandboxTimeoutError`, `CommandFailedError` and `TaskError`.
+`SandboxTimeoutError`, `CommandFailedError`, `InvalidSpecError`,
+`LaunchError` and `TaskError`.
 
 ## The hierarchy
 
@@ -34,15 +35,15 @@ working.
 | [`OperationFailedError`][fastsandbox.exceptions.OperationFailedError] | the daemon reported a failure inside a successful answer: a rule change, an image pull | |
 | [`ProtocolError`][fastsandbox.exceptions.ProtocolError] | an answer of the daemon could not be decoded | |
 | [`UnsupportedVersionError`][fastsandbox.exceptions.UnsupportedVersionError] | the API version of the daemon is outside the supported range (see [The API version](index.md#the-api-version)) | `found`, `supported` |
-| [`InvalidRequestError`][fastsandbox.exceptions.InvalidRequestError] (`ValueError`) | a request was rejected before being sent: a host a network rule cannot name (see [The hosts a rule names](network.md#the-hosts-a-rule-names)), for instance | |
-| [`HostFileError`][fastsandbox.exceptions.HostFileError] (`OSError`) | a file or directory of the host could not be accessed | `path` |
+| [`InvalidRequestError`][fastsandbox.exceptions.InvalidRequestError] (`ValueError`) | a request was rejected before being sent: a host a network rule cannot name (see [The hosts a rule names](network.md#the-hosts-a-rule-names)), or a [proxied key](credentials.md#proxied-keys) without a host, for instance | |
+| [`HostFileError`][fastsandbox.exceptions.HostFileError] (`OSError`) | a file or directory of the host could not be accessed, the `spec.yaml` of a mixin directory among them | `path` |
 | [`ArchiveError`][fastsandbox.exceptions.ArchiveError] | a tar archive could not be built or extracted | |
 | [`CommandFailedError`][fastsandbox.exceptions.CommandFailedError] | a checked command exited with a non-zero code (see [Commands](commands.md)) | `exit_code`, `stdout`, `stderr` |
 | [`KitPackageError`][fastsandbox.exceptions.KitPackageError] | a kit package directory is missing or invalid | `path` |
 | [`KitCompileError`][fastsandbox.exceptions.KitCompileError] | the `sbx` CLI could not compile a kit | |
-| [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError] | the forge refuses a kit: a descriptor it cannot take, an argument the kit does not declare or a value it refuses | `kit`, `reason` |
-| [`KitForgeError`][fastsandbox.exceptions.KitForgeError] | a kit could not be forged without the `sbx` CLI: one only the CLI resolves, or the kit policy of the daemon forbids it | |
-| [`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError] | a [sandbox spec](blueprint.md) breaks a rule of a launch, which the message names with its field | |
+| [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError] | the forge refuses a kit before anything is sent: one not named as `sbx create` names it (see [Compositions](kits.md#compositions)), a mixin only the CLI resolves, a descriptor or an MCP server it cannot take, an argument the kit does not declare or a value it refuses | `kit`, `reason` |
+| [`KitForgeError`][fastsandbox.exceptions.KitForgeError] | a kit could not be forged without the `sbx` CLI: a base kit only the CLI builds, a directory or a Git repository, or the kit policy of the daemon forbids it | |
+| [`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError] (`ValueError`) | a [sandbox spec](blueprint.md) or the values of its keys break a rule of a launch, which the message names with its field | |
 | [`LaunchError`][fastsandbox.exceptions.LaunchError] | a launch failed once its sandbox existed; the sandbox was removed unless `kept`, and the error of the daemon is its `__cause__` | `sandbox`, `id`, `step`, `kept` |
 | [`TaskError`][fastsandbox.exceptions.TaskError] | a task of a FastSandbox application failed or is misdeclared | |
 

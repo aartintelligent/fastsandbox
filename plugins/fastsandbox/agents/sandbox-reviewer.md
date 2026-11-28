@@ -24,8 +24,12 @@ and its location.
 
 - An agent task or an unattended task without `network=`: what the sandbox
   reaches is then the default policy of `sbx`, which may allow everything.
-- `Network.allow(...)` relied on to confine a sandbox: the daemon allows every
-  host by default, so only a refusal (`Network.deny`) keeps a host out.
+- `Network.allow(...)` (or `SandboxSpec.with_network_allow`) relied on to
+  confine a sandbox: the daemon allows every host by default, so only a
+  refusal (`Network.deny`, `with_network_deny`) keeps a host out.
+- An HTTP rule relied on during the install commands of a kit: host rules
+  hold from the creation of the sandbox, HTTP rules (`Network.allow_http`,
+  `deny_http`, `with_http_allow`) only once it runs.
 - Global rules (`client.policy.apply(...)` without `.for_sandbox(name)`) that
   are not removed when the program ends.
 - Nothing reads `client.policy.log()` after an unattended agent run, when the
@@ -34,10 +38,16 @@ and its location.
 ## Secrets
 
 - A key or token in the code, a test, a fixture, a default value or a log.
-- A secret passed through `env=` of a task or a sandbox, or through
-  `prompt(env=...)`: the sandbox and the agent can read it, unlike the
-  credentials fastsandbox pushes for the agent's service.
-- `print`, `ctx.log` or an exception message that includes a secret.
+- A secret passed through `env=` of a task or a sandbox, `SandboxSpec.with_env`,
+  or `prompt(env=...)`: the sandbox and the agent can read it, unlike a key
+  given to the proxy (the keys of an agent task, `KeySpec` with `Keys`,
+  `ProxiedKey`), of which the sandbox holds only a placeholder.
+- A server of the host given to an agent (`McpServer.host`) that does not
+  check the bearer token of the run (`ctx.mcp_token(name)`,
+  `lease.mcp_token(name)`): any process of the host could then call it, and
+  the sandbox could call a server meant for another run.
+- `print`, `ctx.log` or an exception message that includes a secret or a
+  token.
 
 ## Sandbox life cycle
 
@@ -46,6 +56,9 @@ and its location.
   last session.
 - `client.create(...)` used without `async with`, or a sandbox created by hand
   and not deleted on every path.
+- `await spec.launch(...)` whose `Lease` is not shut down on every path
+  (`async with spec.launch(...) as lease:` does it), or a `lease.detach()`
+  whose sandbox is never removed.
 - `keep=True` left in a task outside a debugging session.
 - A synchronous (`def`) task calling sandbox methods without `ctx.wait(...)`.
 

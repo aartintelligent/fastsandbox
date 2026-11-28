@@ -101,4 +101,10 @@ if __name__ == "__main__":
   through the sandbox, `remove_network_rule(id)`.
 - Global rules are shared by every sandbox and the `sbx` CLI: a program that
   adds one removes it, also on an error.
+- The rules of a handle apply to a sandbox that exists: its install commands
+  ran without them. Host rules that cover them are a mixin of the kit, given by
+  a `SandboxSpec` (`with_network_allow`, `with_network_deny`) or a `Mixin`.
+- A host is a host pattern (`example.com`, `*.example.com`, `example.com:443`,
+  a CIDR prefix): a URL or a host with a path raises `InvalidRequestError`
+  before anything is sent (`InvalidSpecError` in a spec).
 - For the rules of a FastSandbox task, use `Network` (load the tasks skill).

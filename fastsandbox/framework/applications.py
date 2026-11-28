@@ -145,7 +145,8 @@ class FastSandbox:
             env: Environment variables of its sandbox.
             cpus: Number of virtual CPUs.
             memory: Memory limit, e.g. `4g`.
-            keep: Keeps the sandbox after the run, for debugging.
+            keep: Keeps the sandbox after the run, or after a launch that failed once it
+                existed, for debugging.
             description: Its documentation; the docstring by default.
             max_concurrency: How many runs of this task may run at once.
         """
@@ -194,7 +195,9 @@ class FastSandbox:
 
         The keys of the agent are read from the environment (e.g. `ANTHROPIC_API_KEY`), as its
         profile names them (`Agent.keys`), and given to the proxy of its sandbox only: the
-        sandbox holds a placeholder.
+        sandbox holds a placeholder. They go with a kit named after the agent, composed or
+        not; a kit given as an image or a package, or made by a cache that compiles, gets
+        none, and the credential the daemon holds applies.
 
         Args:
             agent: The agent.
@@ -208,7 +211,8 @@ class FastSandbox:
             env: Environment variables of its sandbox.
             cpus: Number of virtual CPUs.
             memory: Memory limit, e.g. `4g`.
-            keep: Keeps the sandbox after the run, for debugging.
+            keep: Keeps the sandbox after the run, or after a launch that failed once it
+                existed, for debugging.
             description: Its documentation; the docstring by default.
             max_concurrency: How many runs of this task may run at once.
 

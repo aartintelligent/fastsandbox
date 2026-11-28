@@ -56,8 +56,8 @@ if __name__ == "__main__":
 
 - Pulls use the long-operation deadline of the client (15 min by default).
 - When the registry refuses a pull, a cached copy is used, as the CLI does.
-- The images of a kit are loaded from its package at creation: they need no
-  pull.
+- The images of a kit are loaded from its package at creation; forging the
+  package pulls the image of its base kit once.
 - A pull stream reports the same layer status many times: show progress, do
   not count lines.
 - A saved template is on this daemon only: `export()` it, then `load_file()`

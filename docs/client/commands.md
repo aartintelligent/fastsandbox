@@ -93,5 +93,4 @@ output = await agent.collect()
 ```
 
 It returns an [interactive session](interactive.md). To run a coding agent on a
-task, with its credentials and network rules, see
-[Agents](../framework/agents.md).
+task, with its keys and network rules, see [Agents](../framework/agents.md).

@@ -5,7 +5,9 @@ Full page: https://aartintelligent.github.io/fastsandbox/client/mcp/
 Each sandbox has an MCP gateway: the agent inside reaches the servers it
 serves at `http://mcp-gateway.docker.internal/mcp`. Servers are registered on
 the host with the `sbx` CLI (`sbx mcp add`), then loaded into the gateway of a
-sandbox.
+sandbox. To give the agent servers in its own configuration instead, without
+the gateway or the CLI (claude, copilot, opencode), use `Mixin.mcp()` and
+`McpServer` (see [kits](kits.md)) or `SandboxSpec.with_mcp()`.
 
 ## API
 

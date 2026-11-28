@@ -6,7 +6,7 @@ Every error of the daemon, the library and the framework derives from
 `SandboxError`, in `fastsandbox.exceptions`. The most used are also exported
 by `fastsandbox`: `SandboxError`, `ApiError`, `NotFoundError`, `ConflictError`,
 `DaemonUnavailableError`, `SandboxTimeoutError`, `CommandFailedError`,
-`TaskError`. The extension builds them by class name, so they are caught
+`InvalidSpecError`, `LaunchError`, `TaskError`. The extension builds them by class name, so they are caught
 without importing it.
 
 ## API
@@ -26,15 +26,15 @@ and `transient` (whether the same call may succeed later).
 | `OperationFailedError` | `SandboxError` | a failure inside a successful answer: a rule change, a pull | |
 | `ProtocolError` | `SandboxError` | an answer could not be decoded | |
 | `UnsupportedVersionError` | `SandboxError` | daemon API outside `SUPPORTED_API` with `version_policy="strict"` | `found`, `supported` |
-| `InvalidRequestError` | `SandboxError`, `ValueError` | a request rejected before being sent | |
-| `HostFileError` | `SandboxError`, `OSError` | a host file or directory cannot be accessed | `path` |
+| `InvalidRequestError` | `SandboxError`, `ValueError` | a request rejected before being sent: a host that is no host pattern, a `ProxiedKey` without a host | |
+| `HostFileError` | `SandboxError`, `OSError` | a host file or directory cannot be accessed, the `spec.yaml` of a mixin directory among them | `path` |
 | `ArchiveError` | `SandboxError` | a tar archive cannot be built or extracted | |
 | `CommandFailedError` | `SandboxError` | a checked command exited non-zero | `exit_code`, `stdout`, `stderr` |
 | `KitPackageError` | `SandboxError` | a kit package directory is missing or invalid | `path` |
 | `KitCompileError` | `SandboxError` | the `sbx` CLI could not compile a kit | |
-| `InvalidKitError` | `SandboxError` | the forge refuses a kit: a descriptor it cannot take, an argument the kit does not declare or a value it refuses | `kit`, `reason` |
-| `KitForgeError` | `SandboxError` | a kit could not be forged without the `sbx` CLI: one only the CLI resolves, or the kit policy of the daemon forbids it | |
-| `InvalidSpecError` | `SandboxError`, `ValueError` | a sandbox spec breaks a rule of a launch, named with its field | |
+| `InvalidKitError` | `SandboxError` | the forge refuses a kit: one not named as `sbx create` names it (a base kit without a slash that is no agent, a mixin that names no directory), a mixin only the CLI resolves, a descriptor or MCP server it cannot take, an argument the kit does not declare or a value it refuses | `kit`, `reason` |
+| `KitForgeError` | `SandboxError` | a kit could not be forged without the `sbx` CLI: a base kit only the CLI builds (a directory, a Git repository), or the kit policy of the daemon forbids it | |
+| `InvalidSpecError` | `SandboxError`, `ValueError` | a sandbox spec or the values of its keys break a rule of a launch, named with its field | |
 | `LaunchError` | `SandboxError` | a launch failed once its sandbox existed, removed unless `kept`; the daemon error is its `__cause__` | `sandbox`, `id`, `step`, `kept` |
 | `TaskError` | `SandboxError` | a FastSandbox task failed or is misdeclared | |
 

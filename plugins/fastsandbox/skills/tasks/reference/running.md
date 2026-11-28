@@ -31,11 +31,12 @@ Errors of a run (the sandbox is deleted whatever happens, unless `keep=True`):
 | Error | When |
 |---|---|
 | `pydantic.ValidationError` | invalid inputs, before anything is created; or a result that does not match the return annotation, after the sandbox is deleted |
-| `TaskError` | no such task, or a misdeclared task: two `WorkspaceDir`, a dependency with a plain parameter, an agent kit that describes no agent |
+| `TaskError` | no such task, or a misdeclared task: two `WorkspaceDir`, a dependency with a plain parameter, a kit package held in memory, an agent kit that describes no agent |
 | `SandboxTimeoutError` | the function went over the timeout of the task; `after` is the timeout in seconds |
 | `CommandFailedError` | a command run with `check=True` exited non-zero; `exit_code`, `stdout`, `stderr` |
-| `InvalidSpecError` | the spec of the sandbox breaks a rule: a host that is no pattern, an HTTP rule without methods, a relative path |
-| `LaunchError` | the sandbox failed to start, to take its HTTP rules or its keys; removed unless `keep=True` |
+| `InvalidSpecError` | the spec of the sandbox breaks a rule, before anything is created: a host that is no pattern, a refusal covering the host of a key of the agent, a variable set twice |
+| `InvalidKitError`, `KitForgeError` | a kit not named as the `sbx` CLI names one, or refused by the forge; a kit only the CLI builds needs `FastSandbox(kits=KitCache(sbx="sbx"))` |
+| `LaunchError` | the sandbox, once created, failed to start, to take its HTTP rules or its keys (`step`); removed unless `keep=True` (`kept`) |
 | `DaemonUnavailableError` | the daemon of Docker Sandboxes cannot be reached |
 | another `SandboxError` | the daemon refused or failed an operation (`NotFoundError`, `ConflictError`…) |
 | any other exception | raised by the function of the task, passed on as it is |

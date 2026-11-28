@@ -38,7 +38,7 @@ The state of the fake daemon is plain data, for the assertions of a test:
 | Attribute | Holds |
 |---|---|
 | `sandboxes` | The sandboxes, by name, in the shape of `GET /sandbox/{name}`; `sandboxes[name]["request"]` is the creation request |
-| `rules` | The network rules applied through it |
+| `rules` | The network rules applied through it: those of a client, and the HTTP rules of a launch. The host rules of a task or a spec are a mixin of its kit, `/kits/docker-sandbox-network` in the `kits` of the creation request |
 | `files` | The files written into sandboxes, by `(sandbox, path)` |
 | `requests` | Every request it received, in order |
 
@@ -76,37 +76,41 @@ there:
 
 A package written by `fake_package` is given to the application or the task
 itself (`kit=fake_package(tmp_path / "kit")`): the cache makes its packages and
-names their directories itself.
+names their directories itself. A run launches its sandbox from the directory
+of the package, so a package forged in memory is saved first
+([`KitPackage.save(dir)`][fastsandbox.KitPackage.save]).
 
 The tests of this repository make that a fixture, `fake_environment`: every
 snippet of this documentation is tested that way.
 
 ## Agents
 
-`fake_package(directory, agent="claude", artifact=...)` writes the package of an
-agent kit; the artifact describes the program of the agent, its run options and
-the hosts it needs:
+A task declared with `@app.agent("claude")` runs against the fake daemon as it
+does against the daemon: its kit is forged from the published `claude` kit the
+fake serves, which declares the program of the agent, its run options, and the
+service `anthropic` with its host.
 
-```python
-fake_package(
-    tmp_path / "claude",
-    agent="claude",
-    artifact={
-        "manifest": {"name": "claude", "binary": "claude", "runOptions": ["--yolo"]},
-        "caps": {"network": {"allow": ["api.anthropic.com:443"]}},
-    },
-)
+```python title="docs_src/testing/test_agent_task.py" hl_lines="21 27-29 32"
+--8<-- "docs_src/testing/test_agent_task.py"
 ```
 
-A task declared with `@app.agent("claude")` then runs against the fake daemon:
-its keys go to the proxy as custom secrets (set dummy values in the
-environment; the kit of the fake `claude` declares the service `anthropic`),
-the sandbox holds their placeholders, and
-[`agent.command(prompt)`][fastsandbox.AgentRunner.command] gives the command a
-prompt would run. The agent itself runs on the fake daemon too, with `prompt`,
-`stream` or `session`: its `on_exec` handler answers the command of the agent as
-it answers every command, so that what a test asserts about the agent is what
-the handler answered (see the next section).
+- The key of the agent is read from the environment, as against the daemon:
+  set a dummy value. The run gives it to the proxy as a custom secret for the
+  host the kit declares, and the sandbox holds its placeholder.
+- [`agent.command(prompt)`][fastsandbox.AgentRunner.command] gives the command
+  a prompt would run, without running it. The agent itself runs on the fake
+  daemon too, with `prompt`, `stream` or `session`: its `on_exec` handler
+  answers the command of the agent as it answers every command, so that what a
+  test asserts about the agent is what the handler answered (see the next
+  section).
+
+`fake_package(directory, agent="claude", artifact=...)` writes the package of an
+agent kit without an image, for client code that creates sandboxes from a
+package; the artifact describes the program of the agent, its run options and
+the hosts it needs, `{"manifest": {"name": "claude", "binary": "claude"},
+"caps": {"network": {"allow": ["api.anthropic.com:443"]}}}`. It declares no
+service, and an agent task whose kit is a package is given no key from the
+environment (see [Agents](../framework/agents.md#keys)).
 
 ## Routes and limits
 
@@ -119,7 +123,10 @@ export of its published kits, and the kit settings of the daemon
 test changes to see the kit policy refuse a forge). A route it does not serve
 answers `404`: the event and prompt streams, the activity log of the policy,
 the MCP gateway and the other settings of the daemon among them. It withholds
-no credential, at creation or on a push. `FakeDaemon(version=..., api_version=...)`
+no credential, at creation or on a push. As the daemon does, it deletes a
+sandbox asked by its identifier (`expected_id`) only if it is that sandbox, and
+answers `409` otherwise, which is how a lease never removes another sandbox
+given the same name since. `FakeDaemon(version=..., api_version=...)`
 sets the `sbx` version and the API version it reports, to test what a client
 does with a daemon it does not support.
 [`daemon.route(method, pattern)`][fastsandbox.testing.FakeDaemon.route] adds a

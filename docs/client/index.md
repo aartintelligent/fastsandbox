@@ -95,6 +95,10 @@ is used.
 | `client.daemon` | health, settings, log levels, disk usage | [The daemon](daemon.md) |
 | `client.kits`, `client.package(kit)` | kit packages | [Kits](kits.md) |
 
+A whole sandbox, its rules, keys and MCP servers included, is also launched
+in one call from a [`SandboxSpec`][fastsandbox.SandboxSpec],
+`spec.launch(client, name, keys)` (see [Sandbox specs](blueprint.md)).
+
 ## From synchronous code
 
 The client is async. [`fastsandbox.run()`][fastsandbox.run] runs a coroutine
