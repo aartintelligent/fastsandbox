@@ -92,3 +92,15 @@ async def test_a_deletion_removes_only_the_sandbox_of_its_identifier(
     assert "job-1" in daemon.sandboxes
     await sandbox.delete(expected_id=daemon.sandboxes["job-1"]["id"])
     assert daemon.sandboxes == {}
+
+
+async def test_a_deletion_of_a_sandbox_it_does_not_hold_is_not_found(
+    daemon: FakeDaemon,
+) -> None:
+    # The client looks the sandbox up first: the request is sent as is.
+    reader, writer = await asyncio.open_unix_connection(daemon.socket_path)
+    writer.write(b"DELETE /sandbox/job-1 HTTP/1.1\r\nHost: d\r\n\r\n")
+    await writer.drain()
+    status = await reader.readline()
+    writer.close()
+    assert b" 404 " in status
