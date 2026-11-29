@@ -5,13 +5,17 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 import fastsandbox
-from fastsandbox import FastSandbox, KitPackage, SandboxSpec
+from fastsandbox import FastSandbox, KitPackage, SandboxSpec, SshTunnel
 from fastsandbox.exceptions import ApiError
 from fastsandbox.testing import FakeDaemon, Request, Response
+
+if TYPE_CHECKING:
+    from fastsandbox import _native
 
 
 def refuse_deletions(daemon: FakeDaemon) -> None:
@@ -115,3 +119,28 @@ async def test_a_task_keeps_its_error_and_its_result_when_the_removal_fails(
     warnings = [record for record in caplog.records if record.name == "fastsandbox.task.works"]
     assert warnings
     assert "the removal of sandbox ci-works-" in warnings[0].message
+
+
+class Tunnel:
+    """The native handle of an SSH tunnel, which the fake daemon does not open."""
+
+    def __init__(self, *, fails: bool = False) -> None:
+        self.fails = fails
+        self.closed = False
+
+    async def close(self) -> None:
+        if self.fails:
+            raise ApiError("the tunnel could not be closed", status=500)
+        self.closed = True
+
+
+async def test_an_ssh_tunnel_is_closed_on_the_way_out_without_masking_the_error() -> None:
+    native = Tunnel()
+    async with SshTunnel(cast("_native.SshTunnel", native)):
+        pass
+    assert native.closed
+    with pytest.raises(LookupError, match="the work failed") as raised:
+        async with SshTunnel(cast("_native.SshTunnel", Tunnel(fails=True))):
+            raise LookupError("the work failed")
+    [note] = raised.value.__notes__
+    assert note.startswith("the closing of an SSH tunnel failed: ApiError")
