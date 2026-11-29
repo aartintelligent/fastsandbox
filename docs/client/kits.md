@@ -90,6 +90,23 @@ fastsandbox kits compile claude
 fastsandbox kits compile claude --mixin ./kits/my-mixin --arg model=claude-haiku-5-5
 ```
 
+A package compiled once takes mixins forged without the CLI all the same:
+[`KitForge.forge_over(package, mixins)`][fastsandbox.KitForge.forge_over]
+keeps every kit of the package, its base kit and its own mixins with their
+images, and composes `mixins` after them, given as text or written in Python.
+A [sandbox spec](blueprint.md) of a compiled package composes its own mixins,
+network rules and MCP servers that way, and so does a task whose kit only the
+CLI resolves.
+
+```python
+from fastsandbox import Kit, KitCache, KitForge
+
+# A mixin given by image: only the CLI resolves it, once.
+acme = Kit(base="shell", mixins=("docker.io/acme/tools:1",))
+compiled = await KitCache(sbx="sbx").package(client, acme)
+package = await KitForge(client).forge_over(compiled, ["./kits/my-mixin"])
+```
+
 ## Compositions
 
 A [`Kit`][fastsandbox.Kit] composes a `base` kit with `mixins`, in order, and
@@ -122,7 +139,8 @@ names one. As the CLI, an argument may name its kit, `claude.model=…` for the
 base kit `claude`; a mixin declares none. A mixin directory whose `spec.yaml`
 cannot be read raises [`HostFileError`][fastsandbox.exceptions.HostFileError].
 [`KitForge`][fastsandbox.KitForge] forges without the cache, in memory or into
-a directory of one's choice, and [`check(kit)`][fastsandbox.KitForge.check]
+a directory of one's choice, over a compiled package with
+[`forge_over`][fastsandbox.KitForge.forge_over], and [`check(kit)`][fastsandbox.KitForge.check]
 checks a kit before anything is pulled: its base kit, the arguments that name
 it, and the kit policy of the daemon;
 [`KitCompiler`][fastsandbox.KitCompiler] compiles with the CLI, and raises

@@ -4,17 +4,29 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 import fastsandbox
-from fastsandbox import Kit, KitForge, KitPackage
+from fastsandbox import (
+    Kit,
+    KitCompiler,
+    KitDescriptor,
+    KitForge,
+    KitPackage,
+    LifecycleStep,
+    Mixin,
+)
 from fastsandbox.exceptions import (
     InvalidKitError,
     KitForgeError,
     OperationFailedError,
 )
 from fastsandbox.testing import FakeDaemon
+
+if TYPE_CHECKING:
+    from tests.conftest import FakeSbx
 
 MIXIN = {
     "schemaVersion": "3",
@@ -179,3 +191,27 @@ async def test_the_kit_policy_of_the_daemon_is_followed(
 async def test_a_kit_the_daemon_cannot_pull_fails(client: fastsandbox.Client) -> None:
     with pytest.raises(OperationFailedError, match="pull access denied"):
         await KitForge(client).forge("codex")
+
+
+async def test_mixins_are_forged_over_every_kit_of_a_package(
+    client: fastsandbox.Client, daemon: FakeDaemon, fake_sbx: FakeSbx, tmp_path: Path
+) -> None:
+    # A package the CLI compiled with a mixin of its own, as for a mixin given by image or Git.
+    compiled = await KitCompiler(client, sbx=fake_sbx.path).compile(
+        "shell", tmp_path / "compiled", mixins=["./kits/other"]
+    )
+    tools = Mixin(
+        reference="/kits/tools",
+        descriptor=KitDescriptor.mixin("Tools").with_install(LifecycleStep(command="echo tools")),
+    )
+    forge = KitForge(client)
+    package = await forge.forge_over(compiled, [tools])
+    # Its kits are kept, base kit and mixin, and the mixin forged in Python comes after them.
+    assert package.kit_refs == [*compiled.kit_refs, "/kits/tools"]
+    assert len(package.kit_artifacts) == 3
+    saved = await forge.forge_over(compiled, [tools], tmp_path / "forged")
+    assert saved.dir == tmp_path / "forged"
+    assert saved.kit_refs == package.kit_refs
+    # Without a mixin there is nothing to forge: the package is launched as it is.
+    with pytest.raises(KitForgeError, match="no mixin to forge"):
+        await forge.forge_over(compiled)

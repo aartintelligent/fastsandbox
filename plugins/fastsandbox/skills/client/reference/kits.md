@@ -95,6 +95,12 @@ as the CLI names one, a mixin only the CLI resolves, an argument the kit does
 not declare, a value it refuses, or a mixin it cannot take.
 `await forge.check(kit)` checks the base kit, the arguments that name it and
 the kit policy of the daemon, without pulling anything.
+`await forge.forge_over(package, mixins=(), output=None) -> KitPackage` forges
+`mixins` (text or `Mixin`) over every kit of a package, compiled for a kit
+only the CLI resolves for instance: its base kit and its own mixins are kept
+with their images, `mixins` come after them; without a mixin, `KitForgeError`
+(nothing to forge, use the package as it is). A `SandboxSpec` of a package
+composes its mixins, rules and MCP servers this way.
 
 ### `KitCompiler`
 
