@@ -59,6 +59,7 @@ from .policy import CheckResult as CheckResult
 from .policy import CreatedRule as CreatedRule
 from .policy import Decision as Decision
 from .policy import HostActivity as HostActivity
+from .policy import HostPattern as HostPattern
 from .policy import HttpTarget as HttpTarget
 from .policy import NetworkCheck as NetworkCheck
 from .policy import NetworkLog as NetworkLog
@@ -87,3 +88,4 @@ from .sandbox import SkillsMode as SkillsMode
 from .sandbox import SwapOutcome as SwapOutcome
 from .sandbox import SwapRequest as SwapRequest
 from .sandbox import Workspace as Workspace
+from .sandbox import parse_create_event as parse_create_event

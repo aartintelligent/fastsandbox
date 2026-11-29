@@ -57,8 +57,20 @@ class Images:
         await self._native.load_file(os.fspath(path))
 
     async def export(self, reference: str) -> bytes:
-        """Exports `reference` as an image archive."""
+        """Exports `reference` as an image archive, held in memory whole (see `export_stream`)."""
         return await self._native.export(reference)
+
+    async def export_stream(self, reference: str) -> Stream[bytes]:
+        """Exports `reference` as an image archive, streamed: its chunks, as the daemon sends them.
+
+        An export can weigh hundreds of megabytes: a program writes the chunks to a file as they
+        come, rather than holding the archive in memory. A chunk may be empty; `aclose()` stops
+        early and closes the connection.
+
+        Raises:
+            NotFoundError: When the daemon holds no image `reference`.
+        """
+        return Stream(await self._native.export_stream(reference), bytes)
 
     async def remove(self, reference: str) -> None:
         """Removes `reference`."""

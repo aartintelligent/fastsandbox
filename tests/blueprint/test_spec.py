@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from pydantic import SecretStr
 
 import fastsandbox
 from fastsandbox import Agent, Keys, KeySpec, KitDescriptor, McpServer, Mixin, SandboxSpec
@@ -129,6 +130,17 @@ def test_the_values_of_the_keys_are_checked_against_the_spec() -> None:
         spec.check_keys(Keys({"ANTHROPIC_API_KEY": "a dummy key", "ANTHROPIC_KEY": "a typo"}))
     # An optional key does without a value.
     SandboxSpec.agent(Agent.OPENCODE).with_agent_keys().check_keys(Keys())
+
+
+def test_the_values_of_the_keys_may_be_held_as_secret_strings() -> None:
+    spec = SandboxSpec.agent(Agent.CLAUDE).with_key(
+        KeySpec.for_service("ANTHROPIC_API_KEY", "anthropic")
+    )
+    keys = Keys({"ANTHROPIC_API_KEY": SecretStr("dummy-key")})
+    spec.check_keys(keys)
+    assert keys.envs == ["ANTHROPIC_API_KEY"]
+    assert Keys().with_key("ANTHROPIC_API_KEY", SecretStr("dummy-key")).envs == keys.envs
+    assert "dummy" not in repr(keys)
 
 
 def test_the_values_of_the_keys_are_read_from_the_environment(

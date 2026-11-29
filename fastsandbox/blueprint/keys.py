@@ -13,9 +13,12 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from .. import _native
+from ..utils import secret_value
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
+
+    from pydantic import SecretStr
 
     from .spec import SandboxSpec
 
@@ -90,9 +93,11 @@ class Keys:
     method reads a value back.
     """
 
-    def __init__(self, values: Mapping[str, str] | None = None) -> None:
-        """The values `values`, by variable."""
-        self._native = _native.Keys(dict(values or {}))
+    def __init__(self, values: Mapping[str, str | SecretStr] | None = None) -> None:
+        """The values `values`, by variable, each as text or a `pydantic.SecretStr`."""
+        self._native = _native.Keys(
+            {env: secret_value(value) for env, value in (values or {}).items()}
+        )
 
     @classmethod
     def from_env(cls, spec: SandboxSpec) -> Keys:
@@ -115,10 +120,10 @@ class Keys:
         """The variables given a value."""
         return self._native.envs
 
-    def with_key(self, env: str, value: str) -> Keys:
+    def with_key(self, env: str, value: str | SecretStr) -> Keys:
         """The values, with `value` given to the key read from the variable `env`."""
         keys = type(self).__new__(type(self))
-        keys._native = self._native.with_key(env, value)
+        keys._native = self._native.with_key(env, secret_value(value))
         return keys
 
     def __repr__(self) -> str:

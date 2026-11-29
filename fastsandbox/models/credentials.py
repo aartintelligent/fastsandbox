@@ -46,15 +46,23 @@ class CustomSecret(Model):
 
     @classmethod
     def new(
-        cls, targets: list[str], sentinel: str, value: str, env_name: str | None = None
+        cls,
+        targets: list[str],
+        sentinel: str,
+        value: str | SecretStr,
+        env_name: str | None = None,
     ) -> CustomSecret:
-        """A secret for `targets`, the first being the primary one."""
+        """A secret for `targets`, the first being the primary one.
+
+        `value` may be a `pydantic.SecretStr` the program already holds: it is passed on as it
+        is, never exposed in between.
+        """
         return cls(
             env_name=env_name,
             sentinel=sentinel,
             target=targets[0] if targets else "",
             targets=targets,
-            value=SecretStr(value),
+            value=value if isinstance(value, SecretStr) else SecretStr(value),
         )
 
 

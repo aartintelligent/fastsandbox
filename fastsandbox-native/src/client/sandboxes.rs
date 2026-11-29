@@ -76,6 +76,21 @@ pub(crate) fn request_for_agent(
     to_py(py, &CreateRequest::for_agent(name, agent))
 }
 
+/// The creation event of one line of the stream of a creation, as the
+/// daemon sends it, or `None` for a blank line.
+///
+/// # Errors
+///
+/// Raises `ProtocolError` for a line that is not JSON, or a `result` line
+/// that describes no sandbox.
+#[pyfunction]
+pub(crate) fn parse_create_line(py: Python<'_>, line: &str) -> PyResult<Option<Py<PyAny>>> {
+    CreateEvent::parse_line(line)
+        .map_err(crate::error::to_py)?
+        .map(|event| create_event(py, event))
+        .transpose()
+}
+
 /// A creation event as a tagged dictionary.
 fn create_event(py: Python<'_>, event: CreateEvent) -> PyResult<Py<PyAny>> {
     let item = PyDict::new(py);

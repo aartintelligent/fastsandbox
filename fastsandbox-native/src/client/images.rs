@@ -85,6 +85,22 @@ impl Images {
         )
     }
 
+    /// Exports `reference` as an image archive, streamed: an async iterator
+    /// of the chunks of the archive, as the daemon sends them.
+    fn export_stream<'py>(
+        &self,
+        py: Python<'py>,
+        reference: String,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let inner = self.inner.clone();
+        crate::convert::class_future(py, async move {
+            inner
+                .export_stream(&reference)
+                .await
+                .map(|stream| ItemStream::new(stream, |py, chunk| Ok(to_bytes(py, &chunk))))
+        })
+    }
+
     /// Removes `reference`.
     fn remove<'py>(&self, py: Python<'py>, reference: String) -> PyResult<Bound<'py, PyAny>> {
         let inner = self.inner.clone();

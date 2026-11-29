@@ -85,3 +85,18 @@ impl Policy {
         unit_future(py, async move { inner.refresh().await })
     }
 }
+
+/// The host pattern `pattern`, as the daemon receives it, in one of the forms
+/// the CLI accepts.
+///
+/// # Errors
+///
+/// Raises `InvalidHostPatternError` for a text in none of those forms: empty,
+/// with spaces, a URL, a path, a bare `*`, an escaped glob character, a bare
+/// IPv6 address, a port that is not one.
+#[pyfunction]
+pub(crate) fn host_pattern(pattern: String) -> PyResult<String> {
+    docker_sandbox::policy::HostPattern::parse(pattern)
+        .map(|host| host.as_str().to_owned())
+        .map_err(crate::error::host_pattern_to_py)
+}

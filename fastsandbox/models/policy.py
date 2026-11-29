@@ -7,6 +7,7 @@ from typing import Any
 
 from pydantic import Field
 
+from .. import _native
 from ..exceptions import OperationFailedError
 from ._base import Model
 
@@ -16,6 +17,7 @@ __all__ = [
     "CreatedRule",
     "Decision",
     "HostActivity",
+    "HostPattern",
     "HttpTarget",
     "NetworkCheck",
     "NetworkLog",
@@ -26,6 +28,48 @@ __all__ = [
     "RuleChange",
     "RuleChangeResult",
 ]
+
+
+class HostPattern(str):
+    """A host a network rule names, checked as the CLI checks it: the text itself, as a `str`.
+
+    The forms the CLI accepts:
+
+    - an exact domain, `example.com`, with globs inside its labels: `?` for one character,
+      `[12]` or `[!1]` for a class;
+    - leading wildcard labels: `*.example.com` for one label, `**.example.com` for any number;
+    - an IPv4 address, or a CIDR prefix, `10.0.0.0/8` or `2001:db8::1/128`;
+    - any of those with a port, `example.com:443`; an IPv6 address takes its port in brackets,
+      `[2001:db8::1]:443`;
+    - `**`, every host.
+
+    `HostPattern(text)`, or `HostPattern.parse(text)`, checks the text without the daemon, as a
+    program checks the hosts it is given before it writes a rule.
+
+    Example:
+        >>> HostPattern("*.githubusercontent.com")
+        '*.githubusercontent.com'
+        >>> HostPattern("https://api.github.com")
+        Traceback (most recent call last):
+        ...
+        InvalidHostPatternError: invalid host pattern "https://api.github.com": a host, not a URL...
+
+    Raises:
+        InvalidHostPatternError: For a text in none of those forms: empty, with spaces, a URL, a
+            path, a bare `*`, an escaped glob character, a bare IPv6 address, a port that is not
+            one; its `reason` says why.
+    """
+
+    __slots__ = ()
+
+    def __new__(cls, pattern: str) -> HostPattern:
+        """The host pattern `pattern`, as the daemon receives it."""
+        return super().__new__(cls, _native.host_pattern(pattern))
+
+    @classmethod
+    def parse(cls, pattern: str) -> HostPattern:
+        """The host pattern `pattern`; see `HostPattern`."""
+        return cls(pattern)
 
 
 class Decision(StrEnum):

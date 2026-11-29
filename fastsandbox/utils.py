@@ -8,10 +8,12 @@ import secrets
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+from pydantic import SecretStr
+
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-__all__ = ["PerLoop", "as_coroutine", "parse_timeout", "unique_name"]
+__all__ = ["PerLoop", "as_coroutine", "parse_timeout", "secret_value", "unique_name"]
 
 
 _DURATION = re.compile(r"(\d+(?:\.\d+)?)\s*(ms|s|m|h|d)")
@@ -76,3 +78,12 @@ class PerLoop[T]:
         if self._held is None or self._held[0] is not loop:
             self._held = (loop, self._make())
         return self._held[1]
+
+
+def secret_value(value: str | SecretStr) -> str:
+    """The value of a secret, given as text or as a `pydantic.SecretStr`, for the extension.
+
+    A program that holds a key as a `SecretStr` passes it on as it is: it is exposed here, at
+    the boundary of the extension, which keeps it and never gives it back.
+    """
+    return value.get_secret_value() if isinstance(value, SecretStr) else value

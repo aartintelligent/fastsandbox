@@ -21,7 +21,9 @@ instance; the proxy replaces it with the value in the requests to the
 `targets`, and leaves it as it is in requests to any other host.
 
 - The value is a Pydantic `SecretStr`: a log, a `repr()` or a JSON dump shows
-  it masked, and only the request sent to the daemon carries it.
+  it masked, and only the request sent to the daemon carries it. A program that
+  holds its secret as a `SecretStr` already gives it as it is, never exposed in
+  between; so do `ProxiedKey` and the `Keys` of a sandbox spec.
 - The sandbox holds no value: not in its environment, not in its files.
   `env_name` is recorded with the secret, but no such variable is set in the
   environment of a command.
@@ -49,7 +51,8 @@ declare for a service. It is the way to give an agent its key.
 --8<-- "docs_src/client/proxied_keys.py"
 ```
 
-- `ProxiedKey(env, hosts, value)` writes the key for `hosts`, and raises
+- `ProxiedKey(env, hosts, value)`, its value text or a `SecretStr`, writes the
+  key for `hosts`, and raises
   [`InvalidRequestError`][fastsandbox.exceptions.InvalidRequestError] for a
   variable that is not one, or no host;
   [`ProxiedKey.for_service(package, service, env, value)`][fastsandbox.ProxiedKey.for_service]

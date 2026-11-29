@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pydantic import SecretStr
+
 import fastsandbox
 from fastsandbox.models import (
     CredentialsOutcome,
@@ -18,6 +20,14 @@ def test_secrets_are_exposed_to_the_extension_only() -> None:
     assert "dummy-value" not in secret.model_dump_json()
     assert wire(secret)["value"] == "dummy-value"
     assert wire(secret)["target"] == "api.example.com"
+
+
+def test_a_secret_held_as_a_secret_string_is_never_exposed_in_between() -> None:
+    held = SecretStr("dummy-value")
+    secret = CustomSecret.new(["api.example.com"], "PLACEHOLDER", held)
+    assert secret.value is held
+    assert "dummy-value" not in repr(secret)
+    assert wire(secret)["value"] == "dummy-value"
 
 
 def test_sandbox_secrets_are_named_as_sbx_names_them() -> None:
