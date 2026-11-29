@@ -56,8 +56,8 @@ the current user (`sbx version` answers), or every run raises
 - **The first run of a kit forges it** without the `sbx` CLI (seconds, once
   the daemon holds the image of its base kit) and keeps it in memory; a kit
   only the CLI resolves needs `FastSandbox(kits=KitCache(sbx="sbx"))`. A
-  `KitPackage` given as `kit=` must have a directory: one held in memory
-  raises `TaskError` (`package.save(dir)` first).
+  `KitPackage` given as `kit=`, in a directory or held in memory, is the kit
+  of every run as it is.
 - **Agent tasks** (`@app.agent("claude")`, `ctx.agent`) are covered by the
   `agents` skill; the sandbox API used through `ctx.sandbox` by the `client`
   skill; tests without a daemon by the `testing` skill.

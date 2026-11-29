@@ -14,7 +14,7 @@ use super::lease::Lease;
 use crate::client::Client;
 use crate::convert::{from_py, to_py};
 use crate::error::{blueprint_to_py, kit_to_py};
-use crate::kit::{KitCache, mcp_server_of, written};
+use crate::kit::{KitCache, KitPackage, mcp_server_of, written};
 
 /// A whole sandbox described as data: everything it receives but its name and
 /// the values of its keys.
@@ -41,6 +41,15 @@ impl SandboxSpec {
 
 #[pymethods]
 impl SandboxSpec {
+    /// A spec that names no base kit, for a launch on a package the program
+    /// holds (`launch_package`); `check` and `launch` refuse it.
+    #[new]
+    fn new() -> Self {
+        Self {
+            inner: docker_sandbox_blueprint::SandboxSpec::default(),
+        }
+    }
+
     /// A sandbox of the kit of the agent `agent`, resolved as `sbx create
     /// <agent>` resolves it.
     ///
@@ -259,6 +268,34 @@ impl SandboxSpec {
                 None => spec.launch(&client, name, &keys).await,
             };
             lease.map(Lease::new).map_err(blueprint_to_py)
+        })
+    }
+
+    /// Launches the sandbox `name` from the spec, its keys given `keys`, its
+    /// base kit the package `package`, held in memory or not; the spec names
+    /// no base kit.
+    ///
+    /// # Errors
+    ///
+    /// Raises the error classes of the blueprint, `InvalidSpecError` among
+    /// them when the spec names a base kit of its own.
+    fn launch_package<'py>(
+        &self,
+        py: Python<'py>,
+        client: &Client,
+        name: String,
+        keys: &Keys,
+        package: &KitPackage,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let spec = self.inner.clone();
+        let client = client.inner.clone();
+        let keys = keys.inner.clone();
+        let package = package.inner.clone();
+        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+            spec.launch_package(&client, name, &keys, &package)
+                .await
+                .map(Lease::new)
+                .map_err(blueprint_to_py)
         })
     }
 

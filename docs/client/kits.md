@@ -48,14 +48,16 @@ with a cache of one's choice, and
 in place of the one kept: for a base kit of a registry or a Git repository
 that moved since, which the cache does not see by itself.
 
-```python title="docs_src/client/kit_cache.py" hl_lines="11 13 16 20"
+```python title="docs_src/client/kit_cache.py" hl_lines="11 13 16 21 23"
 --8<-- "docs_src/client/kit_cache.py"
 ```
 
-A package held in memory has no directory: [`save(dir)`][fastsandbox.KitPackage.save]
-writes it into one, for a later process, a
-[sandbox spec](blueprint.md#writing-a-spec) or a FastSandbox task, which take
-a package by its directory.
+A package held in memory has no directory. A
+[sandbox spec](blueprint.md#launching-on-a-package) that names no base kit,
+`SandboxSpec()`, is launched on it with
+[`launch_package`][fastsandbox.SandboxSpec.launch_package], and a FastSandbox
+task takes it as its kit; [`save(dir)`][fastsandbox.KitPackage.save] writes it
+into a directory, for a later process.
 
 ### Compiling with the CLI
 

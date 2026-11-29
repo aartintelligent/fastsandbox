@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from ..client import Client
-    from ..kits import Agent, KitCache, McpServer, Mixin
+    from ..kits import Agent, KitCache, KitPackage, McpServer, Mixin
     from ..models import Workspace
     from .keys import KeySpec
 
@@ -40,6 +40,8 @@ class SandboxSpec:
 
     Write it with chained methods, from `SandboxSpec.agent()`, `SandboxSpec.base()` or
     `SandboxSpec.package()`; each returns a new spec. One spec serves every sandbox of a job.
+    `SandboxSpec()` names no base kit, for a launch on a package the program holds
+    (`launch_package`).
 
     Example:
         >>> spec = (
@@ -54,8 +56,8 @@ class SandboxSpec:
 
     __slots__ = ("_native",)
 
-    def __init__(self, native: _native.SandboxSpec) -> None:
-        self._native = native
+    def __init__(self, native: _native.SandboxSpec | None = None) -> None:
+        self._native = native if native is not None else _native.SandboxSpec()
 
     # The base kit.
 
@@ -268,6 +270,30 @@ class SandboxSpec:
             LaunchError: When the launch fails once the sandbox exists.
         """
         return Launch(self, client, name or unique_name(), keys or Keys(), cache)
+
+    def launch_package(
+        self,
+        client: Client,
+        name: str | None = None,
+        keys: Keys | None = None,
+        *,
+        package: KitPackage,
+    ) -> Launch:
+        """Launches the sandbox `name` as `launch` does, its base kit the package `package`.
+
+        A package the program holds, forged once in memory (`KitForge.build`, a `KitCache`
+        without a directory) or compiled, with nothing written to a directory of its own. The
+        spec names no base kit (`SandboxSpec()`), and the rules of `SandboxSpec.package` apply:
+        the package suits the daemon, takes no arguments, and is launched as it is, or under the
+        mixins, network rules and MCP servers of the spec, its own kits kept. The JSON form of a
+        spec has no such base kit: a package in memory is a value of the program.
+
+        Raises:
+            InvalidSpecError: For a rule the spec or the keys break, a base kit of its own among
+                them.
+            LaunchError: When the launch fails once the sandbox exists.
+        """
+        return Launch(self, client, name or unique_name(), keys or Keys(), None, package)
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, SandboxSpec) and self._native == other._native

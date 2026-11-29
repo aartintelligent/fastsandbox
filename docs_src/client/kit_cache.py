@@ -15,11 +15,12 @@ async def main(directory: Path) -> None:
     # Made again in place of the one kept, for a base kit that moved in its registry.
     await cache.refresh(client, "shell")
 
-    # A package held in memory, saved into a directory that a spec launches it from.
+    # A package held in memory: a spec that names no base kit is launched on it, and saving it
+    # keeps it for the processes that follow.
     forged = await KitCache().package(client, "shell")
-    forged.save(directory / "shell")
-    async with SandboxSpec.package(directory / "shell").launch(client) as lease:
+    async with SandboxSpec().launch_package(client, package=forged) as lease:
         print(f"{lease.sandbox.name}: {', '.join(lease.report.kits)}")
+    forged.save(directory / "shell")
 
 
 if __name__ == "__main__":

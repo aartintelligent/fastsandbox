@@ -396,7 +396,13 @@ class FastSandbox:
         """
         prepared = await run_sandbox(client, task, values)
         name = unique_name(_slug(f"{self.name}-{task.name}"))
-        lease = await prepared.spec.launch(client, name, prepared.keys, cache=client.kits)
+        if prepared.package is not None:
+            launch = prepared.spec.launch_package(
+                client, name, prepared.keys, package=prepared.package
+            )
+        else:
+            launch = prepared.spec.launch(client, name, prepared.keys, cache=client.kits)
+        lease = await launch
         try:
             report_withheld(task, lease.sandbox, lease.report.withheld)
             await upload(lease.sandbox, prepared.uploads)

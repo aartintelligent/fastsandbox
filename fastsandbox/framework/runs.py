@@ -42,22 +42,24 @@ class RunSandbox:
         spec: What the sandbox receives.
         keys: The values of its keys, read from the environment.
         uploads: The host directories copied into it once it runs, as `(host path, target)`.
+        package: The package the sandbox is launched on, when the spec names no base kit.
     """
 
     spec: SandboxSpec
     keys: Keys
     uploads: tuple[tuple[str, str], ...]
+    package: KitPackage | None = None
 
 
 async def run_sandbox(client: Client, task: Task, values: dict[str, Any]) -> RunSandbox:
     """The sandbox of a run of `task` on the inputs `values`.
 
     Raises:
-        TaskError: When the inputs name two workspaces, or the kit is a package held in memory.
+        TaskError: When the inputs name two workspaces.
         InvalidKitError: When the kit is not named as the CLI names one.
         KitForgeError: When the kit is one only the CLI builds, for a cache that forges.
     """
-    spec = await kit_spec(client, task.kit)
+    spec, package = await kit_spec(client, task.kit)
     uploads: list[tuple[str, str]] = []
     workspace = False
     for parameter in task.parameters:
@@ -95,41 +97,36 @@ async def run_sandbox(client: Client, task: Task, values: dict[str, Any]) -> Run
         for name in task.agent.forwarded_env:
             if (value := os.environ.get(name)) and name not in task.env:
                 spec = spec.with_env(name, value)
-    return RunSandbox(spec, Keys.from_env(spec), tuple(uploads))
+    return RunSandbox(spec, Keys.from_env(spec), tuple(uploads), package)
 
 
-async def kit_spec(client: Client, kit: Kit | KitPackage | str) -> SandboxSpec:
-    """The spec of a sandbox of `kit`, its kit as the crate takes it.
+async def kit_spec(
+    client: Client, kit: Kit | KitPackage | str
+) -> tuple[SandboxSpec, KitPackage | None]:
+    """The spec of a sandbox of `kit`, its kit as the crate takes it, and its package if any.
 
-    A package is launched from its directory. A composition the forge takes, an agent or an
-    image and its mixins, is written in the spec, and forged at launch through the kit cache of
-    the client. Otherwise, a base kit only the CLI builds, or a cache that compiles, the cache
-    makes the package, into its directory.
+    A package, held in memory or in a directory, is the base kit of a spec that names none
+    (`SandboxSpec()`): the sandbox is launched on it (`SandboxSpec.launch_package`). A
+    composition the forge takes, an agent or an image and its mixins, is written in the spec,
+    and forged at launch through the kit cache of the client. Otherwise, a base kit only the CLI
+    builds, or a cache that compiles, the cache makes the package the sandbox is launched on.
 
     Raises:
-        TaskError: When `kit` is a package held in memory, which a spec cannot name.
         InvalidKitError: When a kit is not named as the CLI names one, or a mixin is refused.
         KitForgeError: When the base kit is one only the CLI builds, for a cache that forges.
     """
     if isinstance(kit, KitPackage):
-        if kit.dir is None:
-            raise TaskError(
-                "a kit package held in memory cannot be launched: save it into a directory "
-                "first (package.save(dir)), or give the task its composition (Kit)"
-            )
-        return SandboxSpec.package(kit.dir)
+        return SandboxSpec(), kit
     kit = Kit.of(kit)
     kind, base = _native.kit_base(kit.base)
     if kind == "cli" or client.kits.compiles:
-        package = await client.kits.package(client, kit)
-        # A cache that compiles keeps its packages in its directory.
-        return SandboxSpec.package(package.dir or "")
+        return SandboxSpec(), await client.kits.package(client, kit)
     spec = SandboxSpec.agent(base) if kind == "agent" else SandboxSpec.base(base)
     for name, value in kit.args.items():
         spec = spec.with_arg(name, value)
     for mixin in kit.mixins:
         spec = spec.with_mixin(mixin if isinstance(mixin, Mixin) else Mixin.from_ref(mixin))
-    return spec
+    return spec, None
 
 
 async def upload(sandbox: Sandbox, uploads: Iterable[tuple[str, str]]) -> None:
