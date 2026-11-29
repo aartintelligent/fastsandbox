@@ -26,6 +26,7 @@ import functools
 import inspect
 import io
 import logging
+import os
 import re
 import sys
 import tarfile
@@ -36,10 +37,10 @@ from pydantic import TypeAdapter
 
 from ..client import Client, connect
 from ..exceptions import SandboxTimeoutError, TaskError
-from ..kits import Kit, KitCache, KitPackage
+from ..kits import Agent, Kit, KitCache, KitPackage
 from ..models import Workspace
 from ..utils import as_coroutine, parse_timeout, unique_name
-from .agents import AgentProfile, AgentRunner, agent_profile
+from .agents import AgentRunner, coding_agent
 from .context import Context
 from .dependencies.utils import get_input_model, get_parameters, inject
 from .network import Network
@@ -179,7 +180,7 @@ class FastSandbox:
 
     def agent(
         self,
-        agent: str,
+        agent: Agent | str,
         *,
         name: str | None = None,
         kit: Kit | str | None = None,
@@ -217,7 +218,7 @@ class FastSandbox:
             max_concurrency: How many runs of this task may run at once.
 
         """
-        profile = agent_profile(agent)
+        coding = coding_agent(agent)
         localns = sys._getframe(1).f_locals
 
         def register(fn: Callable[..., Any]) -> Task:
@@ -225,7 +226,7 @@ class FastSandbox:
                 fn,
                 localns=localns,
                 name=name,
-                kit=kit if kit is not None else Kit(base=profile.name),
+                kit=kit if kit is not None else Kit(base=coding.value),
                 network=network,
                 timeout=timeout,
                 env=env,
@@ -234,7 +235,7 @@ class FastSandbox:
                 keep=keep,
                 description=description,
                 max_concurrency=max_concurrency,
-                agent=profile,
+                agent=coding,
                 allow_agent_hosts=allow_agent_hosts,
             )
 
@@ -255,7 +256,7 @@ class FastSandbox:
         keep: bool,
         description: str | None,
         max_concurrency: int | None,
-        agent: AgentProfile | None,
+        agent: Agent | None,
         allow_agent_hosts: bool,
     ) -> Task:
         """Builds and registers a task."""
@@ -478,7 +479,7 @@ class FastSandbox:
         withheld = set(created.withheld) if created is not None else set()
         pushed: set[str] = set()
         if task.agent is not None:
-            for service, value in task.agent.found_credentials():
+            for service, value in _found_keys(task.agent):
                 outcome = await sandbox.push_service_secret(service, value)
                 withheld.update(outcome.withheld)
                 pushed.add(service)
@@ -530,6 +531,18 @@ def _contents_archive(directory: str) -> bytes:
         for entry in sorted(Path(directory).iterdir()):
             archive.add(entry, arcname=entry.name)
     return buffer.getvalue()
+
+
+def _found_keys(agent: Agent) -> list[tuple[str, str]]:
+    """The keys of `agent` the environment holds, as `(service, value)`.
+
+    The value of each key is the first of its variables that is set and not empty.
+    """
+    found = []
+    for key in agent.keys:
+        if value := next((value for env in key.env if (value := os.environ.get(env))), None):
+            found.append((key.service, value))
+    return found
 
 
 def _slug(text: str) -> str:

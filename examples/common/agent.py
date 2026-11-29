@@ -6,23 +6,24 @@ environment, load the MCP server of the `-mcp` variant and check it from
 inside the sandbox, and plug the terminal into the agent session, opened with
 what `sbx run` passes from the host (`common.host`).
 
-What each agent can use comes from the library: `fastsandbox.framework.agents` has a
-profile per agent `sbx` knows, with the services and environment variables of
-its credentials. A credential found in the environment is pushed to the
-sandbox as a sandbox-scoped service secret: the proxy of the sandbox injects
-it into outgoing requests, the agent never sees it, and it goes away with the
-sandbox. Without one, the agent uses the credential the daemon holds for its
-kit, a subscription or a secret stored with `sbx secret set` for instance;
-without either, it offers its own login inside the session. The daemon gives
-the credential a kit declares only when it authorizes it, as it does for the
-forged kits of the examples: the creation of the sandbox and the answer to a
-push name those it withholds, and the example prints them.
+What each agent can use comes from the library: `fastsandbox.Agent` has the
+profile of each agent `sbx` knows, as `docker-sandbox-kit` writes it, with the
+services and environment variables of its keys. A key found in the environment
+is pushed to the sandbox as a sandbox-scoped service secret: the proxy of the
+sandbox injects it into outgoing requests, the agent never sees it, and it
+goes away with the sandbox. Without one, the agent uses the credential the
+daemon holds for its kit, a subscription or a secret stored with `sbx secret
+set` for instance; without either, it offers its own login inside the session.
+The daemon gives the credential a kit declares only when it authorizes it, as
+it does for the forged kits of the examples: the creation of the sandbox and
+the answer to a push name those it withholds, and the example prints them.
 """
 
 from __future__ import annotations
 
 import argparse
 import functools
+import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,14 +32,14 @@ from typing import TYPE_CHECKING
 import common
 import fastsandbox
 from common import host, kit, mcp, terminal
-from fastsandbox.framework.agents import agent_profile
+from fastsandbox import Agent
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from fastsandbox import AgentProfile, Client, KitPackage, Sandbox
+    from fastsandbox import Client, KitPackage, Sandbox
 
-__all__ = ["Launch", "main", "push_credentials", "run"]
+__all__ = ["Launch", "found_keys", "main", "push_credentials", "run"]
 
 
 def main(agent: str, *, with_mcp: bool = False) -> None:
@@ -53,14 +54,14 @@ def main(agent: str, *, with_mcp: bool = False) -> None:
     """
     if with_mcp and mcp.serve_if_requested():
         return
-    profile = agent_profile(agent)
+    profile = Agent(agent)
     suffix = "-mcp" if with_mcp else ""
     launch = Launch.parse(sys.argv[1:], prog=f"just example agent-{agent}{suffix}")
     common.main(functools.partial(run, profile, launch, with_mcp=with_mcp))
 
 
-async def run(profile: AgentProfile, launch: Launch, *, with_mcp: bool = False) -> None:
-    """Runs the agent of `profile` in a throw-away sandbox until its session ends.
+async def run(profile: Agent, launch: Launch, *, with_mcp: bool = False) -> None:
+    """Runs the agent `profile` in a throw-away sandbox until its session ends.
 
     The sandbox, and the registration of the MCP server when `with_mcp` is
     set, are removed in every case.
@@ -71,8 +72,8 @@ async def run(profile: AgentProfile, launch: Launch, *, with_mcp: bool = False) 
             session breaks.
     """
     client = await common.connect()
-    package = await kit.package(client, profile.name)
-    name = fastsandbox.unique_name(f"example-{profile.name}")
+    package = await kit.package(client, profile.value)
+    name = fastsandbox.unique_name(f"example-{profile.value}")
     registration = await mcp.Registration.add(client, f"{name}-tools") if with_mcp else None
     try:
         await _session(client, package, profile, launch, name, registration)
@@ -84,7 +85,7 @@ async def run(profile: AgentProfile, launch: Launch, *, with_mcp: bool = False) 
 async def _session(
     client: Client,
     package: KitPackage,
-    profile: AgentProfile,
+    profile: Agent,
     launch: Launch,
     name: str,
     registration: mcp.Registration | None,
@@ -104,7 +105,8 @@ async def _session(
     spec = await host.agent_session(client, terminal.size(), launch.args)
     # Variables of an agent `sbx` knows no service secret for (Kiro) go to the
     # agent process as they are: their values are visible inside the sandbox.
-    spec = spec.model_copy(update={"env": {**spec.env, **profile.forwarded_values()}})
+    forwarded = {name: value for name in profile.forwarded_env if (value := os.environ.get(name))}
+    spec = spec.model_copy(update={"env": {**spec.env, **forwarded}})
 
     creation = client.create(kit=package, request=request)
     async with creation as sandbox, sandbox.running():
@@ -112,7 +114,7 @@ async def _session(
         pushed = await push_credentials(sandbox, profile)
         if pushed:
             print(f"credentials given to the sandbox: {', '.join(pushed)}", file=sys.stderr)
-        elif not profile.found_credentials():
+        elif not found_keys(profile):
             print(
                 "no credential in the environment: the agent uses the credential the daemon "
                 "holds for its kit, or offers its own login",
@@ -129,8 +131,8 @@ async def _session(
         print(f"agent exited with code {code}", file=sys.stderr)
 
 
-async def push_credentials(sandbox: Sandbox, profile: AgentProfile) -> list[str]:
-    """Pushes to `sandbox` every credential of `profile` found in the environment.
+async def push_credentials(sandbox: Sandbox, profile: Agent) -> list[str]:
+    """Pushes to `sandbox` every key of the agent `profile` found in the environment.
 
     Each one becomes a service secret of that sandbox only; the values are
     never stored nor printed. The daemon answers each push with the services
@@ -141,7 +143,7 @@ async def push_credentials(sandbox: Sandbox, profile: AgentProfile) -> list[str]
         The services the proxy injects, e.g. `["anthropic"]`.
     """
     pushed = []
-    for service, value in profile.found_credentials():
+    for service, value in found_keys(profile):
         outcome = await sandbox.push_service_secret(service, value)
         if service in outcome.withheld:
             print(
@@ -151,6 +153,18 @@ async def push_credentials(sandbox: Sandbox, profile: AgentProfile) -> list[str]
             continue
         pushed.append(service)
     return pushed
+
+
+def found_keys(agent: Agent) -> list[tuple[str, str]]:
+    """The keys of `agent` found in the environment, as `(service, value)`.
+
+    The value of each key is the first of its variables that is set and not empty.
+    """
+    found = []
+    for key in agent.keys:
+        if value := next((value for env in key.env if (value := os.environ.get(env))), None):
+            found.append((key.service, value))
+    return found
 
 
 @dataclass(frozen=True)

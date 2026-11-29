@@ -1,11 +1,11 @@
 # Agents
 
-::: fastsandbox.AGENTS
+::: fastsandbox.Agent
 
-::: fastsandbox.AgentProfile
+::: fastsandbox.AgentKey
+
+::: fastsandbox.Headless
 
 ::: fastsandbox.AgentRunner
 
 ::: fastsandbox.AgentRun
-
-::: fastsandbox.Credential

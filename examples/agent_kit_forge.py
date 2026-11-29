@@ -79,7 +79,7 @@ CLAUDE_CONFIG = "/home/agent/.claude.json"
 async def main() -> None:
     """Runs the example."""
     client = await common.connect()
-    print(f"the agents fastsandbox knows: {', '.join(fastsandbox.AGENTS)}")
+    print(f"the agents fastsandbox knows: {', '.join(fastsandbox.Agent)}")
     token = mcp.dummy_token()
     # The proxy of the sandbox forwards the requests to `host.docker.internal`
     # to the loopback of the host, as `localhost:<port>`.

@@ -3,8 +3,9 @@
 Full page: https://aartintelligent.github.io/fastsandbox/framework/agents/
 
 `@app.agent("<kit>")` declares a task whose sandbox runs a coding agent. The
-agents are those `sbx` knows, by the name of their kit; their profiles are in
-`fastsandbox.AGENTS`, a `dict[str, AgentProfile]` keyed by kit name.
+agents are those `sbx` knows, by the name of their kit: `fastsandbox.Agent`, a
+`StrEnum` (`Agent.CLAUDE == "claude"`), whose profiles are those of
+`docker-sandbox-kit`.
 
 ## The agents
 
@@ -45,8 +46,8 @@ FastSandbox.agent(agent, *, name=None, kit=None, network=None,
                   max_concurrency=None)
 ```
 
-- `agent`: the kit name of the agent; another name raises `TaskError` at
-  declaration.
+- `agent`: an `Agent` or the kit name of the agent; another name, or `shell`,
+  raises `TaskError` at declaration.
 - `kit`: a `Kit` or a kit name; `Kit(base=agent)` by default. It must describe
   an agent, or the run raises `TaskError`.
 - `allow_agent_hosts`: when `network` is given, the hosts the kit declares for
@@ -59,6 +60,7 @@ the same object). In a task declared with `@app.task`, `ctx.agent` raises
 | `AgentRunner` member | What it does |
 |---|---|
 | `name` | The kit name of the agent, e.g. `"claude"`. |
+| `agent`, `kit_agent`, `sandbox` | The `Agent`, the `KitAgent` its kit declares (program, run options), the sandbox. |
 | `command(prompt) -> list[str]` | The command an unattended run on `prompt` would run, without running it. |
 | `await prompt(prompt, *, timeout=None, working_dir=None, env=None) -> AgentRun` | Runs the agent once, without a terminal, and waits. `timeout` (seconds, `timedelta` or `"15m"`) raises `SandboxTimeoutError`; `working_dir` defaults to the sandbox's; `env` adds variables. |
 | `async for item in stream(prompt, *, working_dir=None)` | Same command; yields each line of standard output as it comes, parsed as JSON for JSON-lines agents (a line that is not JSON stays text). No `timeout` argument: bound it with the task's `timeout`. |
@@ -70,15 +72,18 @@ the same object). In a task declared with `@app.task`, `ctx.agent` raises
 field: for Claude Code, take the `result` field of the last event of type
 `result`, or ask the agent to write a file.
 
-`AgentProfile` (frozen dataclass): `name`, `credentials: tuple[Credential, ...]`,
-`headless` (builds the unattended command), `output: "jsonl" | "text"`,
-`forwarded_env: tuple[str, ...]`; `found_credentials()` gives the
-`(service, value)` pairs set in the environment, `forwarded_values()` the
-forwarded variables that are set.
+`Agent` (a `StrEnum` of the ten agents `sbx` knows, `shell` included), its
+profile from `docker-sandbox-kit`: `keys: tuple[AgentKey, ...]` (the API keys
+it takes), `forwarded_env: tuple[str, ...]` (the variables it reads a key from
+that `sbx` knows no service for, `KIRO_API_KEY`), and
+`headless(kit_agent, prompt) -> Headless | None` (its unattended run, `None`
+for `shell`).
 
-`Credential(service, env)` (frozen dataclass): an `sbx` service name and the
-environment variables that may hold its value, in order of preference;
-`from_env()` returns the first non-empty one.
+`AgentKey(service, env)` (frozen dataclass): an `sbx` service name and the
+environment variables that may hold its value, in order of preference.
+
+`Headless(command, output)` (frozen dataclass): the command of one unattended
+run, the prompt included, and what it writes, `"jsonl"` or `"text"`.
 
 The unattended command is the program and the run options the kit declares,
 followed by the profile's arguments: `claude -p <prompt> --output-format
@@ -139,7 +144,7 @@ fastsandbox run app.py explain --repo .   # the claude kit is forged on the firs
 
 - Changing the agent is changing the kit name and the exported key; a task that
   reads a file rather than the agent's output works for every agent.
-- `fastsandbox.AGENTS` is read-only data: to run another agent, use one of the
+- The profiles are those of the crate: to run another agent, use one of the
   nine kit names, not a new profile.
 - `stream` and `prompt` read standard output only; standard error is in
   `AgentRun.stderr` for `prompt` and dropped by `stream`.

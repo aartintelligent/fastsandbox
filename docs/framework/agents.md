@@ -39,9 +39,13 @@ fastsandbox run docs_src/agents/fix_bug.py fix_bug --repo . --issue "the parser 
 
 ## The agents
 
-The agents are those `sbx` knows, by the name of their kit; another name raises
+The agents are those `sbx` knows, by the name of their kit, an
+[`Agent`][fastsandbox.Agent] or its name; another name, or `shell`, raises
 [`TaskError`][fastsandbox.exceptions.TaskError] when the task is declared. Their
-profiles are in [`fastsandbox.AGENTS`][fastsandbox.AGENTS].
+profiles are those of `docker-sandbox-kit`, written once from the documentation
+of each agent: the keys each takes ([`Agent.keys`][fastsandbox.Agent.keys]), the
+variables it reads in clear ([`Agent.forwarded_env`][fastsandbox.Agent.forwarded_env]),
+and its unattended run ([`Agent.headless()`][fastsandbox.Agent.headless]).
 
 | Agent | Credentials read from the environment | Output of an unattended run |
 |---|---|---|

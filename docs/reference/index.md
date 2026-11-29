@@ -15,7 +15,7 @@ are in [`fastsandbox.models`](models.md), the errors in
 | [Daemon services](services.md) | `Daemon`, `Images`, `Policy`, `Mcp`, `Events`, `Prompts` |
 | [Kits](kits.md) | `Kit`, `KitPackage`, `KitAgent`, `KitForge`, `KitCompiler`, `KitCache`; mixins written in Python: `Mixin`, `KitDescriptor`, `LifecycleStep`, `McpServer` |
 | [FastSandbox](applications.md) | `FastSandbox`, `run()`, `Task`, `Context`, `unique_name()` |
-| [Agents](agents.md) | `AGENTS`, `AgentProfile`, `AgentRunner`, `AgentRun`, `Credential` |
+| [Agents](agents.md) | `Agent`, `AgentKey`, `Headless`, `AgentRunner`, `AgentRun` |
 | [Parameters](params.md) | `Depends`, `WorkspaceDir`, `Mounted`, `Uploaded`, `Network` |
 | [Models](models.md) | the Pydantic models of the daemon API |
 | [Exceptions](exceptions.md) | `SandboxError` and the errors derived from it |

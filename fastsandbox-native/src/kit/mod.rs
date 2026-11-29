@@ -8,14 +8,16 @@
 //! behind a capturing proxy (`compiler.rs`); the cache keeps the package of a
 //! composition while it suits the daemon (`cache.rs`). The mixins written in
 //! Python, and those the crate builds for MCP servers, cross the boundary in
-//! `mixin.rs`.
+//! `mixin.rs`; the agents `sbx` knows and their profiles in `agent.rs`.
 
+mod agent;
 mod cache;
 mod compiler;
 mod forge;
 mod mixin;
 mod package;
 
+pub(crate) use self::agent::{agent_forwarded_env, agent_headless, agent_keys, agents};
 pub(crate) use self::cache::KitCache;
 pub(crate) use self::compiler::{CompileJob, KitCompiler};
 pub(crate) use self::forge::KitForge;

@@ -37,8 +37,9 @@ mod _native {
     use crate::client::{Client, Daemon, Events, Images, Mcp, Policy, Prompts, Sandboxes};
     #[pymodule_export]
     use crate::kit::{
-        CompileJob, KitAgent, KitCache, KitCompiler, KitForge, KitPackage, check_mixin,
-        mcp_host_server, mcp_mixin, parse_descriptor, read_mixin, save_mixin,
+        CompileJob, KitAgent, KitCache, KitCompiler, KitForge, KitPackage, agent_forwarded_env,
+        agent_headless, agent_keys, agents, check_mixin, mcp_host_server, mcp_mixin,
+        parse_descriptor, read_mixin, save_mixin,
     };
 
     /// Connects to the daemon, checks its health and its API version.

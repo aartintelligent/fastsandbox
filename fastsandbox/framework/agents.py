@@ -1,13 +1,8 @@
-"""The coding agents `sbx` knows, and how a task runs them.
+"""How a task runs its coding agent: one prompt unattended, or an interactive session.
 
-The socket never reads the secrets stored with `sbx secret`: a program pushes
-the credentials of a sandbox itself. An agent's credentials are read from
-environment variables and pushed as sandbox-scoped service secrets, which the
-proxy of the sandbox injects into outgoing requests; the sandbox only sees a
-placeholder, and the secret goes away with the sandbox.
-
-The headless commands come from the documentation of each agent; the program
-and its run options come from the kit itself (`KitAgent.command`).
+The agents `sbx` knows and their profiles come from `docker-sandbox-kit` (`fastsandbox.Agent`):
+the keys each takes, the variables it reads in clear, and the command of one run without a
+terminal, built on the program and the options its kit declares (`KitAgent`).
 """
 
 from __future__ import annotations
@@ -16,187 +11,36 @@ import asyncio
 import contextlib
 import json
 import os
-from collections.abc import AsyncIterator, Callable, Mapping
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict
 
 from ..exceptions import SandboxTimeoutError, TaskError
+from ..kits import Agent
 from ..models import AttachSpec
 from ..utils import parse_timeout
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncIterator, Mapping
     from datetime import timedelta
 
     from ..client import Interactive, Sandbox
-    from ..kits import KitAgent
+    from ..kits import Headless, KitAgent
 
-__all__ = ["AGENTS", "AgentProfile", "AgentRun", "AgentRunner", "Credential", "agent_profile"]
-
-
-@dataclass(frozen=True)
-class Credential:
-    """A credential an agent can use.
-
-    Attributes:
-        service: Service known to `sbx`, as listed by `sbx secret set --help`.
-        env: Environment variables holding the value, in order of preference.
-    """
-
-    service: str
-    env: tuple[str, ...]
-
-    def from_env(self) -> str | None:
-        """The first non-empty value of `env`, if any."""
-        for name in self.env:
-            if value := os.environ.get(name):
-                return value
-        return None
+__all__ = ["AgentRun", "AgentRunner"]
 
 
-Headless = Callable[["KitAgent", str], list[str]]
-"""Builds the command that runs an agent on one prompt, without a terminal."""
-
-
-def _program(agent: KitAgent, default: str) -> str:
-    """The program of the agent, as its kit names it."""
-    return agent.binary or default
-
-
-@dataclass(frozen=True)
-class AgentProfile:
-    """How to run one agent unattended.
-
-    Attributes:
-        name: Kit of the agent, as accepted by `sbx create`.
-        credentials: Credentials it can use; each one set in the environment is
-            pushed, from the first of its variables that is set.
-        forwarded_env: Variables given as they are to the agent process when
-            set, for an agent `sbx` knows no service secret for; their values
-            are visible inside the sandbox.
-        headless: The command of one non-interactive run on a prompt.
-        output: What that run writes: JSON lines or plain text.
-    """
-
-    name: str
-    credentials: tuple[Credential, ...]
-    headless: Headless
-    output: Literal["jsonl", "text"] = "text"
-    forwarded_env: tuple[str, ...] = field(default=())
-
-    def found_credentials(self) -> list[tuple[str, str]]:
-        """The credentials found in the environment, as `(service, value)`."""
-        found = []
-        for credential in self.credentials:
-            if (value := credential.from_env()) is not None:
-                found.append((credential.service, value))
-        return found
-
-    def forwarded_values(self) -> dict[str, str]:
-        """The variables of `forwarded_env` set in the environment."""
-        return {name: value for name in self.forwarded_env if (value := os.environ.get(name))}
-
-
-_PROVIDERS = (
-    Credential("anthropic", ("ANTHROPIC_API_KEY",)),
-    Credential("openai", ("OPENAI_API_KEY",)),
-    Credential("google", ("GEMINI_API_KEY", "GOOGLE_API_KEY")),
-    Credential("openrouter", ("OPENROUTER_API_KEY",)),
-    Credential("groq", ("GROQ_API_KEY",)),
-    Credential("mistral", ("MISTRAL_API_KEY",)),
-    Credential("nebius", ("NEBIUS_API_KEY",)),
-    Credential("xai", ("XAI_API_KEY",)),
-)
-
-
-AGENTS: dict[str, AgentProfile] = {
-    profile.name: profile
-    for profile in (
-        AgentProfile(
-            name="claude",
-            credentials=(Credential("anthropic", ("ANTHROPIC_API_KEY",)),),
-            # `-p` runs one prompt and exits; `stream-json` reports every step.
-            headless=lambda a, p: a.command("-p", p, "--output-format", "stream-json", "--verbose"),
-            output="jsonl",
-        ),
-        AgentProfile(
-            name="codex",
-            credentials=(Credential("openai", ("OPENAI_API_KEY", "CODEX_API_KEY")),),
-            headless=lambda a, p: [
-                _program(a, "codex"),
-                "exec",
-                "--dangerously-bypass-approvals-and-sandbox",
-                "--skip-git-repo-check",
-                "--json",
-                p,
-            ],
-            output="jsonl",
-        ),
-        AgentProfile(
-            name="copilot",
-            credentials=(
-                Credential("copilot", ("COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN")),
-            ),
-            headless=lambda a, p: a.command("-p", p, "--no-ask-user"),
-        ),
-        AgentProfile(
-            name="cursor",
-            credentials=(Credential("cursor", ("CURSOR_API_KEY",)),),
-            headless=lambda a, p: a.command("-p", p, "--trust", "--output-format", "stream-json"),
-            output="jsonl",
-        ),
-        AgentProfile(
-            name="devin",
-            credentials=(Credential("devin", ("DEVIN_API_KEY",)),),
-            headless=lambda a, p: a.command("-p", p),
-        ),
-        AgentProfile(
-            name="docker-agent",
-            credentials=_PROVIDERS,
-            headless=lambda a, p: a.command("--exec", p),
-        ),
-        AgentProfile(
-            name="droid",
-            credentials=(Credential("droid", ("FACTORY_API_KEY",)),),
-            headless=lambda a, p: [
-                _program(a, "droid"),
-                "exec",
-                "--auto",
-                "high",
-                "-o",
-                "stream-json",
-                p,
-            ],
-            output="jsonl",
-        ),
-        AgentProfile(
-            name="kiro",
-            credentials=(),
-            headless=lambda a, p: a.command("--no-interactive", p),
-            forwarded_env=("KIRO_API_KEY",),
-        ),
-        AgentProfile(
-            name="opencode",
-            credentials=_PROVIDERS,
-            headless=lambda a, p: [_program(a, "opencode"), "run", "--auto", p],
-        ),
-    )
-}
-"""The agents `sbx` knows, by kit name."""
-
-
-def agent_profile(name: str) -> AgentProfile:
-    """The profile of the agent `name`.
+def coding_agent(name: Agent | str) -> Agent:
+    """The coding agent named `name`: an agent `sbx` knows, other than `shell`.
 
     Raises:
-        TaskError: When `sbx` knows no such agent.
+        TaskError: When `sbx` knows no such agent, or for `shell`, which runs no prompt.
     """
-    try:
-        return AGENTS[name]
-    except KeyError:
-        known = ", ".join(sorted(AGENTS))
-        raise TaskError(f"unknown agent {name!r}: expected one of {known}") from None
+    agent = Agent(name) if name in set(Agent) else None
+    if agent is None or agent is Agent.SHELL:
+        known = ", ".join(agent.value for agent in Agent if agent is not Agent.SHELL)
+        raise TaskError(f"unknown agent {str(name)!r}: expected one of {known}")
+    return agent
 
 
 class AgentRun(BaseModel):
@@ -234,21 +78,31 @@ def _json_lines(text: str) -> list[Any]:
 
 
 class AgentRunner:
-    """Runs the agent of the sandbox of a task: one prompt unattended, or an interactive session."""
+    """Runs the agent of the sandbox of a task: one prompt unattended, or an interactive session.
 
-    def __init__(self, sandbox: Sandbox, profile: AgentProfile, agent: KitAgent) -> None:
+    Attributes:
+        sandbox: The sandbox of the task.
+        agent: The agent, e.g. `Agent.CLAUDE`.
+        kit_agent: The agent its kit declares: its program and the options of its sessions.
+    """
+
+    def __init__(self, sandbox: Sandbox, agent: Agent, kit_agent: KitAgent) -> None:
         self.sandbox = sandbox
-        self.profile = profile
         self.agent = agent
+        self.kit_agent = kit_agent
 
     @property
     def name(self) -> str:
         """The name of the agent, e.g. `claude`."""
-        return self.profile.name
+        return self.agent.value
 
     def command(self, prompt: str) -> list[str]:
-        """The command that runs the agent unattended on `prompt`."""
-        return self.profile.headless(self.agent, prompt)
+        """The command that runs the agent unattended on `prompt`.
+
+        Raises:
+            TaskError: When the kit declares no program to run the agent unattended.
+        """
+        return list(self._headless(prompt).command)
 
     async def prompt(
         self,
@@ -268,11 +122,13 @@ class AgentRunner:
 
         Raises:
             SandboxTimeoutError: When the run does not end in time.
+            TaskError: When the kit declares no program to run the agent unattended.
         """
+        headless = self._headless(prompt)
         spec = AttachSpec(
-            cmd=self.command(prompt),
+            cmd=list(headless.command),
             working_dir=working_dir,
-            env={**self.profile.forwarded_values(), **(env or {})},
+            env={**self._forwarded(), **(env or {})},
         )
         seconds = parse_timeout(timeout)
         session = await self.sandbox.attach(spec)
@@ -288,18 +144,20 @@ class AgentRunner:
             exit_code=output.exit_code,
             stdout=stdout,
             stderr=output.stderr.decode(errors="replace"),
-            events=_json_lines(stdout) if self.profile.output == "jsonl" else [],
+            events=_json_lines(stdout) if headless.output == "jsonl" else [],
         )
 
     async def stream(self, prompt: str, *, working_dir: str | None = None) -> AsyncIterator[Any]:
         """Runs the agent once on `prompt`, yielding what it reports.
 
         Parsed JSON lines for agents that report JSON lines, text lines otherwise.
+
+        Raises:
+            TaskError: When the kit declares no program to run the agent unattended.
         """
+        headless = self._headless(prompt)
         spec = AttachSpec(
-            cmd=self.command(prompt),
-            working_dir=working_dir,
-            env=self.profile.forwarded_values(),
+            cmd=list(headless.command), working_dir=working_dir, env=self._forwarded()
         )
         session = await self.sandbox.attach(spec)
         buffer = ""
@@ -309,19 +167,31 @@ class AgentRunner:
             buffer += chunk.text
             *lines, buffer = buffer.split("\n")
             for line in lines:
-                yield self._line(line)
+                yield _line(line, headless)
         if buffer:
-            yield self._line(buffer)
-
-    def _line(self, line: str) -> Any:
-        """A line of output, parsed when the agent reports JSON lines."""
-        if self.profile.output == "jsonl":
-            with contextlib.suppress(ValueError):
-                return json.loads(line)
-        return line
+            yield _line(buffer, headless)
 
     async def session(
         self, *args: str, tty: bool = True, size: tuple[int, int] | None = None
     ) -> Interactive:
         """Starts an interactive session with the agent, as `sbx run` does."""
         return await self.sandbox.agent_session(list(args), tty=tty, size=size)
+
+    def _headless(self, prompt: str) -> Headless:
+        """How the agent runs `prompt` unattended, as its profile and its kit say."""
+        headless = self.agent.headless(self.kit_agent, prompt)
+        if headless is None:
+            raise TaskError(f"the kit of {self.name} declares no program to run it unattended")
+        return headless
+
+    def _forwarded(self) -> dict[str, str]:
+        """The variables the agent reads in clear that the environment sets."""
+        return {name: value for name in self.agent.forwarded_env if (value := os.environ.get(name))}
+
+
+def _line(line: str, headless: Headless) -> Any:
+    """A line of output of `headless`, parsed when the agent reports JSON lines."""
+    if headless.output == "jsonl":
+        with contextlib.suppress(ValueError):
+            return json.loads(line)
+    return line
