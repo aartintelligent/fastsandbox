@@ -87,7 +87,16 @@ def fake_sbx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeSbx:
     """An `sbx` program the kit compiler runs as it runs the CLI, against the fake daemon."""
     program = tmp_path / "bin" / "sbx"
     program.parent.mkdir()
-    program.write_text(f"#!/bin/sh\nexec '{sys.executable}' -I '{SUPPORT / 'sbx.py'}' \"$@\"\n")
+    # The program reports how it ends on its standard error, whose last lines the compiler puts
+    # in a `KitCompileError`: its exit status, 128 and the signal for a process killed by one,
+    # and the Python stack of a fatal error (`-X faulthandler`).
+    program.write_text(
+        "#!/bin/sh\n"
+        f"'{sys.executable}' -I -X faulthandler '{SUPPORT / 'sbx.py'}' \"$@\"\n"
+        "status=$?\n"
+        'if [ "$status" -ne 0 ]; then echo "the fake sbx exited with status $status" >&2; fi\n'
+        'exit "$status"\n'
+    )
     program.chmod(0o755)
     log = tmp_path / "sbx.jsonl"
     monkeypatch.setenv("FAKE_SBX_LOG", str(log))
