@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 import fastsandbox
 from fastsandbox.models import (
     PortBinding,
@@ -72,6 +74,32 @@ async def test_settings_the_fake_does_not_know_are_not_found(daemon: FakeDaemon)
 async def test_images_the_fake_does_not_hold_are_not_exported(daemon: FakeDaemon) -> None:
     reader, writer = await asyncio.open_unix_connection(daemon.socket_path)
     writer.write(b"GET /docker/images/export?name=docker.io/sbx/none HTTP/1.1\r\nHost: d\r\n\r\n")
+    await writer.drain()
+    status = await reader.readline()
+    writer.close()
+    assert b" 404 " in status
+
+
+async def test_a_deletion_removes_only_the_sandbox_of_its_identifier(
+    client: fastsandbox.Client, daemon: FakeDaemon, package: fastsandbox.KitPackage
+) -> None:
+    from fastsandbox import ConflictError
+
+    sandbox = await client.create("job-1", kit=package)
+    with pytest.raises(ConflictError) as refused:
+        await sandbox.delete(expected_id="another")
+    assert refused.value.code == "sandbox_identity_changed"
+    assert "job-1" in daemon.sandboxes
+    await sandbox.delete(expected_id=daemon.sandboxes["job-1"]["id"])
+    assert daemon.sandboxes == {}
+
+
+async def test_a_deletion_of_a_sandbox_it_does_not_hold_is_not_found(
+    daemon: FakeDaemon,
+) -> None:
+    # The client looks the sandbox up first: the request is sent as is.
+    reader, writer = await asyncio.open_unix_connection(daemon.socket_path)
+    writer.write(b"DELETE /sandbox/job-1 HTTP/1.1\r\nHost: d\r\n\r\n")
     await writer.drain()
     status = await reader.readline()
     writer.close()

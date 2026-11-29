@@ -30,12 +30,24 @@ crate-type = ["cdylib"]
 [dependencies]
 # Byte payloads of files, archives and interactive sessions.
 bytes = "1"
+# The crates of `docker-sandbox`, which require one another at one exact
+# version: a package forged by the kit crate records its version, which
+# `KitPackage::suits` compares with the version of the library. Until release
+# 0.5.0 is published, they come from one commit of the `main` branch of their
+# repository, which that release will be: `version` is the one their manifests
+# carry at that commit, which release-plz raises as it publishes them, and keeps
+# the dependency from being a wildcard. Each line then becomes
+# `version = "=0.5.0"`, together.
+#
 # The library the extension exposes.
-docker-sandbox = "0.3.1"
+docker-sandbox = { git = "https://github.com/aartintelligent/docker-sandbox", rev = "2cf4c052c423551b812235e4238541e85a2c7cb1", version = "=0.4.0" }
 # The kit forge and the kit compiler of the API, which `docker-sandbox` left
-# for this crate of the same version: kits forged through the socket alone by
-# default, compiled by the `sbx` CLI when asked.
-docker-sandbox-kit = { version = "0.3.1", features = ["compiler", "forge"] }
+# for this crate: kits forged through the socket alone by default, compiled by
+# the `sbx` CLI when asked.
+docker-sandbox-kit = { git = "https://github.com/aartintelligent/docker-sandbox", rev = "2cf4c052c423551b812235e4238541e85a2c7cb1", version = "=0.4.0", features = [
+    "compiler",
+    "forge",
+] }
 # `StreamExt::next` over the streams of the library.
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 # One wheel per platform for every CPython from 3.12 (the stable ABI).

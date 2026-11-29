@@ -4,7 +4,7 @@ Full page: https://aartintelligent.github.io/fastsandbox/agents/tools/
 
 An agent reaches MCP servers in one of two ways:
 
-- **Given by a mixin** (Claude Code only, for now): `Mixin.mcp("claude", *servers)`
+- **Given by a mixin** (Claude Code, Copilot and OpenCode, for now): `Mixin.mcp("claude", *servers)`
   registers the servers in the configuration of the agent when the sandbox is
   created (`claude mcp add`, inside the sandbox) and allows their hosts.
   Nothing is registered with the daemon or written on the host; the `sbx` CLI

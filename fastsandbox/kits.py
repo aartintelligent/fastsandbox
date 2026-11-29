@@ -311,9 +311,9 @@ class Kit(BaseModel):
             is always the published kit of that name.
         mixins: Mixin kits composed on top of the base, in order: directories,
             mixins written in Python (`Mixin`), or, for the CLI only, references.
-        args: Kit arguments, as `sbx create --kit-arg` takes them. The forge
-            gives them to the base kit; an argument of one kit of the
-            composition, `kit.name`, only the CLI takes.
+        args: Kit arguments, as `sbx create --kit-arg` takes them: the forge
+            gives them to the base kit, and an argument may name its kit, as
+            `claude.model` for the base kit `claude`; a mixin declares none.
     """
 
     model_config = ConfigDict(frozen=True)

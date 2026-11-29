@@ -18,6 +18,14 @@ saving it as a template.
   way out, also on an error or a cancellation: stopped if it runs, then
   deleted.
 
+Either way, a creation cancelled while the daemon creates the sandbox, by a
+timeout or Ctrl-C, leaves none behind that the program never got:
+`docker-sandbox` reads the creation to its end, then deletes the sandbox it
+made, by its identifier. A sandbox of that name that the daemon refused to
+replace belongs to another, and stays as it is. The same holds for
+[`client.sandboxes.create_stream()`][fastsandbox.Sandboxes.create_stream] left
+before its result.
+
 ```python title="docs_src/client/create.py" hl_lines="8 9 14"
 --8<-- "docs_src/client/create.py"
 ```

@@ -25,15 +25,18 @@ MIXIN = {
 }
 
 INITIALIZE = """
-import json, sys, urllib.request
+import json, os, sys, urllib.request
 server = json.load(open("/home/agent/.claude.json"))["mcpServers"][sys.argv[1]]
 body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}).encode()
-headers = {**server.get("headers", {}), "Content-Type": "application/json"}
+# Claude Code expands the variables of a header at each request, the token among them.
+headers = {name: os.path.expandvars(value) for name, value in server.get("headers", {}).items()}
+headers["Content-Type"] = "application/json"
 request = urllib.request.Request(server["url"], body, headers)
 print(server["type"], server["url"], urllib.request.urlopen(request, timeout=30).status)
 """
 """Sends a request to the URL and with the headers Claude Code registered for the server named
-in its argument, from inside the sandbox, and prints the status of the answer."""
+in its argument, from inside the sandbox, their variables expanded, and prints the status of the
+answer."""
 
 
 async def test_a_forged_kit_and_its_mixin_create_a_sandbox(

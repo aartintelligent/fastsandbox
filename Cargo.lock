@@ -81,9 +81,8 @@ dependencies = [
 
 [[package]]
 name = "docker-sandbox"
-version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "15c33cab9d6432057d3149200ce879cdf074a0fde0b70a25e856bd986e66039f"
+version = "0.4.0"
+source = "git+https://github.com/aartintelligent/docker-sandbox?rev=2cf4c052c423551b812235e4238541e85a2c7cb1#2cf4c052c423551b812235e4238541e85a2c7cb1"
 dependencies = [
  "bytes",
  "futures-core",
@@ -104,9 +103,8 @@ dependencies = [
 
 [[package]]
 name = "docker-sandbox-kit"
-version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b63d24a2d764a5ffb9f3480cd9c635a6bb1876710d544b62d177d0f2ef71f0f"
+version = "0.4.0"
+source = "git+https://github.com/aartintelligent/docker-sandbox?rev=2cf4c052c423551b812235e4238541e85a2c7cb1#2cf4c052c423551b812235e4238541e85a2c7cb1"
 dependencies = [
  "bytes",
  "docker-sandbox",

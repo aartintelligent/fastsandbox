@@ -5,7 +5,7 @@ An agent in a sandbox reaches MCP servers in one of two ways:
 - **Given by a mixin**: a mixin of its kit registers the servers in the
   configuration of the agent, inside the sandbox, when the sandbox is created.
   Nothing is registered with the daemon or written on the host, and the `sbx`
-  CLI is not needed. Claude Code only, for now.
+  CLI is not needed. Claude Code, Copilot and OpenCode, for now.
 - **Through the MCP gateway** of its sandbox: servers registered on the host
   with the `sbx` CLI, which a task loads into the gateway of its sandbox.
 
@@ -27,7 +27,7 @@ composes it with the kit of its agent:
   is created (`claude mcp add`, as the user `agent`), and allows its host.
   [`Mixin.mcp`][fastsandbox.Mixin.mcp] raises
   [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError] for an agent
-  other than `claude`, a name or a URL it cannot register, or two servers of
+  other than `claude`, `copilot` or `opencode`, a name or a URL it cannot register, or two servers of
   the same name.
 - **Lines 8 and 17**: the server takes a bearer token, which the creation
   request gives in the variable the server names,

@@ -24,12 +24,16 @@ updates:
       prefix: build
       include: scope
     labels: [dependencies, python]
-  # Cargo dependencies of the extension.
+  # Cargo dependencies of the extension. The crates of `docker-sandbox` require
+  # one another at one exact version, so they move together, whatever the
+  # update; the first group a dependency matches takes it.
   - package-ecosystem: cargo
     directory: /
     schedule:
       interval: weekly
     groups:
+      docker-sandbox:
+        patterns: ["docker-sandbox*"]
       cargo-minor-patch:
         update-types: [minor, patch]
     commit-message:
