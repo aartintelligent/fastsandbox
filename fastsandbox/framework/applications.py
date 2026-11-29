@@ -34,7 +34,7 @@ from pydantic import TypeAdapter
 from ..client import Client, connect
 from ..exceptions import SandboxTimeoutError, TaskError
 from ..kits import Agent, Kit, KitCache, KitPackage, McpServer
-from ..utils import as_coroutine, parse_timeout, unique_name
+from ..utils import PerLoop, as_coroutine, parse_timeout, unique_name
 from .agents import AgentRunner, coding_agent
 from .context import Context
 from .dependencies.utils import get_input_model, get_parameters, inject
@@ -93,7 +93,7 @@ class FastSandbox:
         self._kits = kits
         self._client = client
         self._socket = socket
-        self._semaphore = asyncio.Semaphore(max_concurrency) if max_concurrency else None
+        self._semaphore = _limit(max_concurrency)
         self._stack: contextlib.AsyncExitStack | None = None
         self._active: Client | None = None
 
@@ -287,7 +287,7 @@ class FastSandbox:
             parameters=parameters,
             input_model=get_input_model(task_name, fn, parameters),
             output=output,
-            semaphore=asyncio.Semaphore(max_concurrency) if max_concurrency else None,
+            semaphore=_limit(max_concurrency),
         )
         self.tasks[task_name] = task
         return task
@@ -372,7 +372,7 @@ class FastSandbox:
         async with contextlib.AsyncExitStack() as limits:
             for semaphore in (self._semaphore, task.semaphore):
                 if semaphore is not None:
-                    await limits.enter_async_context(semaphore)
+                    await limits.enter_async_context(semaphore.get())
             async with self._session() as (client, state):
                 result = await self._run_in_sandbox(client, state, task, values, on_progress)
         return task.output.validate_python(result) if task.output is not None else result
@@ -449,6 +449,13 @@ class FastSandbox:
 
     def __repr__(self) -> str:
         return f"FastSandbox(name={self.name!r}, tasks={sorted(self.tasks)!r})"
+
+
+def _limit(max_concurrency: int | None) -> PerLoop[asyncio.Semaphore] | None:
+    """The bound of `max_concurrency` runs at once, if any, a semaphore per event loop."""
+    if not max_concurrency:
+        return None
+    return PerLoop(functools.partial(asyncio.Semaphore, max_concurrency))
 
 
 def _slug(text: str) -> str:

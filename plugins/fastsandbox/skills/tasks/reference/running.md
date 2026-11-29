@@ -22,7 +22,8 @@ Full page: https://aartintelligent.github.io/fastsandbox/framework/running/
   several at once.
 - Concurrency bounds: `FastSandbox(max_concurrency=n)` for every run of the
   application, `@app.task(max_concurrency=n)` for one task; a run waits for a
-  free slot of both before it creates its sandbox.
+  free slot of both before it creates its sandbox. A bound counts the runs of
+  one event loop (each `asyncio.run`, each call of `run_sync`).
 - A program that runs many tasks starts the application once with
   `async with app:` (one client, one lifespan; see lifespan.md).
 
