@@ -25,11 +25,11 @@ A spec starts from its base kit, then each method returns a new spec:
 |---|---|
 | `SandboxSpec.agent(agent)` | the kit of an [`Agent`][fastsandbox.Agent], resolved as `sbx create <agent>` resolves it |
 | `SandboxSpec.base(reference)` | a published kit, `docker.io/sbx/shell:latest` |
-| `SandboxSpec.package(dir)` | the kit package of a directory, compiled by the CLI or saved ([`KitPackage.save`][fastsandbox.KitPackage.save]), which must suit the daemon; with mixins, network rules or MCP servers in the spec, its base kit must be its only kit |
+| `SandboxSpec.package(dir)` | the kit package of a directory, compiled by the CLI or saved ([`KitPackage.save`][fastsandbox.KitPackage.save]), which must suit the daemon; the mixins, network rules and MCP servers of the spec are composed after every kit of the package, its own mixins included |
 | `with_arg(name, value)` | an argument of the base kit, `model` for `claude` |
 | `with_mixin(mixin)`, `with_mixin_dir(dir)` | a [mixin written in Python](kits.md#mixins-written-in-python), or the mixin of a directory |
 | `with_workspace(dir)`, `with_cloned_workspace(repository)` | a host directory as its workspace, or a private clone of a Git repository |
-| `with_mount(Workspace(...))` | a further host directory or file |
+| `with_mount(Workspace(...))` | a further host directory or file, beside a workspace |
 | `with_network_allow(*hosts)`, `with_network_deny(*hosts)` | host rules, from its creation |
 | `with_http_allow(hosts, methods, path)`, `with_http_deny(...)` | HTTP rules, once it runs |
 | `with_key(KeySpec.for_service(...))`, `with_agent_keys()` | API keys the proxy writes for it |
@@ -45,7 +45,8 @@ anything but reading its mixin directories.
 names the rule a spec breaks and its field: two base kits or none, a host that
 is not a host pattern, a refusal that covers the host of a key or of an MCP
 server (a refusal wins over any allowance), a variable set twice, a relative
-path. A mixin or an MCP server the forge does not take, MCP servers for an
+path, further mounts without a workspace (the daemon refuses them, and a
+workspace is read-write). A mixin or an MCP server the forge does not take, MCP servers for an
 agent other than `claude`, `copilot` or `opencode` for instance, raises
 [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError], and a kit the
 forge refuses [`KitForgeError`][fastsandbox.exceptions.KitForgeError]. A

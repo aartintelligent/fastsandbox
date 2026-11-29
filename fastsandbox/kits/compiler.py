@@ -63,8 +63,9 @@ class KitCompiler:
     ) -> KitPackage:
         """Compiles a kit into the package directory `output`.
 
-        `base` is the base kit as `sbx create` takes it, composed with `mixins` and kit `args`.
-        A mixin given as text goes to the CLI as it is (`--kit`); a mixin written in Python is
+        `base` is the base kit as `sbx create` takes it, composed with `mixins`, in the order
+        given, and kit `args`. A mixin given as text goes to the CLI as it is (`--kit`); a mixin
+        written in Python is
         written into a directory of the scratch directory, given to the CLI, and removed with
         it: the package lists it under the path of that directory, as the CLI lists a local
         kit.

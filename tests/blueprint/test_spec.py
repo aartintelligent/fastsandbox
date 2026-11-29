@@ -158,6 +158,15 @@ async def test_a_spec_that_breaks_a_rule_is_refused_before_anything_is_created(
         await spec.check(client)
 
 
+async def test_further_mounts_need_a_workspace(client: fastsandbox.Client) -> None:
+    data = Workspace(dir="/srv/data", read_only=True)
+    spec = SandboxSpec.base("docker.io/sbx/shell:latest").with_mount(data)
+    # The daemon refuses further mounts without a primary workspace: the spec does first.
+    with pytest.raises(InvalidSpecError, match="mounts: further mounts need a workspace"):
+        await spec.check(client)
+    await spec.with_workspace("/srv/project").check(client)
+
+
 async def test_a_spec_is_checked_against_the_kit_policy_of_the_daemon(
     client: fastsandbox.Client, daemon: FakeDaemon
 ) -> None:

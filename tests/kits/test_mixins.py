@@ -185,11 +185,11 @@ async def test_the_cli_is_given_written_mixins_as_directories(
     compiler = KitCompiler(client, sbx=fake_sbx.path)
     package = await compiler.compile("shell", tmp_path / "out", mixins=[acme, "./kits/other"])
     [run] = fake_sbx.runs
-    # The mixins given as text come first, then those written in Python.
-    other, written = run["mixins"]
+    # The mixins go to the CLI in the order given, a mixin written in Python as a directory.
+    written, other = run["mixins"]
     assert other == "./kits/other"
     assert Path(written).name == "acme-tools"
     assert KitDescriptor.parse(run["specs"][written]) == ACME
-    assert package.kit_refs[1:] == [other, written]
+    assert package.kit_refs[1:] == [written, other]
     # The directory written for the CLI goes with the compilation.
     assert not await asyncio.to_thread(Path(written).exists)

@@ -15,16 +15,16 @@ crate):
 
 | Member | What it does |
 |---|---|
-| `SandboxSpec.agent(agent)`, `.base(reference)`, `.package(dir)` | the base kit: an `Agent` (`InvalidKitError` for one `sbx` does not know), a published kit, or a package directory (compiled, or `KitPackage.save`d), which must suit the daemon |
+| `SandboxSpec.agent(agent)`, `.base(reference)`, `.package(dir)` | the base kit: an `Agent` (`InvalidKitError` for one `sbx` does not know), a published kit, or a package directory (compiled, or `KitPackage.save`d), which must suit the daemon; the mixins, rules and MCP servers of the spec come after every kit of the package |
 | `with_arg(name, value)` | an argument of the base kit |
 | `with_mixin(mixin)`, `with_mixin_dir(dir)` | a `Mixin` written in Python, or the mixin of a directory |
-| `with_workspace(dir)`, `with_cloned_workspace(repo)`, `with_mount(Workspace(...))` | host paths, absolute |
+| `with_workspace(dir)`, `with_cloned_workspace(repo)`, `with_mount(Workspace(...))` | host paths, absolute; mounts only beside a workspace |
 | `with_network_allow(*hosts)`, `with_network_deny(*hosts)` | host patterns, in a generated mixin, from the creation |
 | `with_http_allow(hosts, methods, path="/**")`, `with_http_deny(...)` | HTTP rules, applied once the sandbox runs |
 | `with_key(KeySpec)`, `with_agent_keys()` | API keys written by the proxy; the keys of the agent's profile, each optional |
 | `with_mcp(McpServer)` | an MCP server of claude, copilot or opencode; a token drawn per launch |
 | `with_env(key, value)`, `with_cpus(n)`, `with_memory("4g")`, `keep_on_failure()` | variables in clear, resources, keep a failed sandbox |
-| `await check(client)` | the rules of a launch and the kit policy of the daemon, nothing pulled: `InvalidSpecError` names the rule and the field; `InvalidKitError` for a mixin or MCP server the forge does not take (an agent without an MCP adapter), `KitForgeError` for a kit it refuses |
+| `await check(client)` | the rules of a launch and the kit policy of the daemon, nothing pulled: `InvalidSpecError` names the rule and the field (mounts without a workspace among them); `InvalidKitError` for a mixin or MCP server the forge does not take (an agent without an MCP adapter), `KitForgeError` for a kit it refuses |
 | `check_keys(keys)` | a value for every key that is not optional, none for a variable no key reads |
 | `launch(client, name=None, keys=None, *, cache=None) -> Launch` | awaited, gives the `Lease`; `async with` shuts it down on exit; a unique name by default; `cache=` a `KitCache`, so the sandboxes of a job forge the kit once |
 | `to_json()`, `SandboxSpec.from_json(form)` | the JSON form of the crate, an unknown field refused |

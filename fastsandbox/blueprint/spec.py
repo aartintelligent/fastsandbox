@@ -78,9 +78,9 @@ class SandboxSpec:
         """A sandbox of the kit package of the directory `dir`, compiled by the CLI or saved.
 
         Without mixins, network rules or MCP servers in the spec, the package is launched as it
-        is; with them, they are composed on its base kit, which then has to be the only kit of
-        the package. It keeps the arguments it was compiled with, its agent is the one its base
-        kit declares, and it must suit the daemon (`KitPackage.suits`).
+        is; with them, they are composed after every kit of the package, its own mixins and
+        their images kept. It keeps the arguments it was compiled with, its agent is the one its
+        base kit declares, and it must suit the daemon (`KitPackage.suits`).
         """
         return cls(_native.SandboxSpec.package(os.fspath(dir)))
 
@@ -127,7 +127,11 @@ class SandboxSpec:
         return SandboxSpec(self._native.with_cloned_workspace(repository))
 
     def with_mount(self, mount: Workspace) -> SandboxSpec:
-        """Bind-mounts a further host directory or file."""
+        """Bind-mounts a further host directory or file.
+
+        The daemon mounts further directories only beside a workspace: a spec with mounts and no
+        workspace is refused when it is checked or launched.
+        """
         return SandboxSpec(self._native.with_mount(wire(mount)))
 
     # The network.
