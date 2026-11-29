@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 import fastsandbox
-from fastsandbox import Agent, Keys, KeySpec, McpServer, SandboxSpec
+from fastsandbox import Agent, Keys, KeySpec, KitDescriptor, McpServer, Mixin, SandboxSpec
 from fastsandbox.exceptions import InvalidKitError, InvalidSpecError, KitForgeError
 from fastsandbox.models import Workspace
 from fastsandbox.testing import FakeDaemon
@@ -55,6 +55,26 @@ def test_a_spec_has_the_json_form_of_the_crate() -> None:
     assert SandboxSpec.from_json(FORM) == spec
     assert hash(SandboxSpec.from_json(FORM)) == hash(spec)
     assert "pastebin" in repr(spec)
+
+
+def test_a_spec_composes_mixins_clones_its_workspace_and_allows_hosts() -> None:
+    acme = Mixin(
+        reference="/kits/acme-tools",
+        descriptor=KitDescriptor.mixin("Acme").with_network_allow("a.example.com:443"),
+    )
+    spec = (
+        SandboxSpec.agent(Agent.CLAUDE)
+        .with_mixin(acme)
+        .with_mixin_dir("/srv/kits/other")
+        .with_cloned_workspace("/srv/project")
+        .with_network_allow("pypi.org", "*.pythonhosted.org")
+    )
+    form = spec.to_json()
+    # The mixins in the order given: one written in Python, then one read from its directory.
+    assert form["mixins"] == [acme.to_json(), {"dir": "/srv/kits/other"}]
+    assert form["workspace"] == {"clone": "/srv/project"}
+    assert form["network"] == {"allow": ["pypi.org", "*.pythonhosted.org"]}
+    assert SandboxSpec.from_json(form) == spec
 
 
 def test_a_form_with_an_unknown_field_is_refused() -> None:

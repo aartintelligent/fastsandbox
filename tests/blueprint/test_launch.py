@@ -35,6 +35,9 @@ async def test_a_launch_gives_the_sandbox_its_kit_keys_tokens_and_rules(
     async with spec.launch(client, "job-1", Keys({"ANTHROPIC_API_KEY": "dummy-key"})) as lease:
         assert lease.held
         assert lease.sandbox.name == "job-1"
+        assert lease.created.name == "job-1"
+        assert lease.created.withheld == []
+        assert repr(lease) == "Lease(sandbox='job-1', held=True)"
         assert lease.agent is not None
         assert lease.agent.name == "claude"
         environment = daemon.sandboxes["job-1"]["request"]["environment"]
