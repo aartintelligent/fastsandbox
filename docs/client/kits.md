@@ -174,7 +174,7 @@ kit = Kit(base="claude", mixins=(Mixin.mcp("claude", tools),))
 sandbox = await client.create(kit=kit, env=tools.env(token))
 ```
 
-See [Give it tools](../agents/tools.md#a-server-given-by-a-mixin) for the
+See [Give it tools](../agents/tools.md#a-server-of-the-task) for the
 token, the remote servers and what the server of the host is to accept.
 
 ## Packages

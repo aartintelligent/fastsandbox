@@ -42,7 +42,7 @@ that `prompt` and `stream` start: its value is visible in the sandbox.
 ## API
 
 ```text
-FastSandbox.agent(agent, *, name=None, kit=None, network=None,
+FastSandbox.agent(agent, *, name=None, kit=None, network=None, mcp=(),
                   timeout=None, env=None, cpus=None, memory=None, keep=False,
                   description=None, max_concurrency=None)
 ```
@@ -51,6 +51,8 @@ FastSandbox.agent(agent, *, name=None, kit=None, network=None,
   raises `TaskError` at declaration.
 - `kit`: a `Kit` or a kit name; `Kit(base=agent)` by default. It must describe
   an agent, or the run raises `TaskError`.
+- `mcp`: `McpServer`s registered in the agent of each run (see tools.md);
+  `ctx.mcp_token(name)` gives the token of a server of the host.
 
 `ctx.agent` is an `AgentRunner` (a parameter annotated `AgentRunner` receives
 the same object). In a task declared with `@app.task`, `ctx.agent` raises

@@ -85,6 +85,8 @@ async def run_sandbox(client: Client, task: Task, values: dict[str, Any]) -> Run
         spec = spec.with_memory(task.memory)
     if task.keep:
         spec = spec.keep_on_failure()
+    for server in task.mcp:
+        spec = spec.with_mcp(server)
     if task.agent is not None:
         # The keys go to the proxy; the variables the agent reads in clear go as they are.
         spec = spec.with_agent_keys()
