@@ -47,15 +47,20 @@ async def main() -> None:
     package = await client.package("shell")
 
     # 3. Make a small project on the host: `project/src/data.txt`, three numbers to sum.
+    # It is copied into the sandbox at step 6; the `finally` block below removes it,
+    # whatever happens.
     host = Path(tempfile.mkdtemp(prefix="example-files-"))
     project = host / "project"
     (project / "src").mkdir(parents=True)
     (project / "src" / "data.txt").write_text("1\n2\n3\n")
+    print(f"project written in {project}", file=sys.stderr)
     try:
         # 4. Create the sandbox, and keep it running during the transfers.
-        # A transfer to or from a stopped sandbox raises `ConflictError`: the session of
-        # `sandbox.running()` keeps it running, and the `async with` block deletes it on the
-        # way out.
+        # The `shell` kit declares no credential, so the daemon withholds none. A transfer to
+        # or from a stopped sandbox raises `ConflictError`, and the daemon stops a sandbox
+        # about 30 seconds after its last session closes: the session of `sandbox.running()`
+        # keeps it running, and the `async with` block deletes it on the way out, also when
+        # a step fails or Ctrl-C is pressed.
         async with (
             client.create(fastsandbox.unique_name("example-files"), kit=package) as sandbox,
             sandbox.running(),
@@ -67,6 +72,8 @@ async def main() -> None:
             await sandbox.write_file("/tmp/settings.toml", 'level = "debug"\n')
             settings = await sandbox.read_text("/tmp/settings.toml")
             print(f"settings.toml: {settings}", end="")
+            # A script needs its mode: written with 0755, it runs as a program, without `sh`
+            # in front of it.
             await sandbox.write_file("/tmp/sum.sh", SUM_SCRIPT, mode=0o755)
             # A path that does not exist is not found, a typed error as any other.
             try:
@@ -77,8 +84,9 @@ async def main() -> None:
                 raise SystemExit("error: a file that does not exist was read")
 
             # 6. Copy the host directory in: it lands under its own name, /tmp/project.
-            # `upload_dir()` copies into an existing directory of the sandbox, symbolic links
-            # as links; the script then works on the copy.
+            # `upload_dir()` packs it as a tar archive, which the daemon extracts into an
+            # existing directory of the sandbox, symbolic links as links; the script then
+            # works on the copy.
             await sandbox.upload_dir(project, "/tmp")
             await sandbox.exec(["/tmp/sum.sh", "/tmp/project/src/data.txt"], check=True)
 
@@ -90,8 +98,11 @@ async def main() -> None:
             print(f"sum computed in the sandbox: {result.strip()}")
 
             # 8. Move the same directory as a tar archive, kept as bytes.
-            # Its entries are named after the last part of the path, `project/...`; it is
-            # extracted elsewhere, into a directory created first.
+            # The archive the daemon sends, untouched: a program that stores the results, or
+            # streams them on, needs no copy on the disk of the host. Its entries are named
+            # after the last part of the path, `project/...`; it is extracted elsewhere, into
+            # a directory created first, as the daemon answers a missing one with a server
+            # error.
             archive = await sandbox.download_archive("/tmp/project")
             await sandbox.exec(["mkdir", "-p", "/tmp/copy"], check=True)
             await sandbox.upload_archive("/tmp/copy", archive)

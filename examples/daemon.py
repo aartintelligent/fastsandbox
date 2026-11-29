@@ -72,8 +72,11 @@ async def main() -> None:
     # the socket, the deadline of ordinary requests, that of long operations (creations,
     # image pulls, commands without a deadline of their own), and what to do with an API
     # version the library was not checked against. Past a deadline, a call raises
-    # `SandboxTimeoutError`; with `"strict"`, an unsupported daemon raises
-    # `UnsupportedVersionError` here rather than misbehaving later.
+    # `SandboxTimeoutError`; with `"strict"`, the default, named here, a daemon whose API
+    # version lies outside the range the library was checked against raises
+    # `UnsupportedVersionError` here rather than being misread later. The socket is the one
+    # `connect()` finds by itself, given explicitly: a program that drives the daemon of
+    # another user, or a test daemon, gives its own.
     socket = fastsandbox.default_socket_path()
     if socket is None:
         raise SystemExit("error: no state directory to find the socket in")
@@ -115,8 +118,9 @@ async def report(client: Client) -> None:
     `client.daemon` for the daemon itself, `client.policy` for the network policy.
     """
     daemon = client.daemon
-    # The health answered at connection time is `client.health`; `health()` asks again,
-    # and `info()` gives the version and build information, the API socket among them.
+    # The health answered at connection time is `client.health`; `health()` asks again, as a
+    # program that watches the daemon does periodically, and `info()` gives the version and
+    # build information, the API socket among them.
     health = await daemon.health()
     state = "healthy" if health.is_healthy else health.status
     print(f"daemon {health.version} (API {health.api_version}), {state}")
@@ -131,10 +135,13 @@ async def report(client: Client) -> None:
     print(f"{len(settings)} settings, {len(changed)} of them changed from their default:")
     for setting in changed:
         print(f"  {setting.key} = {setting.value} ({setting.source or 'unknown source'})")
+    # One level per category of the logs of the daemon.
     for target, level in (await daemon.log_levels()).items():
         print(f"log level of {target}: {level}")
 
-    # The disk the daemon uses, by resource type, in bytes.
+    # The disk taken by each kind of resource of the daemon (images, containers, volumes), in
+    # bytes: how many of them there are, how many are in use, and how much of that disk could
+    # be reclaimed.
     for summary in (await daemon.disk_usage()).summaries:
         print(
             f"disk: {summary.resource_type:<14} {summary.total_count:>3} "
@@ -158,9 +165,12 @@ async def changed_and_restored(daemon: Daemon) -> None:
     Raises:
         SystemExit: When the setting or the log levels were not restored.
     """
-    # A setting is overridden with any JSON value, and the answer is the setting as it now
-    # is. A default value is restored by removing the override, any other by setting it
-    # again, so that its `source` comes back too.
+    # The setting as it is, and where its value comes from, read before the change: the
+    # restoration depends on it. A setting is overridden with any JSON value, and the answer is
+    # the setting as it now is. The restoration runs in `finally`, whether the change succeeded
+    # or not: a change the daemon applied before failing would stay otherwise. A default value
+    # is restored by removing the override, any other by setting it again, so that its
+    # `source` comes back too.
     before = await daemon.setting(SETTING)
     try:
         changed = await daemon.set_setting(SETTING, SETTING_VALUE)
@@ -169,6 +179,8 @@ async def changed_and_restored(daemon: Daemon) -> None:
             await daemon.unset_setting(SETTING)
         else:
             await daemon.set_setting(SETTING, before.value)
+    # Restored means the same value from the same source: a default value set as an override
+    # of the user would not be.
     after = await daemon.setting(SETTING)
     if (after.value, after.source) != (before.value, before.source):
         raise SystemExit(f"error: {SETTING} was not restored")
@@ -178,7 +190,8 @@ async def changed_and_restored(daemon: Daemon) -> None:
         f"restored to {after.value} ({after.source or '?'})"
     )
 
-    # The log levels are shared too: the previous level is put back whatever happens.
+    # The log levels are shared too, changed and restored the same way: the level read first
+    # is set again whatever happened to the change, and all the levels are compared after.
     levels = await daemon.log_levels()
     previous = levels.get(LOG_TARGET)
     if previous is None:
@@ -202,6 +215,8 @@ async def internals(daemon: Daemon) -> None:
     Their shapes are not stable, and secrets show there as `***`: a program reads them for
     a support report, not for its logic.
     """
+    # Only the keys are printed: the shapes change between versions of the daemon, so a
+    # program reads them as JSON, never as types.
     print(f"internal state: {keys(await daemon.debug_state())}")
     print(f"diagnostics: {keys(await daemon.diagnostics())}")
 
@@ -212,10 +227,13 @@ async def sandbox_with_limits(client: Client) -> None:
     Then reads what the daemon records of them and what its VM reports. The kit cache of
     the client forges the `shell` kit without the `sbx` CLI on first use: the daemon pulls
     the image of the kit once, then it takes a few seconds. The `async with` block deletes
-    the sandbox on the way out, and `sandbox.running()` keeps it running meanwhile.
+    the sandbox on the way out, and `sandbox.running()` keeps it running meanwhile: the VM
+    reports metrics while it runs only.
     """
     print("forging the shell kit without the sbx CLI", file=sys.stderr)
     package = await client.package("shell")
+    # The limits go in the creation request, as `sbx create --cpus --memory` gives them. The
+    # kit declares no credential, so the daemon withholds none.
     name = fastsandbox.unique_name("example-daemon")
     async with (
         client.create(name, kit=package, cpus=CPUS, memory=MEMORY) as sandbox,

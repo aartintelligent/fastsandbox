@@ -61,7 +61,7 @@ describes each of them in full.
 | [`shell-policy`][shell-policy] | The global policy: rules added, checked and removed, hosts a rule cannot name refused before they are sent, host path permissions, approval prompts |
 | [`shell-ports`][shell-ports] | A web server in the sandbox, published on a port of the host |
 | [`shell-secrets`][shell-secrets] | Custom secrets, a [proxied key](../client/credentials.md#proxied-keys) and service credentials pushed through the socket, injected by the proxy; the answer of the daemon, and the [credentials it withholds](../client/credentials.md#withheld-credentials) |
-| [`shell-ssh`][shell-ssh] | SSH through the socket, with the tunnel of the library and with `fastsandbox ssh-proxy` |
+| [`shell-ssh`][shell-ssh] | SSH through the socket, with the tunnel of the library relayed to the SSH client of the system |
 | [`shell-clone`][shell-clone] | Clone mode: the sandbox works on a private clone, the host fetches its commits |
 | [`shell-templates`][shell-templates] | A sandbox saved as an image, started again, exported and loaded back |
 | [`shell-kits`][shell-kits] | A YAML mixin compiled by the `sbx` CLI, added to running sandboxes in place and by a container swap |
@@ -102,7 +102,8 @@ knows no service for, gets it as is.
 | OpenCode | [`agent-opencode`][agent-opencode] | [`agent-opencode-mcp`][agent-opencode-mcp] | [`agent-opencode-automation`][agent-opencode-automation] |
 
 [`agent-kit-args`][agent-kit-args] chooses the model and the effort of the
-`claude` kit when it is forged (`Kit(args=…)`), without starting the agent.
+`claude` kit when the `sbx` CLI compiles it (`KitCache(sbx="sbx")`,
+`Kit(args=…)`), without starting the agent.
 [`agent-kit-forge`][agent-kit-forge] forges the same kit into a directory and
 gives Claude Code MCP servers by a mixin
 ([`Mixin.mcp`](../agents/tools.md)): one of the host, reached from the sandbox
@@ -118,8 +119,8 @@ the launch.
 
 | Example | Shows |
 |---|---|
-| [`kit-cache`][kit-cache] | The [kits](../client/kits.md) end to end: names and checks before any pull, a `KitCache` in memory then in a directory with the pulls of each call counted, a changed mixin, `refresh`, `suits`, packages and mixins saved and opened again, MCP servers of three kinds and `Mixin.mcp`, a sandbox from the cached package, and `--compile` with the `sbx` CLI |
-| [`blueprint-json`][blueprint-json] | A [sandbox spec](../client/blueprint.md#from-another-language) written by another program as JSON: refusals that name their rule, `check` and `check_keys`, two sandboxes launched from one spec with one kit cache, each with its own placeholder, the report as JSON and the `to_json` round trip |
+| [`kit-cache`][kit-cache] | The [kits](../client/kits.md) end to end: names and checks before any pull, a `KitCache` in memory then in a directory with the pulls of each call counted, a changed mixin, `refresh`, `suits`, packages and mixins saved and opened again, MCP servers of three kinds and `Mixin.mcp`, a sandbox from the cached package, a spec launched on a package held in memory (`launch_package`), and `--compile` with the `sbx` CLI, a mixin then forged over the compiled package (`forge_over`) |
+| [`blueprint-json`][blueprint-json] | A [sandbox spec](../client/blueprint.md#from-another-language) written by another program as JSON: refusals that name their rule, `check` and `check_keys`, two sandboxes launched from one spec with one kit cache, each with its own placeholder, the report as JSON, the `to_json` round trip and the keys of an agent for a package (`with_keys_of`) |
 
 ## Testing
 

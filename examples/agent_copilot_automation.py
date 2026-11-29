@@ -7,6 +7,11 @@ files of the host, then runs the tests again and shows the diff and the hosts
 the agent reached. A prompt given on the command line replaces the default
 task. It exits with an error when the tests still fail.
 
+This is the flow of a runner that gives tasks to an agent (fix a failing
+build, review a change, migrate a code base), written by hand with the client;
+the `blueprint` example runs the same kind of task from a `SandboxSpec`, in
+one call.
+
 The command comes from the documentation of the agent
 (https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/run-cli-programmatically);
 it is the `copilot` profile of `fastsandbox.Agent` (`Agent.headless`), whose
@@ -72,19 +77,32 @@ async def main() -> None:
     print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
 
     # 2. Forge the kit of the agent.
-    # The daemon cannot resolve a kit by its name: a package holds what `sbx create` would send
-    # for the kit. `client.package` forges the published `copilot` kit through the socket alone,
-    # without the `sbx` CLI: the daemon pulls the image of the kit on the first run and keeps
-    # it, the forge then takes a few seconds, and the kit cache of the client keeps the package
-    # for the run. `KitPackage.agent` is the agent the kit declares: its program and the options
-    # its sessions start it with.
-    print(f"forging the {AGENT.value} kit without the sbx CLI", file=sys.stderr)
+    # The daemon cannot resolve a kit by its name: a package holds what `sbx create` would send for
+    # the kit. `client.package` forges the published `copilot` kit through the socket alone, without
+    # the `sbx` CLI: the daemon pulls the image of the kit on the first run and keeps it, the forge
+    # then takes a few seconds, and the kit cache of the client keeps the package for the run.
+    # `KitPackage.agent` is the agent the kit declares: its program and the options its sessions
+    # start it with. GitHub Copilot starts with `--yolo`: the sandbox is the boundary of what the
+    # agent may do.
     package = await client.package(AGENT.value)
     kit_agent = package.agent
     if kit_agent is None:
         raise SystemExit(f"error: the {AGENT.value} kit declares no agent program")
+    # `package.kit_refs` names the kits of the package, base kit first: the published one,
+    # by its reference.
+    print(f"the {AGENT.value} kit of {package.kit_refs[0]} is ready", file=sys.stderr)
 
-    # 3. Find the key of the agent in the environment.
+    # 3. Write the task on the host.
+    # `write_project` writes the project twice under `examples/target/automation/<run>/`:
+    # `calc`, the workspace the agent changes, and `calc.orig`, a pristine copy the program
+    # compares with afterwards. It returns their real paths, as a workspace must be given: it
+    # is mounted at that same path inside the sandbox. The files are written off the event
+    # loop, as any blocking work of an async program.
+    name = fastsandbox.unique_name(f"example-{AGENT.value}-auto")
+    project, original = await asyncio.to_thread(write_project, name)
+    print(f"task written to {project}, mounted as the workspace", file=sys.stderr)
+
+    # 4. Find the key of the agent in the environment.
     # `Agent.keys` names the API keys the agent takes, by the service of the kits (`copilot` for
     # GitHub Copilot), and the variables it reads each from, in order of preference
     # (`COPILOT_GITHUB_TOKEN`, then `GH_TOKEN`, then `GITHUB_TOKEN`): the first one set gives
@@ -113,16 +131,6 @@ async def main() -> None:
             file=sys.stderr,
         )
 
-    # 4. Write the task on the host.
-    # `write_project` writes the project twice under `examples/target/automation/<run>/`:
-    # `calc`, the workspace the agent changes, and `calc.orig`, a pristine copy the program
-    # compares with afterwards. It returns their real paths, as a workspace must be given: it
-    # is mounted at that same path inside the sandbox. The files are written off the event
-    # loop, as any blocking work of an async program.
-    name = fastsandbox.unique_name(f"example-{AGENT.value}-auto")
-    project, original = await asyncio.to_thread(write_project, name)
-    print(f"task written to {project}, mounted as the workspace", file=sys.stderr)
-
     # 5. Describe the sandbox.
     # `KitPackage.request` is the creation request `sbx create` would send for the kit, and
     # its `with_*` methods adjust it. The project is the workspace, mounted read-write at its
@@ -144,9 +152,9 @@ async def main() -> None:
     # `sandbox.running()` holds one for the block. The creation answers with the credentials
     # of the kit the daemon does not authorize (`Created.withheld`): the proxy injects nothing
     # for them, a key pushed later included.
+    print(f"creating sandbox {name}", file=sys.stderr)
     creation = client.create(kit=package, request=request)
     async with creation as sandbox, sandbox.running():
-        print(f"sandbox {sandbox.name} created and running", file=sys.stderr)
         if creation.created and creation.created.withheld:
             withheld = ", ".join(creation.created.withheld)
             print(f"the daemon withholds the credentials of the kit: {withheld}", file=sys.stderr)
@@ -175,7 +183,7 @@ async def main() -> None:
         # prints text for a person: `headless.output` is `text`, relayed as it comes.
         headless = AGENT.headless(kit_agent, prompt)
         if headless is None:
-            raise SystemExit(f"error: the {AGENT.value} kit declares no unattended run")
+            raise SystemExit(f"error: {AGENT.value} runs no prompt without a terminal")
         print(f"running {shlex.join(headless.command)} without a terminal", file=sys.stderr)
 
         # 10. Run the agent, with a deadline.
@@ -202,7 +210,6 @@ async def main() -> None:
         print(after.stdout, end="")
         diff = await sandbox.exec(["diff", "-ru", original, project])
         print(f"changes made by the agent:\n{diff.stdout}")
-        print(f"the project, as the agent left it: {project}", file=sys.stderr)
 
         # 12. See where the agent went on the network.
         # The proxy logs every host a sandbox reached or was refused: `client.policy.log()` is
@@ -215,10 +222,14 @@ async def main() -> None:
         for host in log.blocked_hosts:
             print(f"network: refused {host.host} ({host.count_since} times)", file=sys.stderr)
 
-        # 13. The verdict: the tests, not the agent.
-        if not after.ok:
-            raise SystemExit("error: the tests still fail after the agent")
-        print("the tests pass after the agent", file=sys.stderr)
+    # 13. The verdict: the tests, not the agent.
+    # Leaving the block deleted the sandbox, the keys with it, as it does on an error or Ctrl-C;
+    # the project stays on the host, as the agent left it. The verdict comes after the deletion,
+    # as nothing of the sandbox is needed for it.
+    print(f"sandbox {name} deleted; the project stays in {project}", file=sys.stderr)
+    if not after.ok:
+        raise SystemExit("error: the tests still fail after the agent")
+    print("the tests pass after the agent", file=sys.stderr)
 
 
 async def run_agent(sandbox: Sandbox, headless: Headless, project: str) -> int:

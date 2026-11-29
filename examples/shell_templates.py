@@ -1,17 +1,20 @@
 """A shell sandbox saved as an image, a new sandbox started from it, the image moved as a file.
 
-A template is a sandbox frozen as an image: whatever was installed or written
-in it, new sandboxes start from there instead of the bare kit. The example
-works as `sbx template save`, `sbx create -t` and `sbx template load` do. The
-first sandbox gets a file, is stopped and saved (`Sandbox.save`); the second
-starts from the saved image (the `template` of its creation request, with
+A program that prepares an environment once (dependencies installed, a project
+built, a cache warmed) and starts many sandboxes from it, on this host or on
+others, keeps it as a template: a sandbox frozen as an image, from which each
+new sandbox starts, without doing the work again. The example works as
+`sbx template save`, `sbx create -t` and `sbx template load` do. The first
+sandbox gets a file, is stopped and saved (`Sandbox.save`); the second starts
+from the saved image (the `template` of its creation request, with
 `PullPolicy.NEVER`: the image is on this host only), its request stored as
 JSON and replayed, and finds the file. The image is then exported to
-`target/templates/` of the repository, removed, and loaded back from the file
+`examples/target/templates/`, removed, and loaded back from the file
 (`Images.load_file`), the way a template moves to another host.
 
 It needs the daemon running for the current user. Both sandboxes, the image
-and its file are removed at the end, also on an error: nothing is left behind.
+and its file are removed at the end, also on an error or Ctrl-C: nothing is
+left behind.
 
 Run it with:
 
@@ -28,8 +31,8 @@ import fastsandbox
 from fastsandbox import CreateRequest
 from fastsandbox.models import PullPolicy
 
-EXPORTS = Path(__file__).resolve().parent.parent / "target" / "templates"
-"""Directory of the exported images, in the build output of the repository."""
+EXPORTS = Path(__file__).parent / "target" / "templates"
+"""Directory of the exported images, in the output directory of the examples."""
 
 SAVED_FILE = "/home/agent/saved.txt"
 """The file the first sandbox holds when it is saved."""
@@ -51,21 +54,39 @@ async def main() -> None:
     print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
 
     # 2. Take the package of the `shell` kit.
+    # The daemon cannot resolve a kit by its name: it creates a sandbox from a kit package.
     # The kit cache of the client forges it without the `sbx` CLI on first use: the daemon
-    # pulls the image of the kit once, then it takes a few seconds.
+    # pulls the image of the kit once, then it takes a few seconds; the package is kept on
+    # disk for the next runs.
     print("forging the shell kit without the sbx CLI", file=sys.stderr)
     package = await client.package("shell")
 
-    # The tag of the image and its file are of this run only.
+    # The image and its file are named after this run, so that two runs never meet.
     tag = f"example-snapshot-{os.getpid()}:v1"
     archive = EXPORTS / f"example-snapshot-{os.getpid()}.tar"
     try:
         # 3. Save a sandbox as an image.
-        # The sandbox is used in a session, then stopped before it is saved, so that its file
-        # system is at rest. `save()` returns the identifier of the image and its full tag;
-        # the sandbox itself is deleted with its block, and the image stays.
+        # The `async with` block deletes the sandbox on the way out, stopped first if it
+        # runs, whatever happens, Ctrl-C included. The daemon stops a sandbox about 30
+        # seconds after its last session closes: `running()` holds one while the file is
+        # written. The sandbox is stopped before it is saved, as the audit of
+        # `sbx template save` does: its session closes first, so that nothing holds it
+        # running, then the stop waits for the container to end. `save()` commits the
+        # container to an image tagged `tag`, which holds the changes made inside it, and
+        # returns the identifier of the image and its full tag. The image outlives the
+        # sandbox: it belongs to the daemon, not to the sandbox.
         first = fastsandbox.unique_name("example-template-source")
-        async with client.create(first, kit=package) as sandbox:
+        print(f"creating sandbox {first}", file=sys.stderr)
+        creation = client.create(first, kit=package)
+        async with creation as sandbox:
+            # The kit declares these credentials, and no bindings file authorizes them: the
+            # daemon gives the sandbox none of their values. The `shell` kit declares none.
+            if creation.created and creation.created.withheld:
+                print(
+                    "the daemon withholds the credentials the kit declares: "
+                    f"{', '.join(creation.created.withheld)}",
+                    file=sys.stderr,
+                )
             async with sandbox.running():
                 await sandbox.write_file(SAVED_FILE, SAVED_TEXT)
             await sandbox.stop()
@@ -73,10 +94,12 @@ async def main() -> None:
         print(f"saved {first} as {saved.tag} ({saved.image_id})")
 
         # 4. Start a second sandbox from the image, through a request stored as JSON.
-        # A creation request is plain data: an application can store it, in its database for
-        # instance, and replay it under another name. `template` names the image to start
-        # from, and `PullPolicy.NEVER` keeps the daemon from looking for it in a registry: it
-        # is on this daemon only. `client.create(..., request=...)` names the sandbox.
+        # A creation request is plain data: an application can store it, as JSON in its
+        # database for instance, and replay it under another name. The request of the
+        # package names its kit; `template` replaces the image the sandbox starts from, and
+        # `PullPolicy.NEVER` keeps the daemon from looking for it in a registry: it is on
+        # this host only. `client.create(..., request=...)` names the sandbox, and deletes it
+        # with its block, whatever happens.
         stored = (
             package.request("{{name}}")
             .model_copy(update={"template": tag, "pull_policy": PullPolicy.NEVER})
@@ -84,10 +107,17 @@ async def main() -> None:
         )
         second = fastsandbox.unique_name("example-template-copy")
         request = CreateRequest.model_validate_json(stored)
-        async with (
-            client.create(second, kit=package, request=request) as sandbox,
-            sandbox.running(),
-        ):
+        print(f"creating sandbox {second} from the image {tag}", file=sys.stderr)
+        creation = client.create(second, kit=package, request=request)
+        async with creation as sandbox, sandbox.running():
+            # The kit declares these credentials, and no bindings file authorizes them: the
+            # daemon gives the sandbox none of their values.
+            if creation.created and creation.created.withheld:
+                print(
+                    "the daemon withholds the credentials the kit declares: "
+                    f"{', '.join(creation.created.withheld)}",
+                    file=sys.stderr,
+                )
             text = (await sandbox.exec(["cat", SAVED_FILE], check=True)).stdout
             if text != SAVED_TEXT:
                 raise SystemExit(f"error: the new sandbox holds {text!r}")
@@ -95,11 +125,13 @@ async def main() -> None:
 
         # 5. Move the image as a file, the way a template goes to another host.
         # `export()` gives the archive as bytes, in the `docker save` format; `load_file()`
-        # loads it from a file of the host, on this daemon or another.
+        # loads it from a file of the host, on this daemon or another. The archive names its
+        # tag: the image comes back under the same one.
         images = client.images
         data = await images.export(tag)
         archive.parent.mkdir(parents=True, exist_ok=True)
         archive.write_bytes(data)
+        print(f"image exported to {archive}", file=sys.stderr)
         print(f"exported to a file of {len(data) // MIB} MiB")
         await images.remove(tag)
         if await images.exists(tag):
@@ -110,9 +142,10 @@ async def main() -> None:
             raise SystemExit("error: the image did not come back")
         print(f"loaded back from the file: {tag} is there again")
     finally:
-        # 6. Remove the image and its file, whatever happened.
-        # A saved image stays on the daemon until it is removed, as any other image: the
-        # sandboxes created from it are gone, not the image.
+        # 6. Remove the image and its file, whatever happened, Ctrl-C included.
+        # A saved image stays on the daemon of the user until it is removed, as any other
+        # image: the sandboxes created from it are gone, not the image. It is only there when
+        # a step got as far as saving it.
         if await client.images.exists(tag):
             await client.images.remove(tag)
             print(f"removed the image {tag}")

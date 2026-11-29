@@ -94,11 +94,13 @@ async def main() -> None:
         # Registrations are made with the `sbx` CLI: `mcp.registered` runs `sbx mcp add`
         # (after the same check against the policy), and `sbx mcp rm` when the block ends,
         # whatever ends it, so that the example leaves no registration behind.
-        mcp.registered(client, server),
+        mcp.registered(server, SERVER_COMMAND),
         # 6. Create a shell sandbox, and keep it running.
-        # `client.create`, used as an async context manager, deletes the sandbox when the block
-        # ends; `sandbox.running()` holds a session, without which the daemon stops the
-        # sandbox. The context managers end in reverse order: the sandbox goes first, then the
+        # A shell sandbox has a gateway as any other: the daemon gives one to every sandbox,
+        # empty until a server is loaded. `client.create`, used as an async context manager,
+        # deletes the sandbox, and its gateway with it, when the block ends;
+        # `sandbox.running()` holds a session, without which the daemon stops the sandbox. The
+        # context managers end in reverse order: the sandbox goes first, then the
         # registration.
         client.create(name, kit=package) as sandbox,
         sandbox.running(),
@@ -114,9 +116,10 @@ async def main() -> None:
 
         # 8. Load the server into the gateway of the sandbox.
         # A registered server reaches no sandbox until a gateway loads it: `load_mcp_server`
-        # loads it into the gateway of this sandbox alone. `mcp_gateway` then reads the
-        # gateway: its state, its URL inside the sandbox, its port on the host, whether its set
-        # of servers is static, and the servers loaded.
+        # loads it into the gateway of this sandbox alone, and the daemon starts the registered
+        # command on the host and relays its tools. `mcp_gateway` then reads the gateway: its
+        # state, its URL inside the sandbox, its port on the host, whether its set of servers
+        # is static, and the servers loaded.
         await sandbox.load_mcp_server(server)
         gateway = await sandbox.mcp_gateway()
         print(

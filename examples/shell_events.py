@@ -64,15 +64,18 @@ async def main() -> None:
     print(f"{replayed} events replayed before the sync marker")
 
     # 4. Subscribe to the live events, before the sandbox exists.
-    # `subscribe_live()` sends only what happens from now on: subscribed first, the example
-    # sees the creation of its sandbox. A task of its own reads the stream while the
-    # example works.
+    # `subscribe_live()` sends only what happens from now on: what happened before it opens
+    # comes in its replay, which it skips, so the example subscribes first to see the
+    # creation of its sandbox. A task of its own reads the stream while the example works.
     events = await client.events.subscribe_live()
     follower = asyncio.create_task(follow(events, name))
 
     # 5. Create the sandbox, use it, delete it.
-    # The request leaves through the proxy of the sandbox, which reports network activity;
-    # leaving the block stops the sandbox and deletes it, each an event.
+    # The `shell` kit declares no credential, so the daemon withholds none. Every connection
+    # of the sandbox goes through the proxy of the daemon, which reports it as network
+    # activity; the outcome of `curl` is not the point, so its exit code is not checked.
+    # Leaving the block stops the sandbox and deletes it, each an event, also when a step
+    # fails or Ctrl-C is pressed.
     async with client.create(name, kit=package) as sandbox, sandbox.running():
         await sandbox.exec(["curl", "-sS", "-o", "/dev/null", "https://example.com"])
 
@@ -94,8 +97,12 @@ async def follow(events: Stream[DaemonEvent], name: str) -> None:
     async with events:
         try:
             async for event in events:
+                # The stream carries the events of every sandbox of the user: the follower
+                # keeps those of its own.
                 if not event.is_about(name):
                     continue
+                # An event of an unknown family is still printed, as a newer daemon may send
+                # one.
                 match event.kind:
                     case EventKind.SANDBOX_LIFECYCLE:
                         print(f"event: sandbox {event.action}")

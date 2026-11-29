@@ -48,7 +48,9 @@ async def main() -> None:
     # 3. Create the sandbox, and keep it running while commands run in it.
     # A command sent to a stopped sandbox raises `ConflictError`: `sandbox.running()` holds
     # a session, without which the daemon stops the sandbox about 30 seconds after the last
-    # one closed. The `async with` block deletes the sandbox on the way out.
+    # one closed. The `shell` kit declares no credential, so the daemon withholds none. The
+    # `async with` block deletes the sandbox on the way out, also when a step fails: a
+    # sandbox left behind would stay on the daemon of the user.
     async with (
         client.create(fastsandbox.unique_name("example-exec"), kit=package) as sandbox,
         sandbox.running(),
@@ -91,7 +93,8 @@ async def main() -> None:
 
         # 8. Give a command its own deadline, shorter than the one of the client.
         # Past it, the call raises `SandboxTimeoutError`, a `TimeoutError` whose `after` says
-        # how long it waited.
+        # how long it waited. The deadline is the client's alone: it stops waiting, and the
+        # process keeps running in the sandbox until it ends, here nine seconds later.
         try:
             await sandbox.exec(["sleep", "10"], timeout=1)
         except SandboxTimeoutError as error:
@@ -100,9 +103,10 @@ async def main() -> None:
             print("unexpected: the command ended before its deadline")
 
         # 9. Feed a command its standard input.
-        # `exec()` sends none: a command that reads it runs as an interactive execution,
-        # whose `collect()` writes the input, closes it, and gathers the outputs, as bytes,
-        # until the exit.
+        # `exec()` sends none: a command that reads it runs as an interactive execution, a
+        # connection of its own upgraded to a raw stream, where what the program writes
+        # reaches the standard input of the command. `collect()` writes the input, closes it,
+        # which ends `wc`, and gathers the outputs, as bytes, until the exit.
         counted = await (await sandbox.attach(["wc", "-l"])).collect(
             "one\ntwo\nthree\n", exit_timeout=EXIT_TIMEOUT
         )
@@ -111,13 +115,16 @@ async def main() -> None:
         # 10. Follow an execution by its identifier.
         # An interactive execution has an identifier, which a program can hand to another
         # task or poll: `exec_inspect()` gives its state while the daemon remembers it.
+        # `wait()` reads the exit code through requests of its own, apart from the
+        # connection, whose output is left unread until the end.
         session = await sandbox.attach("sleep 1; exit 3")
         short = session.id[:12]
         state = await sandbox.exec_inspect(session.id)
         print(f"execution {short}: running {state.running}")
         code = await session.wait(EXIT_TIMEOUT)
         print(f"execution {short}: ended with exit code {code}")
-        # Once the daemon has reported its end, it forgets the execution.
+        # Once the daemon has reported its end, it forgets the execution: a program that
+        # polls an identifier treats not found as the end, not as a failure.
         try:
             state = await sandbox.exec_inspect(session.id)
         except NotFoundError:
@@ -126,9 +133,11 @@ async def main() -> None:
             print(f"execution {short}: still known, running {state.running}")
 
         # 11. Run the agent of the kit, bash for `shell`, without a terminal.
-        # `agent_session()` passes its arguments as `sbx run AGENT -- ARGS` does. Without a
-        # terminal, standard output and error come apart, as an unattended program needs
-        # them; with one, they would be merged into one stream.
+        # The daemon starts the agent the kit declares. `agent_session()` passes its
+        # arguments as `sbx run AGENT -- ARGS` does: they start with `-`, so they follow the
+        # default command of the kit instead of replacing it. Without a terminal, standard
+        # output and error come apart, as an unattended program needs them; with one, they
+        # would be merged into one stream.
         agent = await (
             await sandbox.agent_session(["-c", "echo out; echo err >&2"], tty=False)
         ).collect("", exit_timeout=EXIT_TIMEOUT)

@@ -17,9 +17,12 @@ once per composition. What the example does:
 4. It saves the mixin into a directory, and reads it back as `sbx create --kit` reads one.
 5. It writes MCP servers of the three kinds, their JSON forms, and the mixins that register them
    in Claude Code, Copilot and OpenCode.
-6. It creates a sandbox from the package of the directory cache, and checks that the mixin ran.
+6. It creates a sandbox from the package of the directory cache, and checks that the mixin ran;
+   then it launches a sandbox spec on the package held in memory, nothing written for it, and
+   checks the same.
 7. With `--compile` only, it compiles the composition with the `sbx` CLI, ahead of time with
-   `fastsandbox kits compile`, then takes the package from a `KitCache(sbx="sbx")`.
+   `fastsandbox kits compile`, then takes the package from a `KitCache(sbx="sbx")`, and forges
+   a mixin written in Python over every kit of that compiled package.
 
 It needs Docker Sandboxes running for the current user, and the `sbx` CLI for `--compile`
 alone, which takes a few minutes. The sandbox is deleted at the end; the caches, the saved
@@ -59,6 +62,7 @@ from fastsandbox import (
     LifecycleStep,
     McpServer,
     Mixin,
+    SandboxSpec,
 )
 from fastsandbox.exceptions import InvalidKitError, KitForgeError, KitPackageError
 
@@ -135,8 +139,10 @@ async def main() -> None:
     # 5. Describe MCP servers for the agent, and the mixins that register them.
     mcp_mixins()
 
-    # 6. Create a sandbox from the package of the directory cache, to see it work.
+    # 6. Create a sandbox from the package of the directory cache, to see it work, then launch
+    # one on the package held in memory.
     await sandbox_from(client, cached)
+    await launched_on(client, package)
 
     # 7. Compile the composition with the `sbx` CLI, when the command line asks for it.
     if COMPILE in sys.argv[1:]:
@@ -414,6 +420,25 @@ async def sandbox_from(client: Client, package: KitPackage) -> None:
     print(f"sandbox {name} deleted")
 
 
+async def launched_on(client: Client, package: KitPackage) -> None:
+    """Step 6b: a sandbox spec launched on the package held in memory, its mixin checked."""
+    # A sandbox spec names its kit as data: an agent, a published kit, or the directory of a
+    # package. A package held in memory has none; `SandboxSpec()` names no base kit, and
+    # `launch_package` launches it on the package given, as it is, with nothing written to a
+    # directory. A spec that named a base kit of its own would be refused. The sandboxes of a
+    # job launched this way share the one package, forged once.
+    if package.dir is not None:
+        raise SystemExit(f"error: the package of the memory cache lives in {package.dir}")
+    spec = SandboxSpec()
+    name = fastsandbox.unique_name("example-kit-cache")
+    async with spec.launch_package(client, name, package=package) as lease:
+        marker = await lease.sandbox.exec(["cat", MARKER], check=True)
+        if marker.stdout.strip() != MARKER_TEXT:
+            raise SystemExit(f"error: the sandbox holds {marker.stdout!r} in {MARKER}")
+        print(f"sandbox {name}, launched on the package held in memory: {lease.report.kits}")
+    print(f"sandbox {name} removed with its lease")
+
+
 async def compiled(client: Client, mixin_dir: Path) -> None:
     """Step 7: the composition compiled with the `sbx` CLI, ahead of time, then taken from a cache.
 
@@ -465,6 +490,23 @@ async def compiled(client: Client, mixin_dir: Path) -> None:
     # `KitCache(sbx="sbx")` takes the place of the forge everywhere a cache is given:
     # `FastSandbox(kits=KitCache(sbx="sbx"))` compiles the kits of an application, and
     # `spec.launch(client, cache=...)` the kit of a sandbox spec.
+
+    # A package compiled once takes mixins forged without the CLI all the same: `forge_over`
+    # keeps every kit of the package, its base kit and the mixin it was compiled with, their
+    # images included, and composes the mixins given after them. It is what a spec of a
+    # compiled package does with its own mixins, network rules and MCP servers, and what
+    # makes a kit only the CLI resolves, a mixin given by image or Git, compiled once, take
+    # mixins written in code.
+    extra = Mixin(
+        reference="/kits/compiled-extra",
+        descriptor=KitDescriptor.mixin("Compiled extra").with_install(
+            LifecycleStep(command="true").with_description("Composed over the compiled package")
+        ),
+    )
+    over = await KitForge(client).forge_over(package, [extra])
+    if over.kit_refs != [*package.kit_refs, extra.reference]:
+        raise SystemExit(f"error: forged over the compiled package: {over.kit_refs}")
+    print(f"forged over the compiled package, without the CLI: {', '.join(over.kit_refs)}")
 
 
 def report(what: str, requests: list[str], began: float) -> None:

@@ -50,8 +50,10 @@ cache itself.
 
 **The `sbx` CLI** is needed by [`shell-kits`](shell_kits.py), whose mixin is
 written in YAML, which only the CLI reads (`KitCache(sbx="sbx")` compiles it
-once, into `~/.cache/fastsandbox/kits` or `$FASTSANDBOX_KIT_CACHE`); by
-`kit-cache --compile`; and by the [MCP examples](#mcp) and the
+once, into `examples/target/kits/`); by [`agent-kit-args`](agent_kit_args.py),
+which compiles the `claude` kit with its arguments (`KitCache(sbx="sbx")`,
+into `examples/target/kits/`); by `kit-cache --compile`; and by the
+[MCP examples](#mcp) and the
 [`-mcp` variants](#the-mcp-variants) of the agents, which register their
 servers with `sbx mcp add`, `mcp-remote` and `mcp-dynamic` storing the dummy
 token of their server with `sbx secret set`. These also need the MCP SDK of
@@ -82,7 +84,9 @@ be looked at:
 | `automation/<run>/` | The unattended agents, `blueprint` and `app-agent`: the project as the agent left it (`calc`), and its pristine copy (`calc.orig`) |
 | `clone/` | `shell-clone`: the repository, with the commits fetched from the sandbox (`git log sandbox/main`) |
 | `forged/` | `shell-forge`: the Python mixin as a kit directory, the package saved from memory, the same kit forged into a directory; `agent-kit-forge`: its package |
+| `kits/` | `agent-kit-args` and `shell-kits`: the packages the `sbx` CLI compiled, by composition, used again while the daemon runs the same `sbx` version |
 | `kit-cache/` | `kit-cache`: the caches kept in a directory, the saved package and the saved mixin, emptied at every run |
+| `templates/` | `shell-templates`: the image of the saved sandbox, exported to a file, removed at the end |
 | `blueprint-json/` | `blueprint-json`: the spec and the workspace, replaced at every run |
 | `app-host-paths/` | `app-host-paths`: the data, the copy of the calculator and the Git repository of the run |
 
@@ -111,7 +115,7 @@ kit cache are; a proxied key does not depend on that authorization.
 | [`shell-policy`](shell_policy.py) | The policy beyond one sandbox: a global rule added, checked and removed by identifier, failures inside a success, hosts a rule cannot name refused before anything is sent (`InvalidRequestError`), sandbox host and HTTP rules removed through the sandbox, the reload of the policy, host path permissions, approval prompts. The global policy ends as it began |
 | [`shell-ports`](shell_ports.py) | A web server in the sandbox (`serve` of [`tools.py`](common/programs/tools.py)), published on a port of the host and reached from it |
 | [`shell-secrets`](shell_secrets.py) | Secrets pushed through the socket alone, with dummy values. Custom secrets: the proxy writes the value of a secret into a request to its host and leaves the placeholder of another, the sandbox holds no value, the secrets survive a restart and go with an empty list (checked from inside with `get` of [`tools.py`](common/programs/tools.py) and the public echo service `postman-echo.com`). A proxied key (`ProxiedKey`): its placeholder in a variable from the creation, the key written by the proxy once pushed. Service credentials: recorded by the daemon, never in the sandbox. The answer of the daemon to each update (`CredentialsOutcome`), and the credentials it withholds |
-| [`shell-ssh`](shell_ssh.py) | SSH through the socket: the greeting read through the tunnel of the library, then the SSH client of the system with `fastsandbox ssh-proxy` as its `ProxyCommand`, as `agent` and as `root`, with no key and nothing written to `~/.ssh`. The server accepts any user: the socket is the boundary |
+| [`shell-ssh`](shell_ssh.py) | SSH through the socket: the greeting read through the tunnel of the library, then the SSH client of the system with the example itself as its `ProxyCommand` (`SshTunnel.proxy_stdio`, what `fastsandbox ssh-proxy` does), as `agent` and as `root`, with no key and nothing written to `~/.ssh`. The server accepts any user: the socket is the boundary |
 | [`shell-clone`](shell_clone.py) | Clone mode (`client.create(workspace=…, clone=True)`): the sandbox works on a private clone of a repository, the source read-only; the agent commits there, and the host fetches the commits with `git fetch` through a relay of `git upload-pack` in the sandbox, the example run again |
 | [`shell-templates`](shell_templates.py) | A sandbox saved as an image, a new sandbox started from it with its changes (from a creation request stored as JSON), the image exported to a file, removed and loaded back |
 | [`shell-kits`](shell_kits.py) | A mixin kit of the examples ([`example-mixin`](kits/example-mixin/spec.yaml), YAML) compiled once by the `sbx` CLI (`KitCache(sbx="sbx")`), then added to running sandboxes: in place (the kit list stays as it was), by a swap of the container (work in progress kept, kit list updated), then both by hand from the parts of the package |
@@ -236,13 +240,13 @@ agent, unless the `ssh.agentForwardingEnabled` setting is off.
 ### Kit arguments
 
 [`agent-kit-args`](agent_kit_args.py) chooses the model and the effort of the
-`claude` kit, the arguments it declares, when the kit is forged
-(`client.package(Kit(args=…))`, as `sbx create --kit-arg model=…`): the forge
-checks their values as the CLI does, a value the kit refuses being an
-`InvalidKitError` before anything is created, and the sandbox gets them as
-`CLAUDE_MODEL` and `CLAUDE_REASONING_EFFORT`, and in
-`~/.claude/settings.json`. The kit cache keeps each composition apart. It
-starts no agent and uses no credential.
+`claude` kit, the arguments it declares, when the `sbx` CLI compiles the kit
+(`KitCache(sbx="sbx")` given a `Kit(args=…)`, as `sbx create --kit-arg
+model=…`): the CLI checks their values, a value the kit refuses failing the
+compilation (`KitCompileError`) before anything is created, and the sandbox
+gets them as `CLAUDE_MODEL` and `CLAUDE_REASONING_EFFORT`, and in
+`~/.claude/settings.json`. The package stays under `examples/target/kits/` for
+the next runs. It starts no agent and uses no credential.
 
 [`agent-kit-forge`](agent_kit_forge.py) makes the same sandbox from a package
 forged into a directory with `KitForge`, an argument the kit does not declare
@@ -350,8 +354,8 @@ The kits and the sandbox specs of the library, beyond what one sandbox needs.
 
 | Example | Shows |
 |---|---|
-| [`kit-cache`](kit_cache.py) | The kits of the library end to end. Kits named as `sbx create` names them (an agent, an image, a name without a slash) and checked with `KitForge.check` before any pull. A composition of the `shell` kit and a mixin written in Python forged into a `KitCache` held in memory, then into one kept in a directory, the image pulls of each call counted through a relay of the socket: the second call comes from the cache, a changed mixin is another composition, `refresh` forges again, and a later cache finds the packages of the directory while they suit the daemon (`KitPackage.suits`). A package saved from memory into a directory and opened again; the mixin saved and read back as `sbx create --kit` reads one. MCP servers of the three kinds (on the host, remote, stdio), their JSON forms, and the mixins that register them in Claude Code, Copilot and OpenCode (`Mixin.mcp`). A sandbox created from the package of the directory cache, the mixin checked in it. With `--compile` only, the composition compiled with the `sbx` CLI, ahead of time with `fastsandbox kits compile`, then taken from a `KitCache(sbx="sbx")` |
-| [`blueprint-json`](blueprint_json.py) | A sandbox spec written by another program as JSON, in the form of `docker-sandbox-blueprint`: a shell sandbox, a directory of the host as its workspace, host and HTTP rules, an API key for one host, variables, resources. Read with `SandboxSpec.from_json`; refusals that name their rule and its field (`InvalidSpecError`), from an unknown field to a rule that would keep the key from its host; `check` against the daemon, without pulling or writing anything; the value of the key given with `Keys` and checked with `check_keys`, a missing value and a misspelt variable refused. Two sandboxes launched from the one spec with one `KitCache`, the kit forged once, each with a placeholder of its own in place of the key; the report of the launch as JSON; the spec written back with `to_json`, which reads back as the same spec. No agent runs, and the key is a dummy value |
+| [`kit-cache`](kit_cache.py) | The kits of the library end to end. Kits named as `sbx create` names them (an agent, an image, a name without a slash) and checked with `KitForge.check` before any pull. A composition of the `shell` kit and a mixin written in Python forged into a `KitCache` held in memory, then into one kept in a directory, the image pulls of each call counted through a relay of the socket: the second call comes from the cache, a changed mixin is another composition, `refresh` forges again, and a later cache finds the packages of the directory while they suit the daemon (`KitPackage.suits`). A package saved from memory into a directory and opened again; the mixin saved and read back as `sbx create --kit` reads one. MCP servers of the three kinds (on the host, remote, stdio), their JSON forms, and the mixins that register them in Claude Code, Copilot and OpenCode (`Mixin.mcp`). A sandbox created from the package of the directory cache, the mixin checked in it; a sandbox spec that names no base kit (`SandboxSpec()`) launched on the package held in memory with `launch_package`, nothing written for it. With `--compile` only, the composition compiled with the `sbx` CLI, ahead of time with `fastsandbox kits compile`, then taken from a `KitCache(sbx="sbx")`, and a mixin written in Python forged over every kit of that compiled package (`KitForge.forge_over`) |
+| [`blueprint-json`](blueprint_json.py) | A sandbox spec written by another program as JSON, in the form of `docker-sandbox-blueprint`: a shell sandbox, a directory of the host as its workspace, host and HTTP rules, an API key for one host, variables, resources. Read with `SandboxSpec.from_json`; refusals that name their rule and its field (`InvalidSpecError`), from an unknown field to a rule that would keep the key from its host and a further mount without a workspace; `check` against the daemon, without pulling or writing anything; the value of the key given with `Keys` and checked with `check_keys`, a missing value and a misspelt variable refused. Two sandboxes launched from the one spec with one `KitCache`, the kit forged once, each with a placeholder of its own in place of the key; the report of the launch as JSON; the spec written back with `to_json`, which reads back as the same spec, and the keys of an agent written into the spec of a package with `with_keys_of`. No agent runs, and the key is a dummy value |
 
 ```sh
 just example kit-cache

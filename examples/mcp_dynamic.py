@@ -105,12 +105,14 @@ async def main() -> None:
             # since it serves it. The program loads nothing: the sandbox does it, at step 9.
             # `mcp.registered_remote` runs `sbx mcp add` (after the same check against the
             # policy), then `sbx mcp rm` when the block ends.
-            mcp.registered_remote(client, server, http.url, [HEADER]),
+            mcp.registered_remote(server, http.url, [HEADER]),
             # 7. Create a shell sandbox, and keep it running.
-            # `client.create`, used as an async context manager, deletes the sandbox when the
-            # block ends; `sandbox.running()` holds a session, without which the daemon stops
-            # the sandbox. The context managers end in reverse order: the sandbox, the
-            # registration, the secret, then, with the outer block, the server.
+            # The sandbox is created without any MCP option: its gateway is dynamic, and empty.
+            # `client.create`, used as an async context manager, deletes the sandbox, with its
+            # gateway and the server it added, when the block ends; `sandbox.running()` holds a
+            # session, without which the daemon stops the sandbox. The context managers end in
+            # reverse order: the sandbox, the registration, the secret, then, with the outer
+            # block, the server.
             client.create(name, kit=package) as sandbox,
             sandbox.running(),
         ):

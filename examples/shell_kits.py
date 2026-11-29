@@ -1,13 +1,12 @@
 """A mixin kit added to running shell sandboxes: installed in place, or by a container swap.
 
-A sandbox need not be created with every kit it will need: a program can add a
-mixin to a sandbox that runs, with its work in progress. The mixin of the
-examples (`examples/kits/example-mixin/spec.yaml`) writes a marker file when
-it is installed. Its `spec.yaml` is written in YAML, which only the `sbx` CLI
-reads: the example takes its package from a kit cache given the CLI
-(`KitCache(sbx="sbx")`), which compiles it once with the `shell` base kit, as
-a package of both. Each sandbox is created from the `shell` kit alone, given
-some work in progress, then gets the mixin from that package:
+A sandbox need not be created with every kit it will need: a program that gives
+a running sandbox more tools on demand (a language toolchain, the client of a
+database, the tools of a project) adds a mixin to it, without creating it again
+and losing the work done in it. The mixin of the examples
+(`examples/kits/example-mixin/spec.yaml`) writes a marker file when it is
+installed. Each sandbox is created from the `shell` kit alone, given some work
+in progress, then gets the mixin from a package of both kits:
 
 - **in place** (`KitPackage.install_into`): the install command runs in the
   running container. Fast, but the kit list of the sandbox stays as it was,
@@ -21,13 +20,24 @@ kit artifacts and references, the agent its base kit describes, its images)
 and the two routes of the daemon (`Sandbox.add_kit_artifact`,
 `Sandbox.swap_container`): what a program does to compose kits itself.
 
+Why the `sbx` CLI compiles the mixin: it is given by reference, as
+`sbx create --kit ./example-mixin` takes it, a kit directory whose `spec.yaml`
+is written in YAML. The forge of the library (`KitForge`, `Mixin.read`) reads a
+`spec.yaml` written in the JSON subset of YAML only, and leaves a kit of an
+image, a ZIP file or a Git repository to the CLI. So the package of the `shell`
+kit and this mixin comes from a kit cache given the CLI (`KitCache(sbx="sbx")`):
+it runs `sbx create` once on a throw-away sandbox, behind a proxy that keeps
+what the CLI sends, and keeps the package while the daemon runs the same `sbx`
+version. The plain `shell` kit the sandboxes start from is forged without the
+CLI, as in the other examples; `shell-forge` forges mixins written in Python or
+read from a JSON `spec.yaml`, without the CLI.
+
 It needs the daemon running for the current user and the `sbx` CLI on `PATH`.
-The first run compiles both packages with the CLI, which runs `sbx create`
-once on a throw-away sandbox each and can take a few minutes; they are kept in
-`~/.cache/fastsandbox/kits`, or `$FASTSANDBOX_KIT_CACHE`, for the next runs,
-and compiled again when the daemon runs another `sbx` version. The sandboxes
-are deleted at the end; the kit images stay on the daemon, as the cache of the
-next sandboxes.
+The first run compiles the package with the CLI, which can take a few minutes;
+it is kept under `examples/target/kits/` for the next runs, and compiled again
+when the daemon runs another `sbx` version or the `spec.yaml` of the mixin
+changes. Each sandbox is deleted at the end of its step; the kit images stay on
+the daemon, as the cache of the next sandboxes.
 
 Run it with:
 
@@ -49,8 +59,14 @@ from fastsandbox.models import SwapRequest
 if TYPE_CHECKING:
     from fastsandbox import Client, KitPackage, Sandbox
 
-MIXIN = Path(__file__).resolve().parent / "kits" / "example-mixin"
-"""The mixin kit of the examples."""
+EXAMPLES = Path(__file__).resolve().parent
+"""The directory of the examples."""
+
+COMPILED = EXAMPLES / "target" / "kits"
+"""Where the kits the `sbx` CLI compiles for the example are kept, for the next runs."""
+
+MIXIN = EXAMPLES / "kits" / "example-mixin"
+"""The mixin kit of the examples, by its canonical path."""
 
 MARKER = "/home/agent/example-mixin.txt"
 """The file the mixin writes when it is installed."""
@@ -86,38 +102,45 @@ async def main() -> None:
     client = await fastsandbox.connect()
     print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
 
-    # 2. Take the packages of the `shell` kit, alone and with the mixin, from the CLI.
-    # The forge of the library reads a `spec.yaml` written in the JSON subset of YAML only;
-    # this mixin is written in YAML, so the example asks a kit cache given the `sbx` CLI.
-    # The CLI runs `sbx create` once, on a throw-away sandbox, behind a proxy that captures
-    # what it sends: a few minutes for the first run, nothing for the next ones while the
-    # daemon runs the same `sbx` version (`KitPackage.suits`). A composition names its
-    # mixins as `sbx create --kit` does, here by absolute path.
-    cache = KitCache(sbx="sbx")
+    # 2. Take the package of the `shell` kit the sandboxes start from.
+    # The daemon cannot resolve a kit by its name: it creates a sandbox from a kit package.
+    # The kit cache of the client forges it without the `sbx` CLI on first use: the daemon
+    # pulls the image of the kit once, then it takes a few seconds.
+    print("forging the shell kit without the sbx CLI", file=sys.stderr)
+    base = await client.package("shell")
+
+    # 3. Take the package of the `shell` kit and the mixin, compiled by the `sbx` CLI.
+    # The composition is the one `sbx create shell --kit <mixin>` takes; the mixin is named
+    # by its canonical path, which keeps the composition the same wherever the example is
+    # run from. A kit cache given the CLI and a directory compiles it there, in a directory
+    # named after the composition: it runs the `sbx` of `PATH` once, on a throw-away
+    # sandbox it removes, pointed at a capturing proxy, and the kit images the CLI builds
+    # stay on the daemon. It compiles again when the daemon runs another `sbx` version
+    # (`KitPackage.suits`), or when the text of the `spec.yaml` of the mixin changed.
+    cache = KitCache(COMPILED, sbx="sbx")
     mixed_kit = Kit(base="shell", mixins=(str(MIXIN),))
     print(
-        f"compiling the shell and {mixed_kit.label} kits with the sbx CLI, unless the cache"
-        " holds them (the first run can take a while)",
+        f"the {mixed_kit.label} kit, compiled with the sbx CLI or taken from the cache "
+        "(a first compilation can take a while)",
         file=sys.stderr,
     )
-    base = await cache.package(client, "shell")
     mixed = await cache.package(client, mixed_kit)
     print(
-        f"packages compiled by sbx {base.compiled_with or '?'}, "
-        f"suit the daemon: {base.suits(client) and mixed.suits(client)}"
+        f"the {mixed_kit.label} package, compiled by sbx {mixed.compiled_with or '?'}, "
+        f"suits the daemon: {mixed.suits(client)}"
     )
 
-    # 3. Install the mixin in place, in a running sandbox of the base kit.
+    # 4. Install the mixin in place, in a running sandbox of the base kit.
     # Fast, but the kit list of the sandbox stays as it was: a container created again would
     # lose the mixin.
     await in_place(client, base, mixed)
 
-    # 4. Add the mixin by a swap of the container.
+    # 5. Add the mixin by a swap of the container.
     # The daemon commits the container to an image and creates it again with the longer kit
     # list: the work in progress is kept, and the kit list holds the mixin.
     await by_swap(client, base, mixed)
 
-    # 5. Make both changes by hand, from the parts of the package.
+    # 6. Make both changes by hand, from the parts of the package.
     # What a program that composes kits itself does: the kit artifacts and references of the
     # package, its images, and the two routes of the daemon.
     await by_hand(client, base, mixed)
@@ -126,15 +149,23 @@ async def main() -> None:
 async def in_place(client: Client, base: KitPackage, mixed: KitPackage) -> None:
     """Installs the mixin of `mixed` in place, in a running sandbox of `base`.
 
-    `install_into` runs the install of the kits the sandbox lacks in its running container,
-    and returns how many it installed. The kit list of the sandbox stays as it was: a
+    The sandbox has a name unique to this run, so that two runs never meet; the `async
+    with` block deletes it at the end of the step, also when the step fails or Ctrl-C is
+    pressed. `install_into` loads the images of the mixin, then runs its install commands in
+    the running container, and returns how many mixins it installed; the base kit of the
+    package is skipped, the sandbox has one. The kit list of the sandbox stays as it was: a
     container created again would lose the mixin.
 
     Raises:
         SystemExit: When the mixin did not run, or the kit list changed.
     """
     name = fastsandbox.unique_name("example-kits-in-place")
-    async with client.create(name, kit=base) as sandbox, sandbox.running():
+    creation = client.create(name, kit=base)
+    async with creation as sandbox, sandbox.running():
+        # The daemon withholds the credentials a kit declares and no bindings file
+        # authorizes; the shell kit declares none.
+        if creation.created and creation.created.withheld:
+            print(f"the daemon withholds: {', '.join(creation.created.withheld)}")
         before = await prepare(sandbox)
         installed = await mixed.install_into(sandbox)
         after = await state(sandbox)
@@ -152,16 +183,22 @@ async def in_place(client: Client, base: KitPackage, mixed: KitPackage) -> None:
 async def by_swap(client: Client, base: KitPackage, mixed: KitPackage) -> None:
     """Adds the mixin of `mixed` to a sandbox of `base` by a swap of its container.
 
-    `add_to` commits the container to an image, then creates it again with the longer kit
-    list: the work in progress is kept, and the sandbox keeps its identity. The new
-    container needs a session of its own, hence a second `sandbox.running()` block.
+    `add_to` loads the images of the package, then asks the daemon to commit the container
+    to an image and create it again with the kit list of the package: the work in progress
+    is kept, and the sandbox keeps its identity. Nothing asks for an approval: the network
+    rules of the mixin, were there any, would apply at once. The new container needs a
+    session of its own, hence a second `sandbox.running()` block.
 
     Raises:
         SystemExit: When the mixin did not run, the work was lost, or the kit list did not
             grow.
     """
     name = fastsandbox.unique_name("example-kits-swap")
-    async with client.create(name, kit=base) as sandbox:
+    creation = client.create(name, kit=base)
+    async with creation as sandbox:
+        # As in the first step: none for the shell kit.
+        if creation.created and creation.created.withheld:
+            print(f"the daemon withholds: {', '.join(creation.created.withheld)}")
         async with sandbox.running():
             before = await prepare(sandbox)
             outcome = await mixed.add_to(sandbox)
@@ -197,6 +234,8 @@ async def by_hand(client: Client, base: KitPackage, mixed: KitPackage) -> None:
         SystemExit: When the base kit describes no agent, the mixin did not run, or the kit
             list did not grow.
     """
+    # A package lists its kits base first: the artifact of the base kit describes the agent
+    # of the sandbox, the next ones are the mixins.
     artifacts = mixed.kit_artifacts
     refs = mixed.kit_refs
     agent = KitAgent.from_artifact(artifacts[0])
@@ -207,16 +246,23 @@ async def by_hand(client: Client, base: KitPackage, mixed: KitPackage) -> None:
         f"agent {agent.name} ({agent.binary or 'no program'}), then {', '.join(refs[1:])}"
     )
     name = fastsandbox.unique_name("example-kits-by-hand")
-    async with client.create(name, kit=base) as sandbox:
+    creation = client.create(name, kit=base)
+    async with creation as sandbox:
+        # As in the first step: none for the shell kit.
+        if creation.created and creation.created.withheld:
+            print(f"the daemon withholds: {', '.join(creation.created.withheld)}")
         async with sandbox.running():
             before = await prepare(sandbox)
+            # The images of the mixin first: the daemon resolves nothing itself. In place,
+            # the artifact of the mixin alone.
             await mixed.load_images(sandbox.client)
             await sandbox.add_kit_artifact(artifacts[1])
             if not (await state(sandbox)).marker:
                 raise SystemExit("error: the mixin did not run")
             print("by hand, in place: the artifact of the mixin installed")
 
-            # The swap names the new container and gives the complete kit list.
+            # By a swap: the whole kit list, base kit included, under a container name of
+            # its own, which the daemon gives the new container.
             request = SwapRequest(
                 docker_name_override=f"{sandbox.name}-swap-by-hand",
                 kit_artifacts=artifacts,
@@ -248,7 +294,8 @@ async def prepare(sandbox: Sandbox) -> State:
 async def state(sandbox: Sandbox) -> State:
     """The identifier, kit count and marker of `sandbox`.
 
-    The daemon lists the kits of a sandbox in a label of its container, a JSON array.
+    The daemon lists the kits of a sandbox in a label of its container, a JSON array: an
+    install in place leaves it, a swap writes it again.
 
     Raises:
         SystemExit: When the sandbox lists no kits.

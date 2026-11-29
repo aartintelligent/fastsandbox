@@ -112,7 +112,7 @@ async def main() -> None:
             # `sbx` take a loopback URL, which the example trusts since it serves it. Like the
             # secret, the registration is undone when the block ends: `mcp.registered_remote`
             # runs `sbx mcp add` (after the same check against the policy), then `sbx mcp rm`.
-            mcp.registered_remote(client, server, http.url, [HEADER]),
+            mcp.registered_remote(server, http.url, [HEADER]),
             # 7. Create a shell sandbox, and keep it running.
             # `client.create`, used as an async context manager, deletes the sandbox when the
             # block ends; `sandbox.running()` holds a session, without which the daemon stops

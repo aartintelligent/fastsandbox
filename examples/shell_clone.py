@@ -87,20 +87,28 @@ async def main() -> None:
     package = await client.package("shell")
 
     # 3. Make a repository on the host, with one commit.
+    # It sits in a directory named after the sandbox, a name unique to this run.
     name = fastsandbox.unique_name("example-clone")
     repository = seed(RUNS / name)
+    print(f"repository made at {repository}", file=sys.stderr)
     print("repository of the host: one commit, `seed`")
 
     # 4. Create the sandbox in clone mode.
-    # The daemon clones the repository into the sandbox, at the same path, and mounts the
-    # repository of the host read-only beside it: what the sandbox commits stays in its
-    # clone. The `async with` block deletes the sandbox, and its clone, on the way out;
-    # `sandbox.running()` keeps it running meanwhile.
-    async with (
-        client.create(name, kit=package, workspace=repository, clone=True) as sandbox,
-        sandbox.running(),
-    ):
+    # The creation request starts from the package, which knows the kit, and gives the
+    # repository in clone mode: the daemon clones it into the sandbox, at the same path, and
+    # mounts the repository of the host read-only beside it, so what the sandbox commits
+    # stays in its clone. The daemon withholds from a sandbox the credentials its kit
+    # declares and no bindings file authorizes; the shell kit declares none. The `async
+    # with` block deletes the sandbox, and its clone with it, on the way out, also when a
+    # step fails or Ctrl-C is pressed: what was not fetched is lost, and the repository of
+    # the host stays. `sandbox.running()` keeps it running meanwhile.
+    creation = client.create(name, kit=package, workspace=repository, clone=True)
+    async with creation as sandbox, sandbox.running():
+        if creation.created and creation.created.withheld:
+            print(f"the daemon withholds: {', '.join(creation.created.withheld)}")
+
         # 5. Work in the clone, as an agent would, and try to write to the source.
+        # Each execution starts in the workspace, here the clone.
         output = await sandbox.exec(AGENT_WORK, check=True)
         lines = output.stdout.splitlines()
         if lines != [repository, "seed", "source-read-only"]:
@@ -109,6 +117,7 @@ async def main() -> None:
             "in the sandbox: a clone at the same path, with the history, and the source read-only"
         )
         print("the agent committed `agent work` in its clone")
+        # The commit stays in the clone: nothing reaches the host by itself.
         if git(repository, "log", "--format=%s") != "seed\n":
             raise SystemExit("error: the commit reached the repository of the host on its own")
         print("the repository of the host still has one commit")
@@ -117,7 +126,8 @@ async def main() -> None:
         # `git fetch` runs the relay through a shell, with the URL appended: the URL only
         # names the sandbox, as the remote of the CLI does. The relay, this script run again
         # (see `upload_pack` below), connects to the daemon on its own and relays the
-        # exchange of Git to `git upload-pack` in the sandbox.
+        # exchange of Git to `git upload-pack` in the sandbox. The refspec puts the branches
+        # of the clone under `sandbox/`, beside those of the host, which stay untouched.
         upload_pack = shlex.join([sys.executable, str(SCRIPT), RELAY, sandbox.name, repository])
         # The fetch waits for the relay, a process of its own: run it off the event loop.
         await asyncio.to_thread(
@@ -146,9 +156,10 @@ async def upload_pack(name: str, repository: str) -> int:
     The `uploadpack` side of a `git fetch` from the sandbox: Git on the host talks to the
     standard input and output of this process, which writes nothing else on them. The
     execution is interactive (`Sandbox.attach`), since Git writes to it and reads from it
-    in turns; it runs as the user that owns the clone, as the CLI runs it. The session of
-    the main process keeps the sandbox running. Returns the exit code of
-    `git upload-pack`.
+    in turns; it runs as the user that owns the clone, as the CLI runs it. This is a process
+    of its own, started by Git: it connects to the daemon again, and only knows the sandbox
+    by its name; the session of the main process keeps the sandbox running. Returns the
+    exit code of `git upload-pack`.
     """
     client = await fastsandbox.connect()
     sandbox = client.sandbox(name)
@@ -163,7 +174,11 @@ async def upload_pack(name: str, repository: str) -> int:
     await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(stdin), sys.stdin)
 
     async def forward() -> None:
-        """Copies standard input to the execution, then closes its input."""
+        """Copies standard input to the execution, then closes its input.
+
+        The end of the input of `git fetch` closes the one of `git upload-pack`, which then
+        knows the exchange is over.
+        """
         while data := await stdin.read(READ_SIZE):
             await session.write(data)
         await session.close_stdin()

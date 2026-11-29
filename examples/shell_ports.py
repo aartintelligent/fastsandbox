@@ -1,16 +1,18 @@
 """A web server in a shell sandbox, published on a port of the host and reached from it.
 
-A port of a sandbox is reached from the host only once it is published on a
-port of the host. The example starts a web server in a sandbox, publishes its
-port on a loopback port of the host, fetches the page from the host, then
-unpublishes the port. The server is the `serve` command of
+A program that runs a service in a sandbox, a preview of a web application or
+a development server an agent started, does this: the sandbox has a network
+of its own, and a port of the sandbox is reached from the host only once it
+is published on a port of the host. The example starts a web server in a
+sandbox, publishes its port on a loopback port of the host, fetches the page
+from the host, then unpublishes the port. The server is the `serve` command of
 `common/programs/tools.py`, a script of the Python standard library copied
 into the sandbox and started as an interactive execution, which keeps it
 running while the example works.
 
 It needs the daemon running for the current user, and a free port of the host
 between 40000 and 59999, chosen from the process id. The sandbox is deleted at
-the end, its port with it, and nothing is left behind.
+the end, its port with it, also on an error or Ctrl-C: nothing is left behind.
 
 Run it with:
 
@@ -63,21 +65,27 @@ async def main() -> None:
     print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
 
     # 2. Take the package of the `shell` kit.
+    # The daemon cannot resolve a kit by its name: it creates a sandbox from a kit package.
     # The kit cache of the client forges it without the `sbx` CLI on first use: the daemon
-    # pulls the image of the kit once, then it takes a few seconds.
+    # pulls the image of the kit once, then it takes a few seconds; the package is kept on
+    # disk for the next runs.
     print("forging the shell kit without the sbx CLI", file=sys.stderr)
     package = await client.package("shell")
 
-    # A port of the host unlikely to be taken, different for each run.
+    # The port of the host is apart from those of another run: the daemon refuses a host
+    # port already taken.
     host_port = 40_000 + os.getpid() % 20_000
 
     # 3. Create the sandbox, and keep it running while it serves.
-    # The `async with` block deletes the sandbox on the way out, which ends the server and
-    # takes its published port back.
+    # The daemon stops a sandbox about 30 seconds after its last session closes, and the
+    # server with it: `running()` holds a session for the block. The `async with` block
+    # deletes the sandbox on the way out, stopped first if it runs, whatever happens,
+    # Ctrl-C included: the server ends with it, and a port still published goes with it.
     name = fastsandbox.unique_name("example-ports")
+    print(f"creating sandbox {name}", file=sys.stderr)
     async with client.create(name, kit=package) as sandbox, sandbox.running():
         # 4. Write the page, into a directory created first.
-        # The daemon extracts files into an existing directory only.
+        # The daemon extracts a file into a directory that exists, and does not create it.
         await sandbox.exec(["mkdir", "-p", "/tmp/www"], check=True)
         await sandbox.write_file("/tmp/www/index.html", "<h1>served from a sandbox</h1>\n")
 
@@ -85,28 +93,32 @@ async def main() -> None:
         # A sandbox runs Linux whatever the host, and the `shell` kit ships Python 3: a script
         # of the standard library runs there as it is. `exec()` would wait for the server to
         # end; `attach()` starts it as an interactive execution, which runs until it exits or
-        # the sandbox goes, while the example reads its output to know when it listens.
+        # the sandbox goes, while the example reads its output as it comes.
         await sandbox.write_file(TOOLS, (PROGRAMS / "tools.py").read_bytes(), mode=0o755)
         print("tools copied into the sandbox", file=sys.stderr)
         server = await sandbox.attach(["python3", TOOLS, "serve", str(SANDBOX_PORT), "/tmp/www"])
+        # Its output is read until it says it listens: a port published before would leave
+        # the host with refused connections for a while.
         await wait_listening(server)
 
         # 6. Publish the port of the server on a loopback port of the host.
-        # `publish()` returns the bindings the daemon applied; it binds `127.0.0.1` unless
-        # `host_ip` says otherwise, and a host port already taken raises `ConflictError`.
-        # `ports()` lists what is published now.
+        # `publish()` binds `127.0.0.1` unless the binding names another address, and returns
+        # the bindings as the daemon made them, which is what `unpublish()` takes back; a
+        # host port already taken raises `ConflictError`. `ports()` lists what is published
+        # now.
         published = await sandbox.publish(PortBinding.tcp(SANDBOX_PORT, host_port))
         host_ip = published[0].host_ip or "127.0.0.1"
         print(f"published sandbox port {SANDBOX_PORT} on {host_ip}:{host_port}")
         print(f"ports published now: {ports(await sandbox.ports())}")
 
-        # 7. Fetch the page from the host.
+        # 7. Fetch the page from the host, through the published port.
         # Right after the publication, a connection may still be refused or reset: `fetch`
         # retries for a few seconds.
         page = await fetch(host_port)
         print(page.splitlines()[-1] if page else "")
 
-        # 8. Unpublish the port: the server still runs, but the host no longer reaches it.
+        # 8. Unpublish the port.
+        # The server still runs in the sandbox, out of reach of the host.
         await sandbox.unpublish(*published)
         print(f"unpublished, ports published now: {ports(await sandbox.ports())}")
 
@@ -147,7 +159,11 @@ async def fetch(port: int) -> str:
 
 
 async def get(port: int) -> str:
-    """One `GET /` on the loopback port `port`: the whole response, headers included."""
+    """One `GET /` on the loopback port `port`: the whole response, headers included.
+
+    Written by hand, in HTTP/1.0, so that the server closes the connection once it has
+    answered.
+    """
     reader, writer = await asyncio.open_connection("127.0.0.1", port)
     try:
         writer.write(b"GET / HTTP/1.0\r\nHost: localhost\r\n\r\n")
