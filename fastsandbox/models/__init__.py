@@ -15,6 +15,13 @@ helpers as methods and properties.
 from ._base import Model as Model
 from ._base import expose_secret as expose_secret
 from ._base import wire as wire
+from .blueprint import HttpRuleReport as HttpRuleReport
+from .blueprint import KeyReport as KeyReport
+from .blueprint import LeftOutKey as LeftOutKey
+from .blueprint import LeftOutReason as LeftOutReason
+from .blueprint import NetworkReport as NetworkReport
+from .blueprint import Report as Report
+from .blueprint import ServerReport as ServerReport
 from .credentials import CredentialSource as CredentialSource
 from .credentials import CredentialsOutcome as CredentialsOutcome
 from .credentials import CredentialsUpdate as CredentialsUpdate

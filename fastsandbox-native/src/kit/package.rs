@@ -19,7 +19,7 @@ use crate::convert::{from_py, serde_future, to_py};
 #[derive(Debug, Clone)]
 pub(crate) struct KitPackage {
     /// The package of the library.
-    pub(super) inner: LibPackage,
+    pub(crate) inner: LibPackage,
 }
 
 #[pymethods]
@@ -177,7 +177,7 @@ impl KitPackage {
 #[derive(Debug, Clone)]
 pub(crate) struct KitAgent {
     /// The agent of the library.
-    pub(super) inner: LibAgent,
+    pub(crate) inner: LibAgent,
 }
 
 #[pymethods]

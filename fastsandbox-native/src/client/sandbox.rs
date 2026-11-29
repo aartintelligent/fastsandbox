@@ -14,6 +14,7 @@ use docker_sandbox::sandbox::{
 use pyo3::prelude::*;
 use serde_json::Value;
 
+use super::keys::ProxiedKey;
 use crate::client::exec::{ExecSession, SessionGuard};
 use crate::client::ssh::SshTunnel;
 use crate::convert::{
@@ -403,6 +404,20 @@ impl Sandbox {
         serde_future(py, async move {
             inner.push_service_secret(&service, value).await
         })
+    }
+
+    /// Gives the sandbox `keys`, created with their placeholders: the proxy
+    /// writes each key in place of its placeholder in the requests to its
+    /// hosts. The keys replace the custom secrets the sandbox had. Resolves to
+    /// the outcome.
+    fn push_proxied_keys<'py>(
+        &self,
+        py: Python<'py>,
+        keys: Vec<PyRef<'py, ProxiedKey>>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let inner = self.inner.clone();
+        let keys: Vec<_> = keys.into_iter().map(|key| key.inner.clone()).collect();
+        serde_future(py, async move { inner.push_proxied_keys(&keys).await })
     }
 
     /// Removes the secret of `service` for this sandbox. Resolves to the

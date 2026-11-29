@@ -24,9 +24,11 @@ __all__ = [
     "InvalidInputError",
     "InvalidKitError",
     "InvalidRequestError",
+    "InvalidSpecError",
     "KitCompileError",
     "KitForgeError",
     "KitPackageError",
+    "LaunchError",
     "NotFoundError",
     "OperationFailedError",
     "ProtocolError",
@@ -207,6 +209,37 @@ class KitForgeError(SandboxError):
     or a Git repository. Give the kit cache the CLI (`KitCache(sbx="sbx")`) to compile such a
     kit.
     """
+
+
+class InvalidSpecError(SandboxError, ValueError):
+    """A sandbox spec breaks a rule of a launch, which the message names with its field.
+
+    Raised by `SandboxSpec.check()`, `check_keys()` and `launch()` before anything is created:
+    no base kit or two, a host that is not a host pattern, a refusal that covers the host of a
+    key or of an MCP server, a variable set twice, a relative path, a key without a value, a
+    value no key reads, or a form that is not one of a spec.
+    """
+
+
+class LaunchError(SandboxError):
+    """A launch failed once its sandbox existed.
+
+    The sandbox was removed, unless `kept` says it stays: kept by the spec
+    (`keep_on_failure()`) or because it could not be removed. Its `id` then removes it, and no
+    other sandbox of its name. The error of the daemon is its `__cause__`.
+
+    Attributes:
+        sandbox: The name of the sandbox.
+        id: The identifier the daemon gave the sandbox at its creation.
+        step: The step that failed: `start` (its startup commands included), `network` (its
+            HTTP rules) or `keys` (pushing its keys).
+        kept: Whether the sandbox stays.
+    """
+
+    sandbox: str | None = None
+    id: str | None = None
+    step: str | None = None
+    kept: bool = False
 
 
 class TaskError(SandboxError):

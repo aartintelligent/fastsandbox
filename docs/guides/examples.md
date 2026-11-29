@@ -86,6 +86,13 @@ gives Claude Code an MCP server of the host by a mixin
 ([`Mixin.mcp`](../agents/tools.md)), reached from the sandbox with its own
 token.
 
+## Sandbox specs
+
+| Example | Shows |
+|---|---|
+| [`blueprint`][blueprint] | The task of the unattended agents written as a [sandbox spec](../client/blueprint.md) and launched in one call: the `claude` kit, the project as workspace and its copy read-only, a tool of the host with the token the launch draws, a network refusal, the keys of the agent read from the environment; the work checked without trusting the agent, and the report of the launch |
+
+[blueprint]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/blueprint.py
 [base]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/base.py
 [daemon]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/daemon.py
 [images]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/images.py

@@ -102,6 +102,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "docker-sandbox-blueprint"
+version = "0.4.0"
+source = "git+https://github.com/aartintelligent/docker-sandbox?rev=2cf4c052c423551b812235e4238541e85a2c7cb1#2cf4c052c423551b812235e4238541e85a2c7cb1"
+dependencies = [
+ "docker-sandbox",
+ "docker-sandbox-kit",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "docker-sandbox-kit"
 version = "0.4.0"
 source = "git+https://github.com/aartintelligent/docker-sandbox?rev=2cf4c052c423551b812235e4238541e85a2c7cb1#2cf4c052c423551b812235e4238541e85a2c7cb1"
@@ -137,6 +151,7 @@ version = "0.1.3"
 dependencies = [
  "bytes",
  "docker-sandbox",
+ "docker-sandbox-blueprint",
  "docker-sandbox-kit",
  "futures-util",
  "pyo3",

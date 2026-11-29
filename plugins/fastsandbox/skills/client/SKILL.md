@@ -88,13 +88,14 @@ if __name__ == "__main__":
 | Read and write files and directories | `write_file()`, `read_text()`, `upload_dir()` | [files](reference/files.md) |
 | Network rules, checks, activity log | `allow_hosts()`, `client.policy`, `RuleChange` | [network](reference/network.md) |
 | Publish ports | `PortBinding`, `publish()` | [ports](reference/ports.md) |
-| Secrets and service credentials | `CredentialsUpdate`, `CustomSecret` | [credentials](reference/credentials.md) |
+| Secrets, service credentials, proxied keys | `CredentialsUpdate`, `CustomSecret`, `ProxiedKey` | [credentials](reference/credentials.md) |
 | Images: list, pull, export, load | `client.images`, `Images` | [images](reference/images.md) |
 | Event and prompt streams | `client.events`, `client.prompts`, `Stream` | [events](reference/events.md) |
 | SSH into a sandbox | `sandbox.ssh_tunnel()`, `SshTunnel` | [ssh](reference/ssh.md) |
 | MCP servers of a sandbox | `client.mcp`, `load_mcp_server()` | [mcp](reference/mcp.md) |
 | Daemon health, settings, logs, disk | `client.daemon`, `Daemon` | [daemon](reference/daemon.md) |
 | Kits, packages, compositions | `Kit`, `KitCache`, `KitPackage` | [kits](reference/kits.md) |
+| A whole sandbox as data, launched in one call | `SandboxSpec`, `KeySpec`, `Keys`, `Launch`, `Lease` | [blueprint](reference/blueprint.md) |
 | Errors and retries | `fastsandbox.exceptions` | [errors](reference/errors.md) |
 
 ## References
@@ -113,6 +114,7 @@ if __name__ == "__main__":
 - [reference/mcp.md](reference/mcp.md): before loading MCP servers into a sandbox or checking a registration.
 - [reference/daemon.md](reference/daemon.md): before reading or changing daemon settings, log levels or disk usage.
 - [reference/kits.md](reference/kits.md): before forging or compiling kits, composing mixins, writing a mixin in Python, giving the agent MCP servers by a mixin, or adding kits to a running sandbox.
+- [reference/blueprint.md](reference/blueprint.md): before describing a sandbox as a spec, launching it, giving it keys, or reading the report of a launch.
 - [reference/errors.md](reference/errors.md): before catching errors or deciding on a retry.
 
 Full documentation: https://aartintelligent.github.io/fastsandbox/client/

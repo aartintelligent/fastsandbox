@@ -22,7 +22,7 @@ use crate::error::kit_to_py;
 #[derive(Debug, Clone)]
 pub(crate) struct KitCache {
     /// The cache of the crate.
-    inner: docker_sandbox_kit::KitCache,
+    pub(crate) inner: docker_sandbox_kit::KitCache,
 }
 
 #[pymethods]

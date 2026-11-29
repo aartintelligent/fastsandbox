@@ -47,6 +47,7 @@ if TYPE_CHECKING:
     from .. import _native
     from ..types import Command
     from .client import Client
+    from .keys import ProxiedKey
 
 __all__ = ["Sandbox"]
 
@@ -387,6 +388,19 @@ class Sandbox:
         return CredentialsOutcome.model_validate(
             await self._native.push_service_secret(service, value)
         )
+
+    async def push_proxied_keys(self, *keys: ProxiedKey) -> CredentialsOutcome:
+        """Gives the sandbox `keys`, created with their placeholders.
+
+        The proxy writes each key in place of its placeholder in the requests to its hosts
+        (see `ProxiedKey`). The keys replace the custom secrets the sandbox had: one call
+        carries every key of the sandbox.
+
+        Returns:
+            The outcome of the push.
+        """
+        natives = [key.native for key in keys]
+        return CredentialsOutcome.model_validate(await self._native.push_proxied_keys(natives))
 
     async def remove_service_secret(self, service: str) -> CredentialsOutcome:
         """Removes the secret of `service` for this sandbox.

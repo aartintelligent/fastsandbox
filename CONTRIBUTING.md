@@ -65,8 +65,8 @@ A change to a Rust file rebuilds the extension on the next `uv run`
   columns. Helpers shared by modules live in `utils.py` without a leading
   underscore; private ones stay in their module, with one.
 - A module lives in the subpackage of the crate it binds, `client/`
-  (`docker-sandbox`) or `kits/` (`docker-sandbox-kit`), or in `framework/`
-  when it is Python alone; the native extension and the tests are laid out the
+  (`docker-sandbox`), `kits/` (`docker-sandbox-kit`) or `blueprint/`
+  (`docker-sandbox-blueprint`), or in `framework/` when it is Python alone; the native extension and the tests are laid out the
   same way. A subpackage re-exports its public names from its `__init__.py`;
   within it a module imports its siblings, across subpackages it imports the
   subpackage.

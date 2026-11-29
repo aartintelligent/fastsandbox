@@ -9,10 +9,11 @@ are in [`fastsandbox.models`](models.md), the errors in
 
 | Page | Holds |
 |---|---|
-| [Client](client.md) | `connect()`, `Client`, `Creation`, the socket and the API version |
+| [Client](client.md) | `connect()`, `Client`, `Creation`, `ProxiedKey`, the socket and the API version |
 | [Sandboxes](sandboxes.md) | `Sandboxes`, the collection, and `Sandbox`, the handle of one sandbox |
 | [Sessions and streams](sessions.md) | `Session`, `Interactive`, `Stream`, `SshTunnel` |
 | [Daemon services](services.md) | `Daemon`, `Images`, `Policy`, `Mcp`, `Events`, `Prompts` |
+| [Sandbox specs](blueprint.md) | `SandboxSpec`, `KeySpec`, `Keys`, `Launch`, `Lease` |
 | [Kits](kits.md) | `Kit`, `KitPackage`, `KitAgent`, `KitForge`, `KitCompiler`, `KitCache`; mixins written in Python: `Mixin`, `KitDescriptor`, `LifecycleStep`, `McpServer` |
 | [FastSandbox](applications.md) | `FastSandbox`, `run()`, `Task`, `Context`, `unique_name()` |
 | [Agents](agents.md) | `Agent`, `AgentKey`, `Headless`, `AgentRunner`, `AgentRun` |

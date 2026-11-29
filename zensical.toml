@@ -78,6 +78,7 @@ nav = [
             { "MCP gateway" = "client/mcp.md" },
             { "The daemon" = "client/daemon.md" },
             { "Kits" = "client/kits.md" },
+            { "Sandbox specs" = "client/blueprint.md" },
             { "Errors" = "client/errors.md" },
         ] },
         { "Guides" = [
@@ -93,6 +94,7 @@ nav = [
         { "Sandboxes" = "reference/sandboxes.md" },
         { "Sessions and streams" = "reference/sessions.md" },
         { "Daemon services" = "reference/services.md" },
+        { "Sandbox specs" = "reference/blueprint.md" },
         { "Kits" = "reference/kits.md" },
         { "FastSandbox" = "reference/applications.md" },
         { "Agents" = "reference/agents.md" },

@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
 from ._base import Model
 from .mcp import McpGateway
+
+if TYPE_CHECKING:
+    from ..client import ProxiedKey
 
 __all__ = [
     "CreateEvent",
@@ -267,6 +270,13 @@ class CreateRequest(Model):
     def with_env(self, **variables: str) -> CreateRequest:
         """The request, with more environment variables."""
         return self.model_copy(update={"environment": {**self.environment, **variables}})
+
+    def with_proxied_key(self, key: ProxiedKey) -> CreateRequest:
+        """The request, with the placeholder of `key` in the variable it names.
+
+        The key itself goes with `Sandbox.push_proxied_keys`, once the sandbox exists.
+        """
+        return self.with_env(**{key.env: key.placeholder})
 
     def with_static_mcp_servers(self, *servers: str) -> CreateRequest:
         """The request, with an MCP gateway fixed to `servers`."""

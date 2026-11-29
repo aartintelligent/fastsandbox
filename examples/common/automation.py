@@ -43,7 +43,18 @@ if TYPE_CHECKING:
     from fastsandbox import Sandbox
     from fastsandbox.models import ExecOutput
 
-__all__ = ["DEFAULT_PROMPT", "RUNS", "main", "run", "summarize"]
+__all__ = [
+    "AGENT_DEADLINE",
+    "DEFAULT_PROMPT",
+    "RUNS",
+    "main",
+    "report_network",
+    "run",
+    "run_agent",
+    "summarize",
+    "tests",
+    "write_project",
+]
 
 TASK = Path(__file__).parent / "task"
 """The default task: a calculator in POSIX shell whose `sub` operation adds."""
@@ -135,8 +146,7 @@ async def run(profile: Agent, prompt: str) -> None:
     # its own path: the agent changes the files of the host. A pristine copy,
     # mounted read-only, gives the diff without the agent being able to alter
     # it.
-    project = await asyncio.to_thread(write_task, RUNS / name / "calc")
-    original = await asyncio.to_thread(write_task, RUNS / name / "calc.orig")
+    project, original = await asyncio.to_thread(write_project, name)
     request = (
         package.request(name)
         .with_workspace(project)
@@ -151,7 +161,7 @@ async def run(profile: Agent, prompt: str) -> None:
         if pushed:
             print(f"credentials given to the sandbox: {', '.join(pushed)}", file=sys.stderr)
 
-        before = await _tests(sandbox, project)
+        before = await tests(sandbox, project)
         print(f"tests before the agent: exit code {before.exit_code}", file=sys.stderr)
 
         headless = profile.headless(described, prompt)
@@ -162,7 +172,7 @@ async def run(profile: Agent, prompt: str) -> None:
         spec = AttachSpec(cmd=command, working_dir=project, env=forwarded)
         try:
             async with asyncio.timeout(AGENT_DEADLINE):
-                code = await _run_agent(sandbox, spec, headless.output)
+                code = await run_agent(sandbox, spec, headless.output)
         except TimeoutError:
             raise SandboxTimeoutError(
                 "the agent did not finish within its deadline",
@@ -171,15 +181,27 @@ async def run(profile: Agent, prompt: str) -> None:
             ) from None
         print(f"agent exited with code {code}", file=sys.stderr)
 
-        after = await _tests(sandbox, project)
+        after = await tests(sandbox, project)
         print(after.stdout, end="")
         diff = await sandbox.exec(["diff", "-ru", original, project])
         print(f"changes made by the agent:\n{diff.stdout}")
         print(f"the project, as the agent left it: {project}", file=sys.stderr)
-        await _report_network(sandbox)
+        await report_network(sandbox)
 
         if not after.ok:
             raise common.ExampleError("the tests still fail after the agent")
+
+
+def write_project(run: str) -> tuple[str, str]:
+    """Writes the default task twice for the run `run`, under `RUNS`: the project, and its copy.
+
+    The project is the workspace the agent changes; the copy, mounted read-only, is what the
+    program compares with afterwards, which the agent cannot alter.
+
+    Returns:
+        The real paths of the project and of its copy.
+    """
+    return write_task(RUNS / run / "calc"), write_task(RUNS / run / "calc.orig")
 
 
 def write_task(dir: Path) -> str:
@@ -200,12 +222,12 @@ def write_task(dir: Path) -> str:
     return str(dir.resolve())
 
 
-async def _tests(sandbox: Sandbox, project: str) -> ExecOutput:
+async def tests(sandbox: Sandbox, project: str) -> ExecOutput:
     """Runs the test suite of the task."""
     return await sandbox.exec(["sh", "test.sh"], working_dir=project)
 
 
-async def _run_agent(sandbox: Sandbox, spec: AttachSpec, output: Literal["jsonl", "text"]) -> int:
+async def run_agent(sandbox: Sandbox, spec: AttachSpec, output: Literal["jsonl", "text"]) -> int:
     """Runs `spec` without a terminal, relaying its output as it comes, and returns its exit code.
 
     Text is relayed as it is; JSON lines are summarized one by one
@@ -283,7 +305,7 @@ def summarize(line: bytes) -> str | None:
     return f"[{kind}] {summary}\n"
 
 
-async def _report_network(sandbox: Sandbox) -> None:
+async def report_network(sandbox: Sandbox) -> None:
     """Prints the hosts the sandbox reached or was refused, as the proxy logged them."""
     log = (await sandbox.client.policy.log()).for_sandbox(sandbox.name)
     for host in log.allowed_hosts:

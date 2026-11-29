@@ -57,7 +57,7 @@ impl MixinArg<'_> {
 ///
 /// Raises `InvalidKitError` when the crate refuses the descriptor or the
 /// reference, and `ValueError` for a form without them.
-pub(super) fn written(form: &Bound<'_, PyAny>) -> PyResult<Mixin> {
+pub(crate) fn written(form: &Bound<'_, PyAny>) -> PyResult<Mixin> {
     let form: Value = from_py(form)?;
     let field = |name: &str| {
         form.get(name)
@@ -215,6 +215,15 @@ impl ServerDescription {
     }
 }
 
+/// The MCP server of the crate the description `description` makes.
+///
+/// # Errors
+///
+/// Raises `ValueError` for a description that names no server.
+pub(crate) fn mcp_server_of(description: &Bound<'_, PyAny>) -> PyResult<McpServer> {
+    from_py::<ServerDescription>(description)?.server()
+}
+
 /// The MCP server of the JSON form `form`, `{"kind": "host", "name", "port"}`
 /// and the like, described as the crate makes it.
 ///
@@ -240,7 +249,7 @@ pub(crate) fn mcp_server_form(
     py: Python<'_>,
     description: &Bound<'_, PyAny>,
 ) -> PyResult<Py<PyAny>> {
-    let server = from_py::<ServerDescription>(description)?.server()?;
+    let server = mcp_server_of(description)?;
     let form = serde_json::to_value(&server).map_err(|error| {
         kit_to_py(docker_sandbox_kit::Error::InvalidKit {
             kit: server.name().to_owned(),
@@ -268,7 +277,7 @@ pub(crate) fn mcp_mixin(
     let agent: Agent = agent.parse().map_err(kit_to_py)?;
     let servers = servers
         .into_iter()
-        .map(|server| from_py::<ServerDescription>(&server)?.server())
+        .map(|server| mcp_server_of(&server))
         .collect::<PyResult<Vec<_>>>()?;
     let mixin = Mixin::mcp(agent, servers).map_err(kit_to_py)?;
     to_py(py, &mixin)
