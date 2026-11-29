@@ -18,9 +18,9 @@ client code, each run against the fake unchanged. What it does:
    fake refuse a forge.
 6. It runs a task of the application: its result, its network rules, its sandbox removed.
 7. It runs an agent task: the command a prompt would run, and the key of the agent given to the
-   proxy as a custom secret, its dummy value never in the sandbox.
-8. It shows what the fake cannot do: interactive sessions and SSH tunnels are answered 501, the
-   event stream 404.
+   proxy as a custom secret, its dummy value never in the sandbox. Then the agent itself, played
+   by `on_exec`: its command is attached as against the daemon, and its events read back.
+8. It shows what the fake cannot do: SSH tunnels are answered 501, the event stream 404.
 
 Each check is a plain `assert` with its message, printed as it passes; in a test suite, each step
 would be a test function, the environment set with `monkeypatch.setenv`.
@@ -74,7 +74,10 @@ DUMMY_KEY = "dummy-anthropic-key"
 """The value of the API key of the agent: a dummy one, which no service accepts."""
 
 PROMPT = "Explain this project"
-"""The prompt whose command the agent task checks."""
+"""The prompt the agent tasks are given."""
+
+ANSWER = "A word counter, run in a sandbox."
+"""The final answer of the agent the example plays."""
 
 TOOLS = "docker.io/acme/tools"
 """The repository of the published kit the example adds to the fake."""
@@ -99,6 +102,16 @@ async def count_words(ctx: Context, text: str) -> int:
 async def show_command(agent: AgentRunner, prompt: str) -> list[str]:
     """The command `agent.prompt(prompt)` would run, without running the agent."""
     return agent.command(prompt)
+
+
+@app.agent("claude")
+async def explain(agent: AgentRunner, prompt: str) -> str:
+    """Runs the agent once on `prompt`, and gives its final answer."""
+    run = await agent.prompt(prompt, timeout="5m")
+    if not run.ok:
+        raise RuntimeError(f"the agent exited with {run.exit_code}: {run.stderr}")
+    # Claude Code reports JSON lines; the last, of type `result`, holds its answer.
+    return str(next(event["result"] for event in run.events if event.get("type") == "result"))
 
 
 async def word_count(client: Client, kit: Kit | KitPackage | str, text: str) -> int:
@@ -143,7 +156,7 @@ async def main() -> None:
             # 6. Run a task of the application.
             await application(daemon)
 
-            # 7. Run an agent task, without running the agent.
+            # 7. Run an agent task: its command and its key, then the agent, played by the test.
             await agent_task(daemon)
 
             # 8. See what the fake cannot do.
@@ -287,7 +300,7 @@ async def application(daemon: FakeDaemon) -> None:
 
 
 async def agent_task(daemon: FakeDaemon) -> None:
-    """Step 7: an agent task, its command checked and its key given to the proxy."""
+    """Step 7: an agent task, its command and its key checked, then the agent run, played."""
     # The kit of the agent is forged from the published `claude` kit of the fake, which declares
     # the program of the agent, the options of its sessions, and the credential of the service
     # `anthropic`. The key of the environment goes to the proxy as a custom secret.
@@ -308,25 +321,34 @@ async def agent_task(daemon: FakeDaemon) -> None:
     assert secret["value"] == DUMMY_KEY, "the proxy was given another value"
     assert secret["targets"] == ["api.anthropic.com"], f"the key goes to {secret['targets']}"
     print("checked: the proxy was given the key for api.anthropic.com, as a custom secret")
+    # The agent itself runs on the fake too. `agent.prompt` attaches the command of the agent,
+    # as against the daemon: the fake switches the connection, has `on_exec` answer the command,
+    # and sends its output in the shape of the daemon. The handler then plays the agent: for
+    # the program of the agent it answers what Claude Code reports, JSON lines whose last is
+    # of type `result`; any other command is not found, as before.
+
+    @daemon.on_exec
+    def play_claude(sandbox: str, command: list[str]) -> ExecOutput:
+        if command[0] != "claude":
+            return ExecOutput(exit_code=127, stderr=f"{command[0]}: command not found\n")
+        events = [{"type": "system", "subtype": "init"}, {"type": "result", "result": ANSWER}]
+        return ExecOutput(exit_code=0, stdout="".join(json.dumps(e) + "\n" for e in events))
+
+    answer = await app.run("explain", prompt=PROMPT)
+    assert answer == ANSWER, f"the agent answered {answer!r}"
+    [attached] = daemon.requests_to("POST", "/sandbox/{name}/exec/attach")
+    assert attached.json()["cmd"] == command, "the agent ran another command"
+    print(f"checked: the agent ran {command[0]} on the prompt, and answered {answer!r}")
 
 
 async def limits(client: Client, directory: Path) -> None:
     """Step 8: what the fake cannot do, which a test leaves to the real daemon."""
-    # Interactive sessions, agent runs and SSH tunnels upgrade the connection of the socket
-    # into a raw stream, which the fake does not do: it answers them with 501. A route it does
-    # not serve, the event and prompt streams or the MCP gateway among them, answers 404.
-    # `AgentRunner.prompt`, `stream` and `session` run the agent through such a session: they
-    # are tested against the real daemon.
-    # Each error is an `ApiError` of the status the fake answered, kept to be checked after.
+    # An SSH tunnel upgrades the connection of the socket to an SSH server, which the fake does
+    # not play: it answers it with 501. A route it does not serve, the event and prompt streams
+    # or the MCP gateway among them, answers 404. Code that uses them is tested against the
+    # real daemon. Each error is an `ApiError` of the status the fake answered, kept to be
+    # checked after.
     async with client.create(kit=fake_package(directory)) as sandbox, sandbox.running():
-        try:
-            await sandbox.attach(["sh"])
-        except ApiError as error:
-            attach = error
-        else:
-            raise AssertionError("the fake ran an interactive session")
-        assert attach.status == 501, f"the interactive session answered {attach.status}"
-        print(f"checked: an interactive session is answered {attach.status}: {attach.detail}")
         try:
             await sandbox.ssh_tunnel()
         except ApiError as error:

@@ -125,7 +125,7 @@ the launch.
 
 | Example | Shows |
 |---|---|
-| [`testing-fake-daemon`][testing-fake-daemon] | A FastSandbox application and client code [tested](testing.md) against `FakeDaemon`, without Docker Sandboxes: `on_exec`, routes, recorded requests and state, `fake_package`, a `PublishedKit` added, the command and the proxied key of an agent task, and what the fake does not do |
+| [`testing-fake-daemon`][testing-fake-daemon] | A FastSandbox application and client code [tested](testing.md) against `FakeDaemon`, without Docker Sandboxes: `on_exec`, routes, recorded requests and state, `fake_package`, a `PublishedKit` added, the command, the proxied key and the run of an agent task, its agent played by `on_exec`, and what the fake does not do |
 
 ## Applications
 
