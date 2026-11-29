@@ -66,8 +66,8 @@ for the forge. Any other route answers 404.
 `fake_package(directory, *, agent="shell", sbx_version="v0.54.1",
 artifact=None)` writes a kit package into `directory`, with no image, and
 returns the `KitPackage`; a task launches its sandbox from that directory. For
-an agent kit, `artifact` describes it (it declares no service, so an agent
-task on it is given no key):
+an agent kit, `artifact` describes it (it declares no service, so the key of
+an agent task on it is left out):
 
 ```python
 from pathlib import Path

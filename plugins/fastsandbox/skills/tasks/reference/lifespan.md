@@ -24,8 +24,7 @@ Full page: https://aartintelligent.github.io/fastsandbox/framework/lifespan/
   - `kits=KitCache(...)`: where kits come from, instead of the cache of the
     process, which forges them without the `sbx` CLI and keeps them in memory:
     `KitCache(directory)` keeps them in a directory, `KitCache(sbx="sbx")`
-    compiles them with the CLI and launches every sandbox from its package,
-    so an agent task then gets no key from the environment.
+    compiles them with the CLI and launches every sandbox from its package.
 
 ## Example
 

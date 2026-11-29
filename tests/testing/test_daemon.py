@@ -3,14 +3,24 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 
 import pytest
 
 import fastsandbox
+from fastsandbox.exceptions import InvalidInputError
 from fastsandbox.models import (
     PortBinding,
+    Workspace,
 )
-from fastsandbox.testing import FakeDaemon, PublishedKit, Request, Response, repository
+from fastsandbox.testing import (
+    FakeDaemon,
+    PublishedKit,
+    Request,
+    Response,
+    fake_package,
+    repository,
+)
 
 
 async def test_routes_can_be_replaced(
@@ -104,3 +114,11 @@ async def test_a_deletion_of_a_sandbox_it_does_not_hold_is_not_found(
     status = await reader.readline()
     writer.close()
     assert b" 404 " in status
+
+
+async def test_further_mounts_need_a_workspace(daemon: FakeDaemon, tmp_path: Path) -> None:
+    client = await fastsandbox.connect(socket=str(daemon.socket_path))
+    data = Workspace(dir=str(tmp_path), read_only=True)
+    with pytest.raises(InvalidInputError, match="requires a primary workspace"):
+        await client.create("mounts", kit=fake_package(tmp_path / "kit"), workspaces=[data])
+    assert "mounts" not in daemon.sandboxes

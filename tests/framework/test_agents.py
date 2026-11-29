@@ -133,3 +133,17 @@ async def test_an_agent_task_gives_its_agent_mcp_servers_and_their_tokens(
     # Each run draws a token of its own, which its sandbox holds.
     assert [body["environment"][tools.token_env] for body in created] == tokens
     assert len(set(tokens)) == 2
+
+
+@pytest.mark.parametrize("kit", ["docker.io/sbx/claude:latest", "claude"], ids=["image", "agent"])
+async def test_an_agent_task_gets_the_keys_of_its_agent_whatever_its_kit(
+    daemon: FakeDaemon, monkeypatch: pytest.MonkeyPatch, kit: str
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-anthropic-key")
+    app = FastSandbox("ci", socket=str(daemon.socket_path))
+
+    @app.agent("claude", kit=kit)
+    async def keys(ctx: Context) -> list[str]:
+        return [key.env for key in ctx.lease.report.keys]
+
+    assert await app.run("keys") == ["ANTHROPIC_API_KEY"]

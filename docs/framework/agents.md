@@ -71,10 +71,10 @@ The socket of the daemon never reads the secrets stored with `sbx secret set`:
 the keys of a sandbox are given to it. The sandbox of each run is launched from
 a [sandbox spec](../client/blueprint.md#keys) that names the keys its agent
 takes, as the profile of the agent says
-([`Agent.keys`][fastsandbox.Agent.keys]), each optional
-([`SandboxSpec.with_agent_keys()`][fastsandbox.SandboxSpec.with_agent_keys]);
-the values found in the environment of the calling process go to the proxy of
-that sandbox, and of that sandbox only:
+([`Agent.keys`][fastsandbox.Agent.keys]), each optional, whatever its kit:
+the kit of the agent, an image, a package or a kit the CLI compiled. The
+values found in the environment of the calling process go to the proxy of that
+sandbox, and of that sandbox only:
 
 - The sandbox holds a placeholder in the variable the agent reads its key from;
   the proxy writes the key in its place in the requests to the hosts the kit
@@ -96,15 +96,6 @@ that sandbox, and of that sandbox only:
 The report of the launch, `ctx.lease.report`, names the keys given and those
 left out, with the reason, never their values (see
 [Tasks](tasks.md#the-sandbox-of-a-run)).
-
-!!! warning "Keys go with the kit of the agent"
-    The keys are those of the agent of the kit the spec names: the kit of the
-    agent by its name, `claude`, composed or not with mixins and kit arguments.
-    The agent of a kit given as an image (`docker.io/sbx/claude:latest`) or as
-    a [`KitPackage`][fastsandbox.KitPackage], or of a kit the cache compiles
-    with the `sbx` CLI, is known only once the kit is made: its sandbox gets no
-    key from the environment, and only the credential the daemon holds
-    applies.
 
 `kiro` has no service in `sbx`: `KIRO_API_KEY`, when set, is given to the
 sandbox as a variable, and to the agent process that `prompt` and `stream`

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 import pytest
 
@@ -16,8 +17,10 @@ from fastsandbox import (
     KitForge,
     LifecycleStep,
     Mixin,
+    Mounted,
     Network,
     Sandbox,
+    WorkspaceDir,
 )
 from fastsandbox.exceptions import InvalidSpecError, TaskError
 from fastsandbox.testing import FakeDaemon
@@ -111,3 +114,27 @@ def test_the_rules_of_a_task_combine() -> None:
     assert (http.hosts, http.methods, http.path) == (("api.github.com",), ("GET",), "/**")
     assert rules
     assert not Network()
+
+
+async def test_a_task_mounts_host_paths_only_beside_a_workspace(
+    daemon: FakeDaemon, tmp_path: Path
+) -> None:
+    app = FastSandbox("ci", socket=str(daemon.socket_path))
+
+    @app.task
+    async def read(data: Annotated[Path, Mounted("/data", read_only=True)]) -> None:
+        """A further directory, and no workspace."""
+
+    @app.task
+    async def report(
+        data: Annotated[Path, Mounted("/data", read_only=True)],
+        out: Annotated[Path, WorkspaceDir()],
+        sandbox: Sandbox,
+    ) -> str:
+        return (await sandbox.inspect()).workspace
+
+    real = str(await asyncio.to_thread(tmp_path.resolve))
+    with pytest.raises(TaskError, match="without a WorkspaceDir"):
+        await app.run("read", data=tmp_path)
+    assert not daemon.sandboxes
+    assert await app.run("report", data=tmp_path, out=tmp_path) == real

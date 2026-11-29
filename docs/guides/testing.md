@@ -109,8 +109,8 @@ agent kit without an image, for client code that creates sandboxes from a
 package; the artifact describes the program of the agent, its run options and
 the hosts it needs, `{"manifest": {"name": "claude", "binary": "claude"},
 "caps": {"network": {"allow": ["api.anthropic.com:443"]}}}`. It declares no
-service, and an agent task whose kit is a package is given no key from the
-environment (see [Agents](../framework/agents.md#keys)).
+service: the key of an agent task whose kit it is has nowhere to go, and is
+left out (see [Agents](../framework/agents.md#keys)).
 
 ## Routes and limits
 
