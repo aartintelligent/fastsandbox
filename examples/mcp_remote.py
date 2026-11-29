@@ -134,8 +134,9 @@ async def call_and_rotate(sandbox: Sandbox, http: mcp.HttpServer, server: str, t
     # 8. Copy an MCP client into the sandbox, and load the server into its gateway.
     # The gateway answers inside the sandbox only, so the example calls it from there, as the
     # agent of the sandbox would: `mcp.SandboxClient` copies `common/programs/mcp_client.py`,
-    # a client of the Python standard library, into the sandbox, and runs it there.
-    # `load_mcp_server` loads the registered server into the gateway of this sandbox.
+    # the client of the official MCP Python SDK, into the sandbox, and runs it there with
+    # `uv run`, which installs the SDK on first use. `load_mcp_server` loads the registered
+    # server into the gateway of this sandbox.
     mcp_client = await mcp.SandboxClient.install(sandbox)
     gateway = await sandbox.mcp_gateway()
     if not gateway.url:

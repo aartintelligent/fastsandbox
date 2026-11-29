@@ -7,7 +7,9 @@ NAME`); these checks keep them documented and listed without a daemon.
 from __future__ import annotations
 
 import ast
+import re
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -66,7 +68,29 @@ def test_an_example_runs_only_as_a_script(script):
     assert guards, f"{script.name} runs on import"
 
 
+def declared_packages(program: Path) -> set[str]:
+    """The packages `program` declares as inline script metadata (PEP 723), by import name."""
+    block = re.search(r"(?ms)^# /// script$\n(.*?)^# ///$", program.read_text())
+    if block is None:
+        return set()
+    metadata = tomllib.loads(
+        "\n".join(line.removeprefix("#").removeprefix(" ") for line in block[1].splitlines())
+    )
+    return {
+        re.split(r"[<>=!~;\[ ]", requirement, maxsplit=1)[0].replace("-", "_")
+        for requirement in metadata.get("dependencies", [])
+    }
+
+
 @pytest.mark.parametrize("program", PROGRAMS, ids=lambda path: path.stem)
-def test_a_program_run_in_a_sandbox_needs_the_standard_library_alone(program):
-    foreign = imported_modules(program) - set(sys.stdlib_module_names)
-    assert not foreign, f"{program.name} imports {sorted(foreign)}"
+def test_a_program_run_in_a_sandbox_imports_what_it_declares(program):
+    # The standard library, run with `python3`, or the packages the program declares, which
+    # `uv run` installs in the sandbox: nothing of the examples, of fastsandbox, or undeclared.
+    foreign = imported_modules(program) - set(sys.stdlib_module_names) - declared_packages(program)
+    assert not foreign, f"{program.name} imports {sorted(foreign)}, which it does not declare"
+
+
+def test_the_mcp_client_of_the_examples_is_the_one_of_the_official_sdk():
+    client = EXAMPLES / "common" / "programs" / "mcp_client.py"
+    assert {"mcp", "httpx2"} <= declared_packages(client)
+    assert "mcp" in imported_modules(client)

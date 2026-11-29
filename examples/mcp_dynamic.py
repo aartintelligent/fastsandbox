@@ -128,8 +128,8 @@ async def add_from_inside(sandbox: Sandbox, http: mcp.HttpServer, server: str) -
     # 8. Copy an MCP client into the sandbox, and read its gateway.
     # The gateway answers inside the sandbox only, so the example calls it from there, as the
     # agent of the sandbox would: `mcp.SandboxClient` copies `common/programs/mcp_client.py`,
-    # a client of the Python standard library, into the sandbox, and runs it there. No server
-    # is loaded yet.
+    # the client of the official MCP Python SDK, into the sandbox, and runs it there with
+    # `uv run`, which installs the SDK on first use. No server is loaded yet.
     mcp_client = await mcp.SandboxClient.install(sandbox)
     gateway = await sandbox.mcp_gateway()
     print(f"servers loaded by the daemon: {gateway.servers}")

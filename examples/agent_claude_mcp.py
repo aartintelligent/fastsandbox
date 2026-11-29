@@ -255,8 +255,9 @@ async def run_sandbox(
         # 13. Call the `sum` tool through the gateway, from inside the sandbox, as the agent will.
         # The gateway answers inside the sandbox only: its port on the host refuses the requests
         # that do not come through the proxy of the sandbox. `mcp.SandboxClient.install` copies the
-        # MCP client of the examples, a script of the standard library, into the sandbox, whose
-        # Python runs it: it talks to the gateway from there, as the agent does. The gateway names
+        # MCP client of the examples, the client of the official MCP Python SDK, into the
+        # sandbox, where `uv run` runs it, installing the SDK on first use: it talks to the
+        # gateway from there, as the agent does. The gateway names
         # the tools of a server after it: the listing gives the name of `sum` as the agent sees it.
         gateway = await sandbox.mcp_gateway()
         if not gateway.url:

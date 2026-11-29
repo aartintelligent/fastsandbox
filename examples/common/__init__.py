@@ -13,8 +13,8 @@ that would hide what an example shows if it were written there:
   the examples run inside a sandbox;
 - `summary` turns the JSON events an agent writes into one readable line each;
 - `project` writes the task of the unattended agents, a calculator whose test suite fails;
-- `programs/` holds the scripts of the standard library run inside sandboxes, and `task/` the
-  files of the task.
+- `programs/` holds the scripts run inside sandboxes, the MCP client of the official SDK among
+  them, and `task/` the files of the task.
 
 The examples run from the repository root with `just example <name>`, which puts `examples/`
 first on the module path: they import this package as `common`.

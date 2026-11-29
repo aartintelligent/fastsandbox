@@ -110,8 +110,9 @@ async def main() -> None:
         # 7. Copy an MCP client into the sandbox.
         # The gateway answers inside the sandbox only, so the example calls it from there, as
         # the agent of the sandbox would: `mcp.SandboxClient` copies
-        # `common/programs/mcp_client.py`, a client of the Python standard library, into the
-        # sandbox, and runs it there with the Python of the shell kit.
+        # `common/programs/mcp_client.py`, the client of the official MCP Python SDK, into the
+        # sandbox, and runs it there with the `uv run` of the shell kit, which installs the SDK
+        # on first use.
         mcp_client = await mcp.SandboxClient.install(sandbox)
 
         # 8. Load the server into the gateway of the sandbox.

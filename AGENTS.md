@@ -55,7 +55,8 @@ repository.
   `just example shell-exec`), and the Python parts: `app-*` (FastSandbox), `testing-*` (the fake
   daemon), `kit-cache`, `blueprint-json`. `common/` holds only what is not a use of the library
   (terminal relay, host session, the MCP server of the examples, the summary of agent events, the
-  task project), `common/programs/` the scripts run inside sandboxes (standard library only).
+  task project), `common/programs/` the scripts run inside sandboxes (the standard library, or
+  the packages they declare as inline script metadata, which `uv run` installs in the sandbox).
   They create real sandboxes: linted and type-checked in `just ci`, run locally only.
 - `tests/` — one file per behavior against the fake daemon, laid out as the package (`client/`,
   `kits/`, `blueprint/`, `framework/`, `models/`, `testing/`), `support/` the programs they run in
