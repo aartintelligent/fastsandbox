@@ -142,9 +142,14 @@ async def explain(ctx: Context, repo: Annotated[Path, WorkspaceDir(clone=True)])
 ```
 
 ```sh
-export ANTHROPIC_API_KEY=sk-ant-...
+export ANTHROPIC_API_KEY=sk-ant-...   # not needed with a Claude subscription
 fastsandbox run agent.py explain --repo .
 ```
+
+**With a Claude subscription, no API key is needed.** Leave
+`ANTHROPIC_API_KEY` unset: Claude Code then uses the subscription Docker
+Sandboxes holds, once you have signed in with it under `sbx` (`sbx run claude`,
+then `/login`). Like a key, it stays with the proxy: the sandbox never holds it.
 
 The [quickstart](https://aartintelligent.github.io/fastsandbox/get-started/quickstart/)
 explains this task line by line. From there, the

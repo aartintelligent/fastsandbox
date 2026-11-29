@@ -2,10 +2,11 @@
 
 Each run launches a sandbox of Docker Sandboxes (installed and running, with
 `sbx version` answering), gives the agent a private clone of the repository,
-gives its API key to the proxy of that sandbox only, and removes it all at the
-end:
+gives its API key, when one is set, to the proxy of that sandbox only, and
+removes it all at the end. With a Claude subscription signed in under `sbx`, no
+key is needed:
 
-    export ANTHROPIC_API_KEY=...
+    export ANTHROPIC_API_KEY=...   # not needed with a Claude subscription
     fastsandbox run fix --repo . --issue "the parser drops the last line" > fix.patch
 """
 

@@ -26,7 +26,7 @@ You also need:
 
 - **Python 3.12** or newer, and [uv](https://docs.astral.sh/uv/) or pip;
   `uv python install 3.14` installs one.
-- **An Anthropic API key**, for Claude Code.
+- **A Claude subscription or an Anthropic API key**, for Claude Code.
 
 ## 2. Install fastsandbox
 
@@ -79,9 +79,14 @@ Create `agent.py` at the root of the repository the agent should work on:
 From the root of the repository:
 
 ```sh
-export ANTHROPIC_API_KEY=sk-ant-...
+export ANTHROPIC_API_KEY=sk-ant-...   # not needed with a Claude subscription
 fastsandbox run agent.py explain --repo .
 ```
+
+**With a Claude subscription, no API key is needed.** Leave
+`ANTHROPIC_API_KEY` unset: Claude Code then uses the subscription Docker
+Sandboxes holds, once you have signed in with it under `sbx` (`sbx run claude`,
+then `/login`). Like a key, it stays with the proxy: the sandbox never holds it.
 
 A few minutes later, the explanation of your project is printed. Nothing on
 your machine has changed: the clone, the file and the sandbox are gone.
