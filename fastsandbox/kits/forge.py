@@ -15,7 +15,10 @@ from .kit import Kit, mixin_args
 from .package import KitPackage
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from ..client import Client
+    from .mixins import Mixin
 
 __all__ = ["KitForge"]
 
@@ -65,6 +68,35 @@ class KitForge:
                 the daemon refuses the composition.
         """
         await composition(self._client, Kit.of(kit)).check()
+
+    async def forge_over(
+        self,
+        package: KitPackage,
+        mixins: Iterable[str | Mixin] = (),
+        output: str | os.PathLike[str] | None = None,
+    ) -> KitPackage:
+        """Forges `mixins` over every kit of `package`: in memory, or into `output` when given.
+
+        The package keeps its kits, its base kit and its own mixins with their artifacts and
+        their images, and `mixins` come after them, given as text (a directory) or written in
+        Python. A kit only the CLI resolves (a mixin given by image or Git, a local base kit),
+        compiled once (`KitCompiler`, a `KitCache` that compiles), takes mixins forged in code
+        all the same. A spec composes its own mixins over a package this way. Without a mixin
+        there is nothing to forge: the package is used as it is.
+
+        Raises:
+            InvalidKitError: When a mixin names no directory, is one only the CLI resolves, or
+                the forge refuses its descriptor.
+            KitForgeError: When `mixins` is empty, or the kit policy of the daemon forbids
+                forging it.
+            HostFileError: When a mixin directory or its `spec.yaml` cannot be read.
+        """
+        native = _native.KitForge.over_package(
+            self._client.native, package.native, mixin_args(tuple(mixins))
+        )
+        if output is None:
+            return KitPackage(await native.build())
+        return KitPackage(await native.forge(os.fspath(output)))
 
 
 def composition(client: Client, kit: Kit) -> _native.KitForge:
