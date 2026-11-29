@@ -36,7 +36,7 @@ from fastsandbox.testing import FakeDaemon, Request, Response, fake_package
 |---|---|
 | `FakeDaemon(*, version="v0.54.1", api_version="0.52.0")` | the fake; `async with FakeDaemon() as daemon:` starts it on a socket of a temporary directory and stops it at the end of the block (`await daemon.start()` / `await daemon.stop()` otherwise) |
 | `daemon.socket_path` | the `Path` of its socket; `RuntimeError` before it is started |
-| `daemon.on_exec(handler)` | decides what commands print and exit with: `handler(sandbox_name: str, cmd: list[str])`, plain or async, returns an `ExecOutput`; a string command arrives as `["sh", "-c", script]`; usable as a decorator. Default: exit code 0, no output |
+| `daemon.on_exec(handler)` | decides what commands print and exit with: `handler(sandbox_name: str, cmd: list[str])`, plain or async, returns an `ExecOutput`; a string command arrives as `["sh", "-c", script]`; usable as a decorator. It also answers attached commands (`Sandbox.attach`, which `ctx.agent.prompt` and `stream` run the agent with) and agent sessions (`Sandbox.agent_session`, `ctx.agent.session`), given `[agent, *args]`. Default: exit code 0, no output |
 | `daemon.route(method, pattern)` | decorator adding or replacing a route, ahead of the built-in ones: `handler(request: Request) -> Response` (plain or async); `pattern` like `/sandbox/{name}/ports` |
 | `daemon.requests_to(method, pattern)` | the recorded `Request` objects of a route |
 | `daemon.sandboxes` | sandboxes that exist, by name, in the shape of `GET /sandbox/{name}`; `sandboxes[name]["request"]` is the creation request; empty again after a task run |
@@ -144,18 +144,20 @@ the run pushes it as a service secret (`requests_to("POST",
 - the declaration: `task = app.get_task("fix_bug")`, `task.agent.name`,
   `task.input_schema`, the markers of `task.parameters`, `task.timeout`;
 - the command a prompt would run, from inside a task:
-  `agent.command("prompt")` (an `AgentRunner` parameter) does not run it.
-
-Running the agent itself (`ctx.agent.prompt`, `stream`, `session`) needs the
-real daemon.
+  `agent.command("prompt")` (an `AgentRunner` parameter) does not run it;
+- the run of the agent itself: `ctx.agent.prompt`, `stream` and `session` run
+  on the fake, whose `on_exec` handler answers the command of the agent (branch
+  on `cmd[0]`, its program); what a test asserts about the agent is what that
+  handler answered.
 
 ## Limits
 
-- Interactive sessions, agent runs and SSH tunnels upgrade the connection: the
-  fake answers them with 501. Code using `Sandbox.attach`,
-  `AgentRunner.prompt` / `stream` / `session` or `ssh_tunnel` is tested against
-  the real daemon (mark those tests and run them on a machine with Docker
-  Sandboxes).
+- SSH tunnels are not faked: the fake answers them with 501. Code using
+  `ssh_tunnel` is tested against the real daemon (mark those tests and run
+  them on a machine with Docker Sandboxes).
+- Attached commands and agent sessions end as soon as the handler answers: a
+  resize afterwards is a `409` (`exec_not_running`), and the standard input
+  they are given is read and left aside.
 - Commands are not run: what a test asserts about one is what the `on_exec`
   handler answered. Make the handler branch on `cmd` when a task runs several
   commands.

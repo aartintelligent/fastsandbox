@@ -146,5 +146,5 @@ fastsandbox run app.py explain --repo .   # the claude kit is forged on the firs
 - A wrong or missing key usually shows as an agent that exits non-zero: check
   `run.ok` and `run.stderr` (never print the environment).
 - Testing: against the fake daemon (`FakeDaemon`, in the testing module), the declaration,
-  the credentials pushed and `agent.command(prompt)` can be checked; `prompt`,
-  `stream` and `session` need the real daemon (the fake one answers 501).
+  the credentials pushed and `agent.command(prompt)` can be checked, and `prompt`,
+  `stream` and `session` run: its `on_exec` handler answers the command of the agent.

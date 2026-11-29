@@ -69,11 +69,11 @@ if __name__ == "__main__":
 - **Global state is shared** with the `sbx` CLI and every sandbox: a program
   that changes daemon settings, log levels or global rules restores them.
 - **Tests:** the fake daemon of the testing module serves the life cycle,
-  sessions, `exec()`, files, credentials, ports, network rules and image
-  loading. Interactive sessions (`attach()`, `agent_session()`) and SSH tunnels
-  answer 501; other routes (events, prompts, the policy log, MCP, settings,
-  pulls) answer 404 unless the test adds them with `daemon.route()`. Load the
-  testing skill.
+  sessions, `exec()`, interactive sessions (`attach()`, `agent_session()`,
+  answered by `on_exec` as `exec()` is), files, credentials, ports, network
+  rules and image loading. SSH tunnels answer 501; other routes (events,
+  prompts, the policy log, MCP, settings, pulls) answer 404 unless the test
+  adds them with `daemon.route()`. Load the testing skill.
 - From synchronous code, `fastsandbox.run(main())` runs a coroutine.
 
 ## Map

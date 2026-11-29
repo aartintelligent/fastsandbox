@@ -65,8 +65,8 @@ and its location.
 ## Tests
 
 - Tests that need the real daemon outside a marked live suite.
-- Tests that expect the fake daemon to run commands, agent runs, interactive
-  sessions or SSH tunnels: it answers commands with what `on_exec` returns and
-  upgraded connections with 501.
+- Tests that expect the fake daemon to run commands, agent runs or interactive
+  sessions, or to open SSH tunnels: it answers commands, attached or not, and
+  the agent with what `on_exec` returns, and SSH tunnels with 501.
 - Tests without `assert daemon.sandboxes == {}` after a run, when the code
   must clean up.

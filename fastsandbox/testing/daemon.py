@@ -1,9 +1,9 @@
 """A fake `sandboxd` on a Unix socket, its requests and its answers.
 
 `FakeDaemon` speaks enough of the daemon API for the client and FastSandbox: health, the life
-cycle of sandboxes, held sessions, command execution, network rules, credentials, files, image
-loading, and the pulls and exports of its published kits with the kit settings. Its state is in
-memory and every request is recorded.
+cycle of sandboxes, held sessions, command execution, attached executions and agent sessions,
+network rules, credentials, files, image loading, and the pulls and exports of its published kits
+with the kit settings. Its state is in memory and every request is recorded.
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ from .kits import PublishedKit, published_kits, repository
 __all__ = ["FakeDaemon", "Request", "Response"]
 
 _REASONS = {
+    101: "Switching Protocols",
     200: "OK",
     201: "Created",
     400: "Bad Request",
@@ -91,8 +92,23 @@ Handler = Callable[[Request], Response | Awaitable[Response]]
 
 
 ExecHandler = Callable[[str, list[str]], ExecOutput | Awaitable[ExecOutput]]
-"""Decides what a command of `POST /sandbox/{name}/exec` prints and exits with,
-from the sandbox name and the command."""
+"""Decides what a command prints and exits with, from the sandbox name and the command: one of
+`POST /sandbox/{name}/exec`, one attached (`exec/attach`), or the agent of an agent session."""
+
+
+@dataclass
+class _Attached(Response):
+    """The answer of an attached execution: `101 Switching Protocols`, then its output.
+
+    Attributes:
+        exec_id: The identifier of the execution, in the `Sandboxes-Exec-Id` header.
+        tty: Whether the output is raw, as with a terminal, rather than multiplexed.
+        run: Runs the command once the connection is switched, and gives its output.
+    """
+
+    exec_id: str = ""
+    tty: bool = False
+    run: Callable[[], Awaitable[ExecOutput]] | None = None
 
 
 def _message(status: int, message: str, code: str | None = None) -> Response:
@@ -132,6 +148,7 @@ class FakeDaemon:
         self._dir: Path | None = None
         self._server: asyncio.Server | None = None
         self._holds: dict[str, list[asyncio.Event]] = {}
+        self._executions: dict[str, dict[str, Any]] = {}
         self._default_routes()
 
     # Set-up.
@@ -181,7 +198,12 @@ class FakeDaemon:
         return register
 
     def on_exec(self, handler: ExecHandler) -> ExecHandler:
-        """Decides what commands print and exit with; usable as a decorator."""
+        """Decides what commands print and exit with; usable as a decorator.
+
+        It answers the commands run with `exec`, those attached (`Sandbox.attach`, which an
+        agent task runs its agent with), and agent sessions, given `[agent, *args]`: the agent
+        of the sandbox and the arguments of the session.
+        """
         self._exec = handler
         return handler
 
@@ -201,6 +223,9 @@ class FakeDaemon:
                     break
                 self.requests.append(request)
                 response = await self._dispatch(request)
+                if isinstance(response, _Attached):
+                    await self._attached(reader, writer, request, response)
+                    break
                 await self._send(writer, request, response)
                 if response.hold:
                     break
@@ -259,6 +284,54 @@ class FakeDaemon:
         with contextlib.suppress(ConnectionError):
             await writer.drain()
 
+    async def _attached(
+        self,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+        request: Request,
+        response: _Attached,
+    ) -> None:
+        """Switches the connection to a raw stream, then runs the command and sends its output.
+
+        Without a terminal, the output is multiplexed as the daemon does (the 8-byte header of
+        Docker, stream 1 for stdout and 2 for stderr); with one, it is raw. What the client
+        writes, the standard input, is read and left aside. The end of the output is the end of
+        the stream the client reads; the connection closes once the client leaves, or the fake
+        stops.
+        """
+        head = (
+            "HTTP/1.1 101 Switching Protocols\r\nconnection: Upgrade\r\nupgrade: tcp\r\n"
+            f"sandboxes-exec-id: {response.exec_id}\r\n\r\n"
+        )
+        writer.write(head.encode())
+        await writer.drain()
+        # Reading the standard input keeps the connection from being reset when it closes.
+        stdin = asyncio.ensure_future(reader.read())
+        execution = self._executions[response.exec_id]
+        try:
+            output = await response.run() if response.run is not None else ExecOutput(exit_code=0)
+            stdout, stderr = output.stdout.encode(), output.stderr.encode()
+            if response.tty:
+                writer.write(stdout + stderr)
+            else:
+                for stream, data in ((1, stdout), (2, stderr)):
+                    if data:
+                        writer.write(bytes([stream, 0, 0, 0]) + len(data).to_bytes(4, "big") + data)
+            execution.update(running=False, exit_code=output.exit_code)
+            writer.write_eof()
+            await writer.drain()
+            event = asyncio.Event()
+            name = request.params.get("name", "")
+            self._holds.setdefault(name, []).append(event)
+            waited = asyncio.ensure_future(event.wait())
+            await asyncio.wait({stdin, waited}, return_when=asyncio.FIRST_COMPLETED)
+            waited.cancel()
+            with contextlib.suppress(ValueError):
+                self._holds[name].remove(event)
+        finally:
+            execution["running"] = False
+            stdin.cancel()
+
     def _release(self, name: str) -> None:
         """Closes the held sessions of the sandbox `name`."""
         for event in self._holds.pop(name, []):
@@ -278,7 +351,10 @@ class FakeDaemon:
             ("POST", "/sandbox/{name}/stop", lambda r: self._set_status(r, "stopped")),
             ("GET", "/sandbox/{name}/session", self._session),
             ("POST", "/sandbox/{name}/exec", self._exec_route),
-            ("POST", "/sandbox/{name}/exec/attach", lambda r: _message(501, "not faked")),
+            ("POST", "/sandbox/{name}/exec/attach", self._attach),
+            ("POST", "/sandbox/{name}/agent/session", self._agent_session),
+            ("GET", "/sandbox/{name}/exec/{exec_id}", self._exec_inspect),
+            ("POST", "/sandbox/{name}/exec/{exec_id}/resize", self._resize),
             ("POST", "/sandbox/{name}/ssh", lambda r: _message(501, "not faked")),
             ("PUT", "/sandbox/{name}/files", self._put_files),
             ("GET", "/sandbox/{name}/files", self._get_files),
@@ -413,6 +489,56 @@ class FakeDaemon:
         outcome = self._exec(name, list((request.json() or {}).get("cmd", [])))
         output = await outcome if asyncio.iscoroutine(outcome) else outcome
         return Response(200, output.model_dump())  # type: ignore[union-attr]
+
+    def _attach(self, request: Request) -> Response:
+        """`POST /sandbox/{name}/exec/attach`: the command, attached."""
+        body = request.json() or {}
+        return self._execution(request, list(body.get("cmd", [])), tty=bool(body.get("tty")))
+
+    def _agent_session(self, request: Request) -> Response:
+        """`POST /sandbox/{name}/agent/session`: the agent of the sandbox, with its arguments.
+
+        The daemon starts a stopped sandbox for the session.
+        """
+        body = request.json() or {}
+        sandbox = self.sandboxes.get(request.params["name"])
+        if sandbox is not None:
+            sandbox["status"] = "running"
+        agent = str(sandbox["agent"]) if sandbox is not None else ""
+        return self._execution(request, [agent, *body.get("args", [])], tty=bool(body.get("tty")))
+
+    def _execution(self, request: Request, cmd: list[str], *, tty: bool) -> Response:
+        """Starts an execution of `cmd` in the sandbox of the request, run by `on_exec`."""
+        name = request.params["name"]
+        if name not in self.sandboxes:
+            return _message(404, f'sandbox "{name}" not found')
+        exec_id = uuid.uuid4().hex
+        self._executions[exec_id] = {"id": exec_id, "running": True, "exit_code": None}
+
+        async def run() -> ExecOutput:
+            outcome = self._exec(name, cmd)
+            return await outcome if asyncio.iscoroutine(outcome) else outcome  # type: ignore[return-value]
+
+        return _Attached(101, exec_id=exec_id, tty=tty, run=run)
+
+    def _exec_inspect(self, request: Request) -> Response:
+        """`GET /sandbox/{name}/exec/{exec_id}`: the state of an attached execution."""
+        execution = self._executions.get(request.params["exec_id"])
+        if execution is None:
+            return _message(404, f'execution "{request.params["exec_id"]}" not found')
+        return Response(200, execution)
+
+    def _resize(self, request: Request) -> Response:
+        """`POST /sandbox/{name}/exec/{exec_id}/resize`: a `409` once the command has ended.
+
+        The executions of the fake end as soon as their output is sent.
+        """
+        execution = self._executions.get(request.params["exec_id"])
+        if execution is None:
+            return _message(404, f'execution "{request.params["exec_id"]}" not found')
+        if not execution["running"]:
+            return _message(409, "the execution is not running", "exec_not_running")
+        return Response(200, {})
 
     def _put_files(self, request: Request) -> Response:
         """`PUT /sandbox/{name}/files`: the files of the archive go in `files`.

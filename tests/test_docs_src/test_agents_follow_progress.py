@@ -1,5 +1,5 @@
 """`docs_src/agents/follow_progress.py`: its declaration and the progress
-handler; running the agent needs the real daemon and a key."""
+handler."""
 
 from __future__ import annotations
 

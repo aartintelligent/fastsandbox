@@ -47,9 +47,10 @@ Add its test next to the others (`testing` skill):
 - a task: run it with `app.run(...)` against the fake daemon, `on_exec`
   deciding what its commands print, and assert on the result, the requests
   the daemon received and `daemon.sandboxes == {}`;
-- an agent task: an agent run needs the real daemon, so assert on what the
-  task declares (its agent, its network rules, its markers, its inputs and
-  result schemas).
+- an agent task: run it against the fake daemon too, `on_exec` answering the
+  command of the agent (branch on `cmd[0]`), and assert on what the task does
+  with that answer, and on what it declares (its agent, its network rules, its
+  markers, its inputs and result schemas).
 
 Run the tests (`uv run pytest`) until they pass.
 
