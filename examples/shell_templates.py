@@ -9,7 +9,8 @@ sandbox gets a file, is stopped and saved (`Sandbox.save`); the second starts
 from the saved image (the `template` of its creation request, with
 `PullPolicy.NEVER`: the image is on this host only), its request stored as
 JSON and replayed, and finds the file. The image is then exported to
-`examples/target/templates/`, removed, and loaded back from the file
+`examples/target/templates/` chunk by chunk, as the daemon streams it
+(`Images.export_stream`), removed, and loaded back from the file
 (`Images.load_file`), the way a template moves to another host.
 
 It needs the daemon running for the current user. Both sandboxes, the image
@@ -23,6 +24,7 @@ Run it with:
 
 from __future__ import annotations
 
+import asyncio
 import os
 import sys
 from pathlib import Path
@@ -124,15 +126,24 @@ async def main() -> None:
             print(f"{sandbox.name} starts from the image and holds {SAVED_FILE}")
 
         # 5. Move the image as a file, the way a template goes to another host.
-        # `export()` gives the archive as bytes, in the `docker save` format; `load_file()`
-        # loads it from a file of the host, on this daemon or another. The archive names its
-        # tag: the image comes back under the same one.
+        # `export_stream()` gives the archive in the `docker save` format chunk by chunk, as
+        # the daemon sends it: it is written to the file as it comes, never held whole in
+        # memory, as an archive of hundreds of megabytes would be (`export()` gives it as
+        # bytes). `load_file()` loads it from a file of the host, on this daemon or another.
+        # The archive names its tag: the image comes back under the same one.
         images = client.images
-        data = await images.export(tag)
         archive.parent.mkdir(parents=True, exist_ok=True)
-        archive.write_bytes(data)
+        size = 0
+        file = await asyncio.to_thread(archive.open, "wb")
+        try:
+            async with await images.export_stream(tag) as export:
+                async for chunk in export:
+                    size += len(chunk)
+                    await asyncio.to_thread(file.write, chunk)
+        finally:
+            await asyncio.to_thread(file.close)
         print(f"image exported to {archive}", file=sys.stderr)
-        print(f"exported to a file of {len(data) // MIB} MiB")
+        print(f"exported to a file of {size // MIB} MiB, chunk by chunk")
         await images.remove(tag)
         if await images.exists(tag):
             raise SystemExit("error: the image is still there")

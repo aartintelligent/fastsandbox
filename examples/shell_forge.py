@@ -23,7 +23,16 @@ library refuses a mixin where it is written, with the kit and the reason
 (`InvalidKitError`), rather than sending the daemon a kit it would half apply;
 a kit only the CLI resolves is refused before anything is pulled
 (`KitForge.check`). A mixin directory that does not exist is no refusal of the
-kit, but a file of the host that cannot be read (`HostFileError`).
+kit, but a file of the host that cannot be read (`HostFileError`). Kits are
+named as the CLI takes them (`KitRef`): `shell` is the agent, `./my-kit` a
+directory only the CLI builds.
+
+Once forged, the package is shown to be a creation request and its images:
+the request assembled again from its parts (`CreateRequest.for_agent`), then
+the package assembled by hand from its request and its images
+(`KitPackage.in_memory`, `PackageImage.in_memory`), as a kit forger of one's
+own would. Last, the package saved on the host gives its base kit to another
+composition (`KitForge.forge_over_base`), without pulling the image again.
 
 The package is forged in memory, its images too: nothing is written on the
 host (`KitPackage.dir` is `None`), and it is tied to the API of the daemon it
@@ -34,8 +43,9 @@ rules of the first as rules of the sandbox, and removes them with it.
 It needs the daemon running for the current user, and no `sbx` CLI. It writes
 under `examples/target/forged/`, replaced at every run: the Python mixin as a
 kit directory (`forged-tools`), the package saved from memory
-(`shell-forge-saved`, `KitPackage.save`), and the same kit forged straight into
-a directory (`shell-forge`); both packages are opened again, as a later
+(`shell-forge-saved`, `KitPackage.save`), the same kit forged straight into
+a directory (`shell-forge`), and the base kit of the saved package composed
+again with the JSON mixin (`shell-forge-reused`); packages are opened again, as a later
 process does (a `KitCache` given a directory keeps its packages that way). The
 sandbox is deleted at the end; the images of the base kit and of the mixins
 stay on the daemon, as the kit images of the other examples do.
@@ -52,8 +62,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import fastsandbox
-from fastsandbox import Kit, KitDescriptor, KitForge, KitPackage, LifecycleStep, Mixin
+from fastsandbox import Kit, KitDescriptor, KitForge, KitPackage, KitRef, LifecycleStep, Mixin
 from fastsandbox.exceptions import ApiError, HostFileError, InvalidKitError, KitForgeError
+from fastsandbox.models import CreateRequest, PackageImage
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -74,6 +85,9 @@ SAVED = FORGED / "shell-forge-saved"
 
 OUTPUT = FORGED / "shell-forge"
 """Where the same kit is forged straight into a directory."""
+
+REUSED = FORGED / "shell-forge-reused"
+"""Where the base kit of the saved package is composed again with the JSON mixin."""
 
 BASE = "docker.io/sbx/shell:latest"
 """The published base kit, rebuilt from its image."""
@@ -162,6 +176,7 @@ async def main() -> None:
     )
     package = await forge.forge(kit)
     describe(package, client)
+    by_hand(package)
 
     # 6. Create a sandbox from the package, and check what both mixins did.
     # `client.create()` takes a package as it is: it loads the images of the package the
@@ -233,10 +248,21 @@ async def refusals(forge: KitForge) -> None:
     # A name with a slash is an image, which only the CLI resolves as a mixin.
     refused("a mixin named as an image", lambda: Mixin.from_ref("ghcr.io/acme/tools:1"))
 
+    # `KitRef.base` reads a text as `sbx create <kit>` reads its base kit, without forging: a
+    # name without a slash is an agent, `shell` here; a name with a slash an image; a path
+    # written as one a directory, which only the CLI builds.
+    shell = KitRef.base("shell")
+    if (shell.kind, shell.agent) != ("agent", fastsandbox.Agent.SHELL):
+        raise SystemExit(f"error: sbx create shell takes {shell!r}")
+    print(f"sbx create shell takes {shell!r}")
+    directory = KitRef.base("./my-kit")
+    if directory.kind != "local":
+        raise SystemExit(f"error: sbx create ./my-kit takes {directory!r}")
+    print(f"sbx create ./my-kit takes {directory!r}, a directory only the CLI builds")
     # A base kit written as a path is a directory, which only the CLI builds: `check()`
     # tells it without pulling anything, as a `KitForgeError`, and `forge()` refuses it all
     # the same.
-    local = Kit(base="./my-kit")
+    local = Kit.of(directory)
     try:
         await forge.check(local)
     except KitForgeError as error:
@@ -406,6 +432,52 @@ async def has_rule(client: Client, rule: str, host: str) -> bool:
     return any(r.name == rule and any(bare in resource for resource in r.resources) for r in rules)
 
 
+def by_hand(package: KitPackage) -> None:
+    """Assembles the package again from its parts, as a kit forger of one's own would.
+
+    Raises:
+        SystemExit: When the request or the package assembled differs from the one forged.
+    """
+    # A package is a creation request and the images it needs. The request assembled from
+    # its parts, as a forger assembles it, is the one the package replays: a request for the
+    # agent of the base kit (`CreateRequest.for_agent`, no kit yet, images pulled when
+    # missing), given the kits of the package and their artifacts. `{{name}}` stands for the
+    # name of each sandbox.
+    agent = package.agent
+    if agent is None:
+        raise SystemExit("error: the package names no agent")
+    assembled = CreateRequest.for_agent("{{name}}", agent.name).model_copy(
+        update={"kits": package.kit_refs, "kit_artifacts": package.kit_artifacts}
+    )
+    if assembled != package.request("{{name}}"):
+        raise SystemExit("error: the request assembled from the package differs from its own")
+    print(
+        f"its creation request is a request for the {agent.name} agent with these kits and "
+        "their artifacts (CreateRequest.for_agent)"
+    )
+    # The images of a package forged in memory hold their archives in memory: `images` lists
+    # them, `image_archive(index)` gives the bytes of one. `PackageImage.in_memory` makes an
+    # image of an archive, loaded under its reference when the daemon does not hold it yet,
+    # and `KitPackage.in_memory` a package of a request and its images: all a package needs
+    # to create sandboxes.
+    images = []
+    for index, image in enumerate(package.images):
+        if image.reference is None or image.path is not None:
+            raise SystemExit("error: an image of the package built in memory is not in memory")
+        archive = package.image_archive(index)
+        print(f"  image {image.reference}: {len(archive)} bytes, in memory")
+        images.append(PackageImage.in_memory(image.reference, archive))
+    rebuilt = KitPackage.in_memory(assembled, images)
+    if rebuilt.request("{{name}}") != package.request("{{name}}") or len(rebuilt.images) != len(
+        package.images
+    ):
+        raise SystemExit("error: the package assembled by hand differs from the one built")
+    print(
+        f"the same package assembled by hand from its request and its {len(rebuilt.images)} "
+        "images (KitPackage.in_memory)"
+    )
+
+
 async def kept(client: Client, forge: KitForge, kit: Kit, package: KitPackage) -> None:
     """Saves `package` into `SAVED`, forges `kit` into `OUTPUT`, and opens both again.
 
@@ -457,6 +529,16 @@ async def kept(client: Client, forge: KitForge, kit: Kit, package: KitPackage) -
         f"opened again from it, without forging: {len(opened.kit_refs)} kits, for the API "
         f"{opened.compiled_api} the daemon speaks"
     )
+
+    # A package saved once gives its base kit to another composition: `forge_over_base` takes
+    # the base kit of the package alone, its first kit, without pulling its image again, and
+    # leaves its other kits out; the JSON mixin, named as `sbx create --kit` takes it
+    # (`KitRef.mixin`), comes after it. (`forge_over` would keep every kit of the package.)
+    json_mixin = Mixin.from_ref(KitRef.mixin(str(JSON_MIXIN)))
+    reused = await forge.forge_over_base(saved, [json_mixin], REUSED)
+    if reused.kit_refs != [saved.kit_refs[0], json_mixin.reference]:
+        raise SystemExit(f"error: the base kit composed again holds {reused.kit_refs}")
+    print(f"the base kit of the package composed again: {', '.join(reused.kit_refs)}")
 
 
 def images_outside(package: KitPackage, directory: Path) -> list[str]:

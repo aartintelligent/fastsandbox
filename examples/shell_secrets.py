@@ -28,7 +28,8 @@ Each update gets the answer of the daemon (`CredentialsOutcome`), which names
 the credentials it withholds: those a kit of the sandbox declares and the
 daemon does not authorize, whose values the proxy then never injects. The
 shell kit declares none, so the daemon withholds nothing, which the example
-checks.
+checks. A program that holds its secrets as `pydantic.SecretStr` hands them to
+the library as they are, the second secret shows it.
 
 It needs the daemon running for the current user, and reaches
 `postman-echo.com` over plain HTTP from the sandbox. Every value is a dummy
@@ -51,6 +52,8 @@ import sys
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+from pydantic import SecretStr
 
 import fastsandbox
 from fastsandbox import ProxiedKey
@@ -238,13 +241,16 @@ async def custom_secrets(sandbox: Sandbox) -> str:
     # `get_secret_value()`.
     length = len(secret.value.get_secret_value())
     print(f"the value of the echo secret, as a log prints it: {secret.value} ({length} characters)")
+    # A secret the program holds as a `pydantic.SecretStr` is handed over as it is: nothing
+    # exposes its value on the way, until the request the extension sends the daemon.
+    held = SecretStr(OTHER_VALUE)
     # `env_name` records a variable for the placeholder too, which the daemon does not set,
     # as this step shows below. The custom secrets of an update replace those of the sandbox
     # as a whole: one update carries all of them.
     secrets = (
         CredentialsUpdate()
         .with_custom_secret(secret)
-        .with_custom_secret(CustomSecret.new([OTHER_HOST], other, OTHER_VALUE))
+        .with_custom_secret(CustomSecret.new([OTHER_HOST], other, held))
     )
     # The update goes to the daemon over the socket, which hands the values to the proxy of
     # this sandbox. Its answer names the credentials it withholds.

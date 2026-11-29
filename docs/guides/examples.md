@@ -54,18 +54,18 @@ describes each of them in full.
 
 | Example | Shows |
 |---|---|
-| [`shell-lifecycle`][shell-lifecycle] | The life of a sandbox: streamed creation, typed errors, sessions, start and stop, ports, working directory, guarded deletion |
+| [`shell-lifecycle`][shell-lifecycle] | The life of a sandbox: streamed creation, a failed creation read from its line, typed errors, sessions, start and stop, ports, working directory, guarded deletion |
 | [`shell-exec`][shell-exec] | Commands: outputs and exit codes, `check`, users, working directory, environment, deadlines, standard input |
 | [`shell-files`][shell-files] | Files, executable scripts, whole directories in both directions, tar archives |
 | [`shell-network`][shell-network] | The network policy of one sandbox: denied hosts, HTTP rules, checks, activity log |
-| [`shell-policy`][shell-policy] | The global policy: rules added, checked and removed, hosts a rule cannot name refused before they are sent, host path permissions, approval prompts |
+| [`shell-policy`][shell-policy] | The global policy: rules added, checked and removed, hosts a rule cannot name refused with their reason (`HostPattern`) and before they are sent, host path permissions, approval prompts |
 | [`shell-ports`][shell-ports] | A web server in the sandbox, published on a port of the host |
-| [`shell-secrets`][shell-secrets] | Custom secrets, a [proxied key](../client/credentials.md#proxied-keys) and service credentials pushed through the socket, injected by the proxy; the answer of the daemon, and the [credentials it withholds](../client/credentials.md#withheld-credentials) |
+| [`shell-secrets`][shell-secrets] | Custom secrets, one held as a `SecretStr`, a [proxied key](../client/credentials.md#proxied-keys) and service credentials pushed through the socket, injected by the proxy; the answer of the daemon, and the [credentials it withholds](../client/credentials.md#withheld-credentials) |
 | [`shell-ssh`][shell-ssh] | SSH through the socket, with the tunnel of the library relayed to the SSH client of the system |
 | [`shell-clone`][shell-clone] | Clone mode: the sandbox works on a private clone, the host fetches its commits |
-| [`shell-templates`][shell-templates] | A sandbox saved as an image, started again, exported and loaded back |
+| [`shell-templates`][shell-templates] | A sandbox saved as an image, started again, exported chunk by chunk and loaded back |
 | [`shell-kits`][shell-kits] | A YAML mixin compiled by the `sbx` CLI, added to running sandboxes in place and by a container swap |
-| [`shell-forge`][shell-forge] | A package forged without the `sbx` CLI, with a [mixin written in Python](../client/kits.md#mixins-written-in-python) and one read from its directory; what the forge refuses; the package saved and opened again |
+| [`shell-forge`][shell-forge] | A package forged without the `sbx` CLI, with a [mixin written in Python](../client/kits.md#mixins-written-in-python) and one read from its directory; kits named as the CLI takes them (`KitRef`); what the forge refuses; the package assembled by hand from its request and its images; the package saved, opened again, and its base kit composed again |
 | [`shell-interactive`][shell-interactive] | An interactive shell relayed to the local terminal, resizing included |
 | [`shell-events`][shell-events] | The event stream: the replay of recent state, then live events |
 
