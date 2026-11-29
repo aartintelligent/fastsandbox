@@ -32,7 +32,7 @@ Errors of a run (the sandbox is deleted whatever happens, unless `keep=True`):
 | Error | When |
 |---|---|
 | `pydantic.ValidationError` | invalid inputs, before anything is created; or a result that does not match the return annotation, after the sandbox is deleted |
-| `TaskError` | no such task, or a misdeclared task: two `WorkspaceDir`, a dependency with a plain parameter, a kit package held in memory, an agent kit that describes no agent |
+| `TaskError` | no such task, or a misdeclared task: two `WorkspaceDir`, a dependency with a plain parameter, an agent kit that describes no agent |
 | `SandboxTimeoutError` | the function went over the timeout of the task; `after` is the timeout in seconds |
 | `CommandFailedError` | a command run with `check=True` exited non-zero; `exit_code`, `stdout`, `stderr` |
 | `InvalidSpecError` | the spec of the sandbox breaks a rule, before anything is created: a host that is no pattern, a refusal covering the host of a key of the agent, a variable set twice |

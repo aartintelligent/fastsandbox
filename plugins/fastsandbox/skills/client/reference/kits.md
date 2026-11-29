@@ -114,7 +114,7 @@ text. Raises `KitCompileError`.
 | `dir: Path \| None` | its directory, `None` for a package held in memory |
 | `compiled_with`, `compiled_api` | the `sbx` version that compiled it (`None` when forged), the daemon API it was written for |
 | `suits(client) -> bool` | whether the daemon of `client` takes it: compiled by the `sbx` version it runs, or forged by this version of fastsandbox for its API |
-| `save(dir) -> KitPackage` | writes it, one held in memory included, into a directory, replacing a package there; a `SandboxSpec` or a FastSandbox task takes a package by its directory only |
+| `save(dir) -> KitPackage` | writes it, one held in memory included, into a directory, replacing a package there, for a later process; a `SandboxSpec()` is launched on one held in memory with `launch_package` |
 | `kit_refs`, `kit_artifacts` | the kit references (base first), what the daemon receives |
 | `images: list[PackageImage]` | its image archives (`path`, `None` in memory, and `reference`) |
 | `agent: KitAgent \| None` | the agent the base kit describes |
@@ -217,8 +217,9 @@ if __name__ == "__main__":
 - `Mixin.mcp()` refuses (`InvalidKitError`) an agent other than `claude`,
   `copilot` and `opencode`, two servers of one name, a stdio server given a
   token, a server reached at a URL given arguments.
-- A package held in memory (`dir is None`) cannot be launched by a spec or be
-  the kit of a task: `save(dir)` it first.
+- A package held in memory (`dir is None`) is launched by a spec that names no
+  base kit, `SandboxSpec().launch_package(client, package=package)`, and is
+  the kit of a task as it is; `save(dir)` keeps it for a later process.
 - After `add_to()`, the new container needs a session of its own: open a new
   `async with sandbox.running():` block.
 - Tests forge their kits against the fake daemon, which serves the published

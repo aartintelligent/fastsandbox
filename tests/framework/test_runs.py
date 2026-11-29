@@ -22,7 +22,7 @@ from fastsandbox import (
     Sandbox,
     WorkspaceDir,
 )
-from fastsandbox.exceptions import InvalidSpecError, TaskError
+from fastsandbox.exceptions import InvalidSpecError
 from fastsandbox.testing import FakeDaemon
 
 if TYPE_CHECKING:
@@ -59,13 +59,19 @@ async def test_a_composition_is_written_in_the_spec_and_forged_once(
     assert daemon.sandboxes == {}
 
 
-async def test_a_package_held_in_memory_cannot_be_launched(
+async def test_a_package_held_in_memory_is_the_kit_of_its_runs(
     client: fastsandbox.Client, daemon: FakeDaemon
 ) -> None:
     package = await KitForge(client).forge("shell")
+    assert package.dir is None
     app = app_of(daemon, kit=package)
-    with pytest.raises(TaskError, match="held in memory"):
+    async with app:
         await app.run("name")
+        await app.run("name")
+    # Forged once, before the runs: they launch their sandboxes on it, nothing pulled again.
+    assert len(daemon.requests_to("POST", "/docker/images/create")) == 1
+    assert len(daemon.requests_to("POST", "/sandbox")) == 2
+    assert daemon.sandboxes == {}
 
 
 async def test_a_kept_sandbox_stays_after_the_run(daemon: FakeDaemon) -> None:

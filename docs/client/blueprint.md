@@ -25,6 +25,7 @@ A spec starts from its base kit, then each method returns a new spec:
 |---|---|
 | `SandboxSpec.agent(agent)` | the kit of an [`Agent`][fastsandbox.Agent], resolved as `sbx create <agent>` resolves it |
 | `SandboxSpec.base(reference)` | a published kit, `docker.io/sbx/shell:latest` |
+| `SandboxSpec()` | no base kit: the sandbox is launched on a package the program holds (see [Launching on a package](#launching-on-a-package)) |
 | `SandboxSpec.package(dir)` | the kit package of a directory, compiled by the CLI or saved ([`KitPackage.save`][fastsandbox.KitPackage.save]), which must suit the daemon; the mixins, network rules and MCP servers of the spec are composed after every kit of the package, its own mixins included |
 | `with_arg(name, value)` | an argument of the base kit, `model` for `claude` |
 | `with_mixin(mixin)`, `with_mixin_dir(dir)` | a [mixin written in Python](kits.md#mixins-written-in-python), or the mixin of a directory |
@@ -118,6 +119,27 @@ its identifier, the step that failed (`start`, `network`, `keys`) and whether
 the sandbox stays (`kept`); the error of the daemon is its `__cause__`. A
 launch abandoned on the way, by a timeout or Ctrl-C, still removes the sandbox
 it created: the crate finishes it in a task of its own.
+
+### Launching on a package
+
+A program that holds a [kit package](kits.md#packages), forged once in memory
+or compiled, launches its sandboxes on it with
+[`spec.launch_package(client, name, keys, package=package)`][fastsandbox.SandboxSpec.launch_package],
+nothing written to a directory of its own. The spec names no base kit,
+`SandboxSpec()`, and the rules of `SandboxSpec.package` apply: the package
+suits the daemon, takes no kit arguments, and is launched as it is, or under
+the mixins, network rules and MCP servers of the spec, its own kits kept.
+A spec that names a base kit of its own is refused with `InvalidSpecError`,
+and `check` and `launch` refuse a spec without one. The JSON form of a spec
+has no such base kit: a package in memory is a value of the program.
+
+```python
+shell = await KitForge(client).forge("shell")
+spec = SandboxSpec().with_network_deny("*.pastebin.com")
+for job in ("job-1", "job-2"):
+    async with spec.launch_package(client, job, package=shell) as lease:
+        await lease.sandbox.exec(["make", "test"])
+```
 
 ## The report
 

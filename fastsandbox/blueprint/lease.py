@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
     from .. import _native
     from ..client import Client
-    from ..kits import KitCache
+    from ..kits import KitCache, KitPackage
     from .keys import Keys
     from .spec import SandboxSpec
 
@@ -116,20 +116,27 @@ class Launch:
         name: str,
         keys: Keys,
         cache: KitCache | None,
+        package: KitPackage | None = None,
     ) -> None:
         self.spec = spec
         self.name = name
         self._client = client
         self._keys = keys
         self._cache = cache
+        self._package = package
         self._lease: Lease | None = None
 
     async def _launch(self) -> Lease:
-        """Launches the sandbox."""
-        cache = self._cache.native if self._cache is not None else None
-        native = await self.spec.native.launch(
-            self._client.native, self.name, self._keys.native, cache
-        )
+        """Launches the sandbox, on the package given if there is one."""
+        if self._package is not None:
+            native = await self.spec.native.launch_package(
+                self._client.native, self.name, self._keys.native, self._package.native
+            )
+        else:
+            cache = self._cache.native if self._cache is not None else None
+            native = await self.spec.native.launch(
+                self._client.native, self.name, self._keys.native, cache
+            )
         self._lease = Lease(native, self._client)
         return self._lease
 

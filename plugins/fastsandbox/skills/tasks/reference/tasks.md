@@ -31,7 +31,7 @@ FastSandbox(name="fastsandbox", *, lifespan=None, kit="shell", kits=None,
 | Option | Default | What it does |
 |---|---|---|
 | `name` | the function name | The name the task is run by. A second task of the same name raises `TaskError`. |
-| `kit` | the kit of the application | A kit name (`"shell"`), a `Kit` composed with mixins and arguments, or a `KitPackage` of a directory (compiled, or `package.save(dir)`); a package held in memory makes the run raise `TaskError`. |
+| `kit` | the kit of the application | A kit name (`"shell"`), a `Kit` composed with mixins and arguments, or a `KitPackage`, compiled, saved or held in memory, launched as it is. |
 | `network` | no rule | A `Network` value: rules of its sandbox only (see network.md). |
 | `timeout` | None | Deadline of the function: seconds, a `timedelta`, or a duration string. |
 | `env` | None | Environment variables of the sandbox, a `dict[str, str]`. |

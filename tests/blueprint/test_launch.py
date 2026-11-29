@@ -9,8 +9,18 @@ from typing import TYPE_CHECKING
 import pytest
 
 import fastsandbox
-from fastsandbox import Agent, Keys, KeySpec, KitCache, KitCompiler, McpServer, SandboxSpec
-from fastsandbox.exceptions import LaunchError, NotFoundError
+from fastsandbox import (
+    Agent,
+    Keys,
+    KeySpec,
+    KitCache,
+    KitCompiler,
+    KitForge,
+    KitPackage,
+    McpServer,
+    SandboxSpec,
+)
+from fastsandbox.exceptions import InvalidSpecError, LaunchError, NotFoundError
 from fastsandbox.models import LeftOutReason
 from fastsandbox.testing import FakeDaemon, Request, Response, fake_package
 
@@ -97,6 +107,31 @@ async def test_the_rules_of_a_spec_come_after_the_mixins_of_its_package(
     async with spec.launch(client, "job-1") as lease:
         assert lease.report.kits == [*package.kit_refs, "/kits/docker-sandbox-network"]
     assert daemon.sandboxes == {}
+
+
+async def test_a_spec_is_launched_on_a_package_held_in_memory(
+    client: fastsandbox.Client, daemon: FakeDaemon
+) -> None:
+    shell = await KitForge(client).forge("shell")
+    spec = SandboxSpec().with_network_deny("ads.example.com")
+    for job in ("job-1", "job-2"):
+        async with spec.launch_package(client, job, package=shell) as lease:
+            assert lease.report.kits == [*shell.kit_refs, "/kits/docker-sandbox-network"]
+    # The package was forged once, and nothing was written for the launches.
+    assert len(daemon.requests_to(*PULL)) == 1
+    assert shell.dir is None
+    assert daemon.sandboxes == {}
+
+
+async def test_a_spec_launched_on_a_package_names_no_base_kit(
+    client: fastsandbox.Client, daemon: FakeDaemon, package: KitPackage
+) -> None:
+    with pytest.raises(InvalidSpecError):
+        await SandboxSpec.agent(Agent.CLAUDE).launch_package(client, "job-1", package=package)
+    # Nor is a spec without a base kit launched on its own.
+    with pytest.raises(InvalidSpecError):
+        await SandboxSpec().check(client)
+    assert daemon.requests_to("POST", "/sandbox") == []
 
 
 async def test_a_compiled_package_is_launched_as_it_is(
