@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 
 import fastsandbox
-from fastsandbox import KitAgent, KitPackage
+from fastsandbox import Kit, KitAgent, KitDescriptor, KitForge, KitPackage, LifecycleStep, Mixin
 from fastsandbox.kits import default_cache_dir
+from fastsandbox.models import CreateRequest, PackageImage
 from fastsandbox.testing import FakeDaemon, Request, Response, fake_package
 
 ARTIFACT = {
@@ -87,3 +88,47 @@ def test_a_package_is_saved_into_a_directory(package: KitPackage, tmp_path: Path
     assert saved.dir == tmp_path / "saved"
     assert saved.kit_refs == package.kit_refs
     assert KitPackage.open(tmp_path / "saved").kit_refs == package.kit_refs
+
+
+async def test_a_package_is_assembled_by_hand_from_its_request_and_its_images(
+    client: fastsandbox.Client,
+) -> None:
+    tools = Mixin(
+        reference="/kits/tools",
+        descriptor=KitDescriptor.mixin("Tools").with_install(LifecycleStep(command="true")),
+    )
+    # A mixin forged in Python has a source image, held in memory.
+    forged = await KitForge(client).forge(Kit(base="shell", mixins=(tools,)))
+    assert forged.images
+    images = []
+    for index, image in enumerate(forged.images):
+        archive = forged.image_archive(index)
+        assert image.path is None
+        assert image.size == len(archive) > 0
+        assert image.reference is not None
+        images.append(PackageImage.in_memory(image.reference, archive))
+    # The request assembled from its parts, as a forger assembles it, is the one of the package.
+    assert forged.agent is not None
+    template = CreateRequest.for_agent("{{name}}", forged.agent.name).model_copy(
+        update={"kits": forged.kit_refs, "kit_artifacts": forged.kit_artifacts}
+    )
+    assert template == forged.request("{{name}}")
+    package = KitPackage.in_memory(template, images)
+    assert package.dir is None
+    assert package.request("job-1") == forged.request("job-1")
+    assert [image.size for image in package.images] == [image.size for image in forged.images]
+    assert package.image_archive(0) == forged.image_archive(0)
+    with pytest.raises(IndexError):
+        package.image_archive(len(images))
+    # A template as JSON, and metadata, are taken too.
+    assert KitPackage.in_memory(template.model_dump(mode="json"), [], {"note": "x"}).kit_refs
+
+
+def test_a_package_by_hand_needs_the_archives_of_its_images(package: KitPackage) -> None:
+    listed = PackageImage(reference="sbx-kit-src:spec-0", size=3)
+    with pytest.raises(ValueError, match=r"PackageImage\.in_memory"):
+        KitPackage.in_memory(package.request("{{name}}"), [listed])
+    request = CreateRequest.for_agent("{{name}}", "shell")
+    assert request.pull_policy == "missing"
+    assert (request.kits, request.kit_artifacts) == ([], [])
+    assert KitPackage.in_memory(request, []).request("job-1").name == "job-1"

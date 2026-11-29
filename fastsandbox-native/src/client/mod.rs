@@ -30,7 +30,7 @@ pub(crate) use self::mcp::Mcp;
 pub(crate) use self::policy::Policy;
 pub(crate) use self::prompts::Prompts;
 pub(crate) use self::sandbox::Sandbox;
-pub(crate) use self::sandboxes::Sandboxes;
+pub(crate) use self::sandboxes::{Sandboxes, request_for_agent};
 
 use std::path::PathBuf;
 

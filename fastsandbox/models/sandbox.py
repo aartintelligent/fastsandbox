@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
+from .. import _native
 from ._base import Model
 from .mcp import McpGateway
 
@@ -245,6 +246,16 @@ class CreateRequest(Model):
     bindings_path: str | None = None
     ssh_agent_socket_path: str | None = None
     enable_virtiofs_cache: bool | None = None
+
+    @classmethod
+    def for_agent(cls, name: str, agent: str) -> CreateRequest:
+        """The creation request of the sandbox `name` for the agent `agent`, as a forger makes it.
+
+        It names no kit yet, and the images are pulled when missing: the forger sets `kits`
+        and `kit_artifacts`, one artifact per kit, base kit first. The name `{{name}}` makes it
+        the request of every sandbox of a kit package (`KitPackage.in_memory`).
+        """
+        return cls.model_validate(_native.request_for_agent(name, agent))
 
     def with_workspace(self, dir: str) -> CreateRequest:
         """The request, with `dir` of the host mounted as workspace."""

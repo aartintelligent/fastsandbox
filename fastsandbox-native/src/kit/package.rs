@@ -5,10 +5,13 @@
 
 use std::path::{Path, PathBuf};
 
-use docker_sandbox::kit::{ImageArchive, KitAgent as LibAgent, KitPackage as LibPackage};
+use docker_sandbox::kit::{
+    ImageArchive, KitAgent as LibAgent, KitPackage as LibPackage, PackageImage,
+};
 use docker_sandbox::sandbox::CreateRequest;
+use pyo3::exceptions::PyIndexError;
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
+use pyo3::types::{PyBytes, PyDict};
 use serde_json::Value;
 
 use crate::client::{Client, Sandbox};
@@ -24,6 +27,33 @@ pub(crate) struct KitPackage {
 
 #[pymethods]
 impl KitPackage {
+    /// A package held in memory: the creation request `template`, whose
+    /// `{{name}}` stands for the name of each sandbox, the metadata
+    /// `metadata` (what `kit.json` holds, `None` for none) and the images
+    /// `images`, `(reference, archive)` each, loaded under their reference
+    /// when the daemon does not hold them yet.
+    ///
+    /// # Errors
+    ///
+    /// Raises `InvalidRequestError` when `template` or `metadata` is not a
+    /// JSON object.
+    #[staticmethod]
+    #[pyo3(signature = (template, images, metadata=None))]
+    fn in_memory(
+        template: &Bound<'_, PyAny>,
+        images: Vec<(String, Vec<u8>)>,
+        metadata: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Self> {
+        let template: Value = from_py(template)?;
+        let metadata: Value = metadata.map(from_py).transpose()?.unwrap_or(Value::Null);
+        let images = images
+            .into_iter()
+            .map(|(reference, archive)| PackageImage::in_memory(reference, archive));
+        LibPackage::in_memory(template, metadata, images)
+            .map(|inner| Self { inner })
+            .map_err(crate::error::to_py)
+    }
+
     /// Opens the package compiled into `dir`.
     #[staticmethod]
     fn open(dir: PathBuf) -> PyResult<Self> {
@@ -84,7 +114,8 @@ impl KitPackage {
         to_py(py, &self.inner.kit_artifacts())
     }
 
-    /// The image archives of the package: `{"path", "reference"}`.
+    /// The image archives of the package: `{"path", "reference", "size"}`, the
+    /// size in bytes of an archive held in memory, or of its file.
     #[getter]
     fn images(&self, py: Python<'_>) -> PyResult<Vec<Py<PyAny>>> {
         self.inner
@@ -99,11 +130,46 @@ impl KitPackage {
                     ImageArchive::File(path) => Some(path.to_string_lossy().into_owned()),
                     _ => None,
                 };
+                let size = match &image.archive {
+                    ImageArchive::Memory(archive) => Some(archive.len() as u64),
+                    ImageArchive::File(path) => std::fs::metadata(path).ok().map(|file| file.len()),
+                    _ => None,
+                };
                 item.set_item("path", path)?;
                 item.set_item("reference", image.reference.as_deref())?;
+                item.set_item("size", size)?;
                 Ok(item.into_any().unbind())
             })
             .collect()
+    }
+
+    /// The archive of the image at `index` of the package: the bytes held in
+    /// memory, or those of its file.
+    ///
+    /// # Errors
+    ///
+    /// Raises `IndexError` for an index the package has no image at, and
+    /// `HostFileError` when the file cannot be read.
+    fn image_archive<'py>(&self, py: Python<'py>, index: usize) -> PyResult<Bound<'py, PyBytes>> {
+        let images = self.inner.images();
+        let image = images
+            .get(index)
+            .ok_or_else(|| PyIndexError::new_err(format!("the package has no image {index}")))?;
+        match &image.archive {
+            ImageArchive::Memory(archive) => Ok(PyBytes::new(py, archive)),
+            ImageArchive::File(path) => {
+                let archive = std::fs::read(path).map_err(|source| {
+                    crate::error::to_py(docker_sandbox::Error::File {
+                        path: path.clone(),
+                        source,
+                    })
+                })?;
+                Ok(PyBytes::new(py, &archive))
+            }
+            _ => Err(PyIndexError::new_err(format!(
+                "the image {index} of the package is in no archive this version reads"
+            ))),
+        }
     }
 
     /// The creation request of a sandbox named `name` from this package.

@@ -16,6 +16,8 @@ from .. import _native
 from ..models import Created, CreateRequest, PackageImage, SwapOutcome, wire
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
     from ..client import Client, Sandbox
 
 __all__ = ["KitAgent", "KitPackage"]
@@ -90,6 +92,40 @@ class KitPackage:
         return self._native
 
     @classmethod
+    def in_memory(
+        cls,
+        template: CreateRequest | Mapping[str, Any],
+        images: Iterable[PackageImage],
+        metadata: Mapping[str, Any] | None = None,
+    ) -> KitPackage:
+        """A package assembled by hand, held in memory: a creation request and its images.
+
+        `template` is the creation request of every sandbox of the package, whose name
+        `{{name}}` stands for the name of each one, as a forger of one's own assembles it
+        (`CreateRequest.for_agent`, its kits and their artifacts). `images` hold their archives
+        (`PackageImage.in_memory`), loaded under their reference when the daemon does not hold
+        them yet. `metadata` is what `kit.json` holds besides, none by default.
+
+        Raises:
+            ValueError: When an image holds no archive (one listed by a package rather than
+                made with `PackageImage.in_memory`).
+            InvalidRequestError: When `template` or `metadata` is not a JSON object.
+        """
+        archives = []
+        for image in images:
+            if image.archive is None or image.reference is None:
+                raise ValueError(
+                    "an image of a package assembled by hand holds its archive and its "
+                    "reference: make it with PackageImage.in_memory(reference, archive)"
+                )
+            archives.append((image.reference, image.archive))
+        form = wire(template) if isinstance(template, CreateRequest) else dict(template)
+        native = _native.KitPackage.in_memory(
+            form, archives, dict(metadata) if metadata is not None else None
+        )
+        return cls(native)
+
+    @classmethod
     def open(cls, dir: str | os.PathLike[str]) -> KitPackage:
         """Opens the package forged or compiled into `dir`.
 
@@ -153,8 +189,17 @@ class KitPackage:
 
     @property
     def images(self) -> list[PackageImage]:
-        """The image archives of the package."""
+        """The image archives of the package, without their bytes (`image_archive`)."""
         return [PackageImage.model_validate(image) for image in self._native.images]
+
+    def image_archive(self, index: int) -> bytes:
+        """The archive of the image at `index` of `images`: held in memory, or of its file.
+
+        Raises:
+            IndexError: When the package has no image at `index`.
+            HostFileError: When the file of the archive cannot be read.
+        """
+        return self._native.image_archive(index)
 
     def request(self, name: str) -> CreateRequest:
         """The creation request of a sandbox named `name` from this package."""

@@ -28,7 +28,18 @@ directory), whose `spec.yaml` the forge reads in the JSON subset of YAML, a
 argument may name (`claude.model`). A mixin path that names no directory
 raises `InvalidKitError`, a directory whose `spec.yaml` cannot be read
 `HostFileError`. `label` is a readable name; `Kit.of(kit)` takes a
-composition or the name of its base kit.
+composition, the name of its base kit or a `KitRef`.
+
+### `KitRef` (frozen dataclass)
+
+`KitRef.base(text)` reads a text as `sbx create <text>` reads its base kit,
+`KitRef.mixin(text)` as `sbx create --kit <text>` reads a mixin, without forging:
+`kind` (`agent`, `image`, `local`, `git`, `other`) and `value` (the agent, the
+image without `oci://`, the path with `~` expanded, the repository); `agent`
+is the `Agent` of an agent kit; `str(ref)` is its value. `InvalidKitError` for
+a text the CLI refuses (a name without a slash that is no agent; for a mixin,
+one that names no directory). Taken by `Kit.of`, `KitForge.forge` and
+`Mixin.from_ref`.
 `client.create(kit=...)` accepts a name, a `Kit` or a `KitPackage`.
 
 ### `KitCache`
@@ -101,6 +112,9 @@ only the CLI resolves for instance: its base kit and its own mixins are kept
 with their images, `mixins` come after them; without a mixin, `KitForgeError`
 (nothing to forge, use the package as it is). A `SandboxSpec` of a package
 composes its mixins, rules and MCP servers this way.
+`await forge.forge_over_base(package, mixins=(), output=None) -> KitPackage`
+takes the base kit of the package alone (its first kit, its image not pulled
+again), its other kits left out, then `mixins`.
 
 ### `KitCompiler`
 
@@ -109,20 +123,22 @@ composes its mixins, rules and MCP servers this way.
 compiles into the directory `output`, without the cache. It runs the `sbx`
 CLI once on a throw-away sandbox behind a capturing proxy. A mixin given as
 text goes to the CLI as it is; a `Mixin` written in Python is written into a
-directory of the compiler for the CLI, and composed after the mixins given as
-text. Raises `KitCompileError`.
+directory of the compiler for the CLI, where it stands among the mixins given
+(they are composed in the order given). Raises `KitCompileError`.
 
 ### `KitPackage`
 
 | Member | What it is |
 |---|---|
 | `KitPackage.open(dir)` | opens a package written to a directory; `KitPackageError` when `dir` holds none |
+| `KitPackage.in_memory(template, images, metadata=None)` | a package assembled by hand: the creation request of every sandbox (`{{name}}` for the name; `CreateRequest.for_agent`, its kits and artifacts) and `PackageImage.in_memory(reference, archive)` images; `ValueError` for an image without its archive |
 | `dir: Path \| None` | its directory, `None` for a package held in memory |
 | `compiled_with`, `compiled_api` | the `sbx` version that compiled it (`None` when forged), the daemon API it was written for |
 | `suits(client) -> bool` | whether the daemon of `client` takes it: compiled by the `sbx` version it runs, or forged by this version of fastsandbox for its API |
 | `save(dir) -> KitPackage` | writes it, one held in memory included, into a directory, replacing a package there, for a later process; a `SandboxSpec()` is launched on one held in memory with `launch_package` |
 | `kit_refs`, `kit_artifacts` | the kit references (base first), what the daemon receives |
-| `images: list[PackageImage]` | its image archives (`path`, `None` in memory, and `reference`) |
+| `images: list[PackageImage]` | its image archives (`path`, `None` in memory, `reference`, `size` in bytes), without their bytes |
+| `image_archive(index) -> bytes` | the archive of an image, held in memory or read from its file; `IndexError` past the last |
 | `agent: KitAgent \| None` | the agent the base kit describes |
 | `request(name) -> CreateRequest` | the creation request of a sandbox of the kit |
 | `await load_images(client) -> int` | loads its images into the daemon |

@@ -9,19 +9,84 @@ the CLI alone, an image, a ZIP file or a Git repository.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from .. import _native
+from .agents import Agent
 from .mixins import Mixin
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    from .. import _native
+__all__ = ["Kit", "KitRef"]
 
-__all__ = ["Kit"]
+
+@dataclass(frozen=True)
+class KitRef:
+    """A kit, as the `sbx` CLI reads it from its name.
+
+    `KitRef.base(text)` reads a text as `sbx create <text>` reads its base kit, and
+    `KitRef.mixin(text)` as `sbx create --kit <text>` reads a mixin, by the rules
+    `docker-sandbox-kit` measured on the CLI.
+
+    Example:
+        >>> KitRef.base("claude")
+        KitRef(kind='agent', value='claude')
+        >>> KitRef.base("ghcr.io/acme/kit:1").kind
+        'image'
+
+    Attributes:
+        kind: `agent`, an agent `sbx` knows, by its published kit; `image`, an image of a
+            registry; `local`, a directory or a ZIP file of the host; `git`, a Git repository;
+            `other`, a kind a newer crate reads.
+        value: What names it: the agent, the image (without an `oci://` prefix), the path (`~`
+            expanded) or the repository, as written.
+    """
+
+    kind: Literal["agent", "image", "local", "git", "other"]
+    value: str
+
+    @classmethod
+    def base(cls, text: str) -> KitRef:
+        """The kit `sbx create <text>` takes as base kit.
+
+        A Git repository (`git+https://…`, `git+ssh://…`), an image (`oci://…`, or a name with
+        a slash, even when a directory of that name exists), a path written as one (`./…`,
+        `../…`, `/…`, `~/…`), and otherwise an agent.
+
+        Raises:
+            InvalidKitError: For a name without a slash that is not an agent `sbx` knows, as
+                the CLI refuses it, and for an empty text.
+        """
+        kind, value = _native.kit_ref(text)
+        return cls(kind, value)
+
+    @classmethod
+    def mixin(cls, text: str) -> KitRef:
+        """The kit `sbx create --kit <text>` takes as mixin.
+
+        A Git repository, an image written `oci://…`, a path written as one, a path relative to
+        the working directory that exists (`tools`, `kits/tools`), and otherwise an image when
+        the name holds a slash.
+
+        Raises:
+            InvalidKitError: For a name without a slash that names no directory, which the CLI
+                takes neither for a path nor for an image, and for an empty text.
+        """
+        kind, value = _native.kit_ref(text, mixin=True)
+        return cls(kind, value)
+
+    @property
+    def agent(self) -> Agent | None:
+        """The agent the kit is, for an `agent` kit."""
+        return Agent(self.value) if self.kind == "agent" else None
+
+    def __str__(self) -> str:
+        return self.value
 
 
 class Kit(BaseModel):
@@ -49,9 +114,11 @@ class Kit(BaseModel):
     args: dict[str, str] = {}
 
     @classmethod
-    def of(cls, kit: Kit | str) -> Kit:
+    def of(cls, kit: Kit | KitRef | str) -> Kit:
         """`kit` as a composition: itself, or the base kit it names, without mixins."""
-        return kit if isinstance(kit, Kit) else cls(base=kit)
+        if isinstance(kit, Kit):
+            return kit
+        return cls(base=str(kit))
 
     @property
     def label(self) -> str:
