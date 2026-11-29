@@ -11,20 +11,27 @@ same, without the `sbx` CLI.
 
 Like `sbx run cursor [PATH] [-- AGENT_ARGS...]`, the example takes the
 directory the agent works on, mounted read-write at the same path, and
-arguments for the agent after `--`: options added to its default command, or a
-prompt in its place. Without a directory, nothing of the host is mounted: the
-agent works in the filesystem of the sandbox.
+arguments for the agent after `--`: when the first is an option, they follow
+its default command; otherwise, a prompt or a subcommand of the agent, they
+take its place, the program of the kit kept. Without a directory, nothing of
+the host is mounted: the agent works in the filesystem of the sandbox.
 
 Credentials: a Cursor key in `CURSOR_API_KEY`: it reaches the agent as a
 placeholder the proxy of the sandbox replaces in the requests to the hosts of
 its service, and the agent never sees it. A secret stored with `sbx secret set`
 serves as well; without any, log in inside the session.
 
+The last command runs the prompt without a terminal: with `-p` and `--trust`,
+Cursor prints its answer and exits, as the profile of the agent runs it
+(`Agent.CURSOR.headless`, which also asks for JSON output). Options, they
+follow the default command of the kit.
+
 Run it with:
 
     just example agent-cursor
     just example agent-cursor ~/my-project
     just example agent-cursor ~/my-project -- "explain this project"
+    just example agent-cursor ~/my-project -- -p "explain this project" --trust
 """
 
 from __future__ import annotations

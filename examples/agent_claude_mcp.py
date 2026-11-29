@@ -17,11 +17,15 @@ placeholder the proxy of the sandbox replaces in the requests to the hosts of
 its service, and the agent never sees it. A secret stored with `sbx secret set`
 serves as well; without any, log in inside the session with `/login`.
 
+The last command runs the prompt without a terminal, as the last one of
+`agent-claude` does.
+
 Run it with:
 
     just example agent-claude-mcp
     just example agent-claude-mcp ~/my-project
     just example agent-claude-mcp ~/my-project -- "explain this project"
+    just example agent-claude-mcp ~/my-project -- -p "explain this project"
 """
 
 from __future__ import annotations

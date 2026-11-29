@@ -1,4 +1,4 @@
-"""Codex in a throw-away sandbox, with the MCP server of the examples.
+r"""Codex in a throw-away sandbox, with the MCP server of the examples.
 
 The example asks the MCP policy of the daemon whether it may register itself as
 a local MCP server, registers itself (`sbx mcp add`), loads the server into the
@@ -18,11 +18,16 @@ the hosts of its service, and the agent never sees it. A secret stored with
 `sbx secret set` serves as well; without any, log in inside the session, or
 sign in on the host beforehand with `sbx secret set openai --oauth`.
 
+The last command runs the prompt without a terminal, as the last one of
+`agent-codex` does.
+
 Run it with:
 
     just example agent-codex-mcp
     just example agent-codex-mcp ~/my-project
     just example agent-codex-mcp ~/my-project -- "explain this project"
+    just example agent-codex-mcp ~/my-project -- exec \
+        --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check "explain this project"
 """
 
 from __future__ import annotations

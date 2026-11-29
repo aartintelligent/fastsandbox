@@ -11,20 +11,26 @@ without the `sbx` CLI.
 
 Like `sbx run kiro [PATH] [-- AGENT_ARGS...]`, the example takes the directory
 the agent works on, mounted read-write at the same path, and arguments for the
-agent after `--`: options added to its default command, or a prompt in its
-place. Without a directory, nothing of the host is mounted: the agent works in
-the filesystem of the sandbox.
+agent after `--`: when the first is an option, they follow its default command;
+otherwise, a prompt or a subcommand of the agent, they take its place, the
+program of the kit kept. Without a directory, nothing of the host is mounted:
+the agent works in the filesystem of the sandbox.
 
 Credentials: none that `sbx` can inject for Kiro, which it knows no service
 for: no proxy can hold its key. Sign in with the device flow the agent offers on
 its first run, or set `KIRO_API_KEY`, given to the session of the agent as it
 is: unlike a key the proxy holds, its value is then visible inside the sandbox.
 
+The last command runs the prompt without a terminal: with `--no-interactive`,
+Kiro prints its answer and exits, as the profile of the agent runs it
+(`Agent.KIRO.headless`). An option, it follows the default command of the kit.
+
 Run it with:
 
     just example agent-kiro
     just example agent-kiro ~/my-project
     just example agent-kiro ~/my-project -- "explain this project"
+    just example agent-kiro ~/my-project -- --no-interactive "explain this project"
 """
 
 from __future__ import annotations

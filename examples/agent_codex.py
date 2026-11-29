@@ -1,4 +1,4 @@
-"""Codex in a throw-away sandbox, through the socket alone.
+r"""Codex in a throw-away sandbox, through the socket alone.
 
 The kit of the agent is forged without the `sbx` CLI, a sandbox is created
 from it, the credentials found in the environment are given to that sandbox
@@ -11,9 +11,10 @@ same, without the `sbx` CLI.
 
 Like `sbx run codex [PATH] [-- AGENT_ARGS...]`, the example takes the directory
 the agent works on, mounted read-write at the same path, and arguments for the
-agent after `--`: options added to its default command, or a prompt in its
-place. Without a directory, nothing of the host is mounted: the agent works in
-the filesystem of the sandbox.
+agent after `--`: when the first is an option, they follow its default command;
+otherwise, a prompt or a subcommand of the agent, they take its place, the
+program of the kit kept. Without a directory, nothing of the host is mounted:
+the agent works in the filesystem of the sandbox.
 
 Credentials: an OpenAI key in `OPENAI_API_KEY` or `CODEX_API_KEY`: it reaches
 the agent as a placeholder the proxy of the sandbox replaces in the requests to
@@ -21,11 +22,19 @@ the hosts of its service, and the agent never sees it. A secret stored with
 `sbx secret set` serves as well; without any, log in inside the session, or
 sign in on the host beforehand with `sbx secret set openai --oauth`.
 
+The last command runs the prompt without a terminal: with `exec`, Codex prints
+its answer and exits, as the profile of the agent runs it
+(`Agent.CODEX.headless`, which also asks for JSON output). `exec` is not an
+option: it takes the place of the default command of the kit, its program kept,
+so the options of the kit are given again.
+
 Run it with:
 
     just example agent-codex
     just example agent-codex ~/my-project
     just example agent-codex ~/my-project -- "explain this project"
+    just example agent-codex ~/my-project -- exec \
+        --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check "explain this project"
 """
 
 from __future__ import annotations

@@ -17,11 +17,15 @@ secret for. Sign in with the device flow the agent offers on first run, or set
 `KIRO_API_KEY`, given to the session of the agent as it is: unlike a key the
 proxy holds, its value is then visible inside the sandbox.
 
+The last command runs the prompt without a terminal, as the last one of
+`agent-kiro` does.
+
 Run it with:
 
     just example agent-kiro-mcp
     just example agent-kiro-mcp ~/my-project
     just example agent-kiro-mcp ~/my-project -- "explain this project"
+    just example agent-kiro-mcp ~/my-project -- --no-interactive "explain this project"
 """
 
 from __future__ import annotations

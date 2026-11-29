@@ -177,27 +177,34 @@ and deletes the sandbox when the session ends.
 
 Like `sbx run AGENT [PATH] [-- AGENT_ARGS...]`, an example takes the directory
 the agent works on, mounted read-write at the same path, and arguments for the
-agent after `--`: options added to its default command, or a prompt in its
-place. Without a directory, nothing of the host is mounted: the agent works in
-the filesystem of the sandbox.
+agent after `--`: when the first is an option, they follow its default command;
+otherwise, a prompt or a subcommand of the agent, they take its place, the
+program of the kit kept. Without a directory, nothing of the host is mounted:
+the agent works in the filesystem of the sandbox.
 
 ```sh
 just example agent-claude
 just example agent-claude ~/my-project
 just example agent-claude ~/my-project -- "explain this project"
+just example agent-claude ~/my-project -- -p "explain this project"
 ```
 
-| Agent | Examples | Credential read from the environment |
-|---|---|---|
-| Claude Code | [`agent-claude`](agent_claude.py), [`agent-claude-mcp`](agent_claude_mcp.py) | `ANTHROPIC_API_KEY` |
-| Codex | [`agent-codex`](agent_codex.py), [`agent-codex-mcp`](agent_codex_mcp.py) | `OPENAI_API_KEY` or `CODEX_API_KEY` |
-| OpenCode | [`agent-opencode`](agent_opencode.py), [`agent-opencode-mcp`](agent_opencode_mcp.py) | Any of the provider keys below |
-| GitHub Copilot | [`agent-copilot`](agent_copilot.py), [`agent-copilot-mcp`](agent_copilot_mcp.py) | `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` |
-| Cursor | [`agent-cursor`](agent_cursor.py), [`agent-cursor-mcp`](agent_cursor_mcp.py) | `CURSOR_API_KEY` |
-| Devin | [`agent-devin`](agent_devin.py), [`agent-devin-mcp`](agent_devin_mcp.py) | `DEVIN_API_KEY` |
-| Docker Agent | [`agent-docker-agent`](agent_docker_agent.py), [`agent-docker-agent-mcp`](agent_docker_agent_mcp.py) | Any of the provider keys below |
-| Droid | [`agent-droid`](agent_droid.py), [`agent-droid-mcp`](agent_droid_mcp.py) | `FACTORY_API_KEY` |
-| Kiro | [`agent-kiro`](agent_kiro.py), [`agent-kiro-mcp`](agent_kiro_mcp.py) | `KIRO_API_KEY`, given to the agent as is: `sbx` knows no service secret for Kiro |
+The last command runs the prompt without a terminal: Claude Code prints its
+answer and exits. Each agent has its own way, in the last column of the table:
+the command of its profile (`Agent.headless`), without the JSON output the
+profile asks for. The docstring of each example gives the whole command.
+
+| Agent | Examples | Credential read from the environment | One prompt, no terminal |
+|---|---|---|---|
+| Claude Code | [`agent-claude`](agent_claude.py), [`agent-claude-mcp`](agent_claude_mcp.py) | `ANTHROPIC_API_KEY` | `-p "…"` |
+| Codex | [`agent-codex`](agent_codex.py), [`agent-codex-mcp`](agent_codex_mcp.py) | `OPENAI_API_KEY` or `CODEX_API_KEY` | `exec --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check "…"` |
+| OpenCode | [`agent-opencode`](agent_opencode.py), [`agent-opencode-mcp`](agent_opencode_mcp.py) | Any of the provider keys below | `run --auto "…"` |
+| GitHub Copilot | [`agent-copilot`](agent_copilot.py), [`agent-copilot-mcp`](agent_copilot_mcp.py) | `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` | `-p "…" --no-ask-user` |
+| Cursor | [`agent-cursor`](agent_cursor.py), [`agent-cursor-mcp`](agent_cursor_mcp.py) | `CURSOR_API_KEY` | `-p "…" --trust` |
+| Devin | [`agent-devin`](agent_devin.py), [`agent-devin-mcp`](agent_devin_mcp.py) | `DEVIN_API_KEY` | `-p "…"` |
+| Docker Agent | [`agent-docker-agent`](agent_docker_agent.py), [`agent-docker-agent-mcp`](agent_docker_agent_mcp.py) | Any of the provider keys below | `--exec "…"` |
+| Droid | [`agent-droid`](agent_droid.py), [`agent-droid-mcp`](agent_droid_mcp.py) | `FACTORY_API_KEY` | `exec --auto high "…"` |
+| Kiro | [`agent-kiro`](agent_kiro.py), [`agent-kiro-mcp`](agent_kiro_mcp.py) | `KIRO_API_KEY`, given to the agent as is: `sbx` knows no service secret for Kiro | `--no-interactive "…"` |
 
 Provider keys: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` (or
 `GOOGLE_API_KEY`), `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `MISTRAL_API_KEY`,
@@ -301,15 +308,15 @@ just example agent-codex-automation "Add a div operation to calc.sh, with its te
 
 | Agent | Example | Non-interactive command |
 |---|---|---|
-| Claude Code | [`agent-claude-automation`](agent_claude_automation.py) | `claude --dangerously-skip-permissions -p <prompt> --output-format stream-json --verbose` |
-| Codex | [`agent-codex-automation`](agent_codex_automation.py) | `codex exec --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check --json <prompt>` |
-| OpenCode | [`agent-opencode-automation`](agent_opencode_automation.py) | `opencode run --auto <prompt>` |
-| GitHub Copilot | [`agent-copilot-automation`](agent_copilot_automation.py) | `copilot --yolo -p <prompt> --no-ask-user` |
-| Cursor | [`agent-cursor-automation`](agent_cursor_automation.py) | `cursor-agent --yolo -p <prompt> --trust --output-format stream-json` |
-| Droid | [`agent-droid-automation`](agent_droid_automation.py) | `droid exec --auto high -o stream-json <prompt>` |
-| Devin | [`agent-devin-automation`](agent_devin_automation.py) | `devin --permission-mode dangerous --respect-workspace-trust=false -p <prompt>` |
-| Kiro | [`agent-kiro-automation`](agent_kiro_automation.py) | `kiro chat --trust-all-tools --no-interactive <prompt>` |
-| Docker Agent | [`agent-docker-agent-automation`](agent_docker_agent_automation.py) | `docker-agent run --yolo --exec <prompt>` |
+| Claude Code | [`agent-claude-automation`](agent_claude_automation.py) | `claude --dangerously-skip-permissions -p <prompt> --output-format stream-json --verbose` | `-p "…"` |
+| Codex | [`agent-codex-automation`](agent_codex_automation.py) | `codex exec --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check --json <prompt>` | `exec --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check "…"` |
+| OpenCode | [`agent-opencode-automation`](agent_opencode_automation.py) | `opencode run --auto <prompt>` | `run --auto "…"` |
+| GitHub Copilot | [`agent-copilot-automation`](agent_copilot_automation.py) | `copilot --yolo -p <prompt> --no-ask-user` | `-p "…" --no-ask-user` |
+| Cursor | [`agent-cursor-automation`](agent_cursor_automation.py) | `cursor-agent --yolo -p <prompt> --trust --output-format stream-json` | `-p "…" --trust` |
+| Droid | [`agent-droid-automation`](agent_droid_automation.py) | `droid exec --auto high -o stream-json <prompt>` | `exec --auto high "…"` |
+| Devin | [`agent-devin-automation`](agent_devin_automation.py) | `devin --permission-mode dangerous --respect-workspace-trust=false -p <prompt>` | `-p "…"` |
+| Kiro | [`agent-kiro-automation`](agent_kiro_automation.py) | `kiro chat --trust-all-tools --no-interactive <prompt>` | `--no-interactive "…"` |
+| Docker Agent | [`agent-docker-agent-automation`](agent_docker_agent_automation.py) | `docker-agent run --yolo --exec <prompt>` | `--exec "…"` |
 
 The command is the headless command of the profile of the agent,
 `Agent.headless(package.agent, prompt)`: the program and its run options come

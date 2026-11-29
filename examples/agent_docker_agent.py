@@ -11,9 +11,10 @@ the same, without the `sbx` CLI.
 
 Like `sbx run docker-agent [PATH] [-- AGENT_ARGS...]`, the example takes the
 directory the agent works on, mounted read-write at the same path, and
-arguments for the agent after `--`: options added to its default command, or a
-prompt in its place. Without a directory, nothing of the host is mounted: the
-agent works in the filesystem of the sandbox.
+arguments for the agent after `--`: when the first is an option, they follow
+its default command; otherwise, a prompt or a subcommand of the agent, they
+take its place, the program of the kit kept. Without a directory, nothing of
+the host is mounted: the agent works in the filesystem of the sandbox.
 
 Credentials: the key of any model provider: `ANTHROPIC_API_KEY`,
 `OPENAI_API_KEY`, `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), `OPENROUTER_API_KEY`,
@@ -23,11 +24,17 @@ requests to the hosts of its provider, and the agent never sees it; a key whose
 provider the kit declares no credential for is left out. A secret stored with
 `sbx secret set` serves as well; without any, log in inside the session.
 
+The last command runs the prompt without a terminal: with `--exec`, Docker
+Agent prints its answer and exits, as the profile of the agent runs it
+(`Agent.DOCKER_AGENT.headless`). An option, it follows the default command of
+the kit.
+
 Run it with:
 
     just example agent-docker-agent
     just example agent-docker-agent ~/my-project
     just example agent-docker-agent ~/my-project -- "explain this project"
+    just example agent-docker-agent ~/my-project -- --exec "explain this project"
 """
 
 from __future__ import annotations

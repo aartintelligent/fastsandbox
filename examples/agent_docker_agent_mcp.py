@@ -21,11 +21,15 @@ requests to the hosts of its provider, and the agent never sees it; a key whose
 provider the kit declares no credential for is left out. A secret stored with
 `sbx secret set` serves as well; without any, log in inside the session.
 
+The last command runs the prompt without a terminal, as the last one of
+`agent-docker-agent` does.
+
 Run it with:
 
     just example agent-docker-agent-mcp
     just example agent-docker-agent-mcp ~/my-project
     just example agent-docker-agent-mcp ~/my-project -- "explain this project"
+    just example agent-docker-agent-mcp ~/my-project -- --exec "explain this project"
 """
 
 from __future__ import annotations
