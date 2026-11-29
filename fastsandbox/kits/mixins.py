@@ -18,6 +18,7 @@ from .descriptor import KitDescriptor
 
 if TYPE_CHECKING:
     from .agents import Agent
+    from .kit import KitRef
     from .mcp import McpServer
 
 __all__ = ["Mixin"]
@@ -71,18 +72,18 @@ class Mixin(BaseModel):
         return cls.model_validate(_native.read_mixin(os.fspath(directory)))
 
     @classmethod
-    def from_ref(cls, text: str) -> Mixin:
+    def from_ref(cls, text: str | KitRef) -> Mixin:
         """The mixin `text` names, read as `sbx create --kit` reads it: a directory.
 
         A path written as one (`./tools`, `/…`, `~/…`), or a name of a directory of the working
-        directory (`tools`), is read from its `spec.yaml`.
+        directory (`tools`), is read from its `spec.yaml`; a `KitRef.mixin` of a directory too.
 
         Raises:
             InvalidKitError: For a text that names no directory, or an image, a ZIP file or a
                 Git repository, which only the CLI resolves.
             HostFileError: When the directory or its `spec.yaml` cannot be read.
         """
-        return cls.model_validate(_native.mixin_from_ref(text))
+        return cls.model_validate(_native.mixin_from_ref(str(text)))
 
     def save(self, directory: str | os.PathLike[str]) -> Mixin:
         """Writes the mixin into `directory`, created if needed, as the CLI reads a local kit.

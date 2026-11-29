@@ -109,6 +109,34 @@ pub(crate) fn mixin_from_ref(py: Python<'_>, text: &str) -> PyResult<Py<PyAny>> 
     to_py(py, &mixin)
 }
 
+/// The kit the text `text` names, as `sbx create <text>` reads a base kit, or
+/// as `sbx create --kit <text>` reads a mixin when `mixin` is set: its kind,
+/// `agent`, `image`, `local` or `git`, and what names it, the agent, the image,
+/// the path (`~` expanded) or the repository. A kind a newer crate reads is
+/// `other`, with the text as it is.
+///
+/// # Errors
+///
+/// Raises `InvalidKitError` for a text the CLI would not read: a name without
+/// a slash that is not an agent `sbx` knows for a base kit, or that names no
+/// directory for a mixin, and an empty text.
+#[pyfunction]
+#[pyo3(signature = (text, mixin=false))]
+pub(crate) fn kit_ref(text: &str, mixin: bool) -> PyResult<(&'static str, String)> {
+    let kit = if mixin {
+        KitRef::mixin(text)
+    } else {
+        KitRef::base(text)
+    };
+    Ok(match kit.map_err(kit_to_py)? {
+        KitRef::Agent(agent) => ("agent", agent.name().to_owned()),
+        KitRef::Image(image) => ("image", image),
+        KitRef::Local(path) => ("local", path.to_string_lossy().into_owned()),
+        KitRef::Git(repository) => ("git", repository),
+        _ => ("other", text.to_owned()),
+    })
+}
+
 /// The base kit the text `text` names, read as `sbx create <kit>` reads it:
 /// `agent` and its name, `image` and its reference, or `cli` and the text, for
 /// a directory, a ZIP file or a Git repository, which only the CLI builds.

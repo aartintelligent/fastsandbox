@@ -107,6 +107,11 @@ compiled = await KitCache(sbx="sbx").package(client, acme)
 package = await KitForge(client).forge_over(compiled, ["./kits/my-mixin"])
 ```
 
+[`forge_over_base(package, mixins)`][fastsandbox.KitForge.forge_over_base]
+takes the base kit of the package alone, its first kit, without pulling its
+image again, and leaves its other kits out: a package saved or compiled once is
+composed again with other mixins.
+
 ## Compositions
 
 A [`Kit`][fastsandbox.Kit] composes a `base` kit with `mixins`, in order, and
@@ -123,6 +128,23 @@ by rules its audit measured on the CLI:
 
 A mixin may also be [written in Python](#mixins-written-in-python). The forge
 reads a `spec.yaml` written in the JSON subset of YAML.
+
+[`KitRef.base(text)`][fastsandbox.KitRef.base] and
+[`KitRef.mixin(text)`][fastsandbox.KitRef.mixin] read a text by those rules,
+without forging anything: a [`KitRef`][fastsandbox.KitRef] holds its `kind`,
+`agent`, `image`, `local` or `git`, and its `value`, the agent, the image, the
+path (`~` expanded) or the repository. A text the CLI would refuse raises
+[`InvalidKitError`][fastsandbox.exceptions.InvalidKitError]. A `KitRef` is
+taken where a kit is (`Kit.of`, `KitForge.forge`) and where a mixin is
+(`Mixin.from_ref`).
+
+```python
+from fastsandbox import KitRef
+
+KitRef.base("claude")              # KitRef(kind='agent', value='claude')
+KitRef.base("./my-kit").kind       # 'local', which only the CLI builds
+KitRef.mixin("tools").kind         # 'local' when ./tools exists
+```
 
 ```python
 from fastsandbox import Kit
@@ -241,7 +263,10 @@ holds none. It records:
   [`suits(client)`][fastsandbox.KitPackage.suits] compares with the daemon;
 - `images`, the image archives of the kits, which
   [`load_images(client)`][fastsandbox.KitPackage.load_images] loads into the
-  daemon; those of a package held in memory have no path;
+  daemon, each a [`PackageImage`][fastsandbox.models.PackageImage] with its
+  `reference`, its `path`, `None` for an archive held in memory, and its
+  `size`; [`image_archive(index)`][fastsandbox.KitPackage.image_archive]
+  gives the bytes of one;
 - `agent`, the [`KitAgent`][fastsandbox.KitAgent] the base kit describes, if
   any: its program, its run options, the command line that runs it
   ([`command(*args)`][fastsandbox.KitAgent.command]) and the hosts it needs
@@ -252,6 +277,26 @@ of a sandbox of the kit, which [`create_with(client, request)`][fastsandbox.KitP
 creates once adjusted, loading the images first; `client.create()` does both.
 [`save(dir)`][fastsandbox.KitPackage.save] writes a package, one held in
 memory included, into a directory.
+
+A package is a creation request and the images it needs, and a forger of one's
+own assembles it from them:
+[`KitPackage.in_memory(template, images)`][fastsandbox.KitPackage.in_memory]
+takes the request of every sandbox, whose name `{{name}}` stands for the name
+of each one ([`CreateRequest.for_agent`][fastsandbox.models.CreateRequest.for_agent],
+its kits and their artifacts), and images that hold their archives,
+[`PackageImage.in_memory(reference, archive)`][fastsandbox.models.PackageImage.in_memory],
+loaded under their reference when the daemon does not hold them yet.
+
+```python
+from fastsandbox import KitPackage
+from fastsandbox.models import PackageImage
+
+images = [
+    PackageImage.in_memory(image.reference, package.image_archive(index))
+    for index, image in enumerate(package.images)
+]
+same = KitPackage.in_memory(package.request("{{name}}"), images)
+```
 
 ## Kits added to a running sandbox
 

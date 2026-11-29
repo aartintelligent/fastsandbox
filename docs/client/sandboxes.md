@@ -153,7 +153,10 @@ the stream, not an exception: the daemon answers it with HTTP 200.
 
 The request comes from the kit package,
 [`KitPackage.request(name)`][fastsandbox.KitPackage.request], adjusted with the
-`with_*` methods of the request or `model_copy(update=...)`. Unlike
+`with_*` methods of the request or `model_copy(update=...)`; a request
+assembled from its parts starts from
+[`CreateRequest.for_agent(name, agent)`][fastsandbox.models.CreateRequest.for_agent],
+which names no kit yet. Unlike
 `client.create()`, the collection creates from images already on the daemon:
 load those of the package first, with
 [`load_images()`][fastsandbox.KitPackage.load_images].

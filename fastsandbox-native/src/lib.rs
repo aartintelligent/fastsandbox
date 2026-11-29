@@ -39,11 +39,12 @@ mod _native {
     #[pymodule_export]
     use crate::client::{
         Client, Daemon, Events, Images, Mcp, Policy, Prompts, ProxiedKey, Sandboxes,
+        request_for_agent,
     };
     #[pymodule_export]
     use crate::kit::{
         CompileJob, KitAgent, KitCache, KitCompiler, KitForge, KitPackage, agent_forwarded_env,
-        agent_headless, agent_keys, agents, check_mixin, kit_base, mcp_mixin, mcp_server,
+        agent_headless, agent_keys, agents, check_mixin, kit_base, kit_ref, mcp_mixin, mcp_server,
         mcp_server_form, mixin_from_ref, parse_descriptor, read_mixin, save_mixin,
     };
 

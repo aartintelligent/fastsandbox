@@ -2,6 +2,8 @@
 
 ::: fastsandbox.Kit
 
+::: fastsandbox.KitRef
+
 ::: fastsandbox.KitPackage
 
 ::: fastsandbox.KitAgent

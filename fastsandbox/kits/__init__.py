@@ -26,6 +26,7 @@ from .descriptor import NetworkConfig as NetworkConfig
 from .descriptor import NetworkRules as NetworkRules
 from .forge import KitForge as KitForge
 from .kit import Kit as Kit
+from .kit import KitRef as KitRef
 from .mcp import McpServer as McpServer
 from .mixins import Mixin as Mixin
 from .package import KitAgent as KitAgent

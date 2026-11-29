@@ -98,6 +98,32 @@ class KitForge:
             return KitPackage(await native.build())
         return KitPackage(await native.forge(os.fspath(output)))
 
+    async def forge_over_base(
+        self,
+        package: KitPackage,
+        mixins: Iterable[str | Mixin] = (),
+        output: str | os.PathLike[str] | None = None,
+    ) -> KitPackage:
+        """Forges `mixins` over the base kit of `package` alone: in memory, or into `output`.
+
+        The base kit is the first kit of the package, as it was forged or compiled, taken
+        without pulling its image again; the other kits of the package and their images are
+        left out, as `forge_over` would keep them. A package saved or compiled once is composed
+        again this way with other mixins.
+
+        Raises:
+            InvalidKitError: When a mixin names no directory, is one only the CLI resolves, or
+                the forge refuses its descriptor.
+            KitForgeError: When the kit policy of the daemon forbids forging it.
+            HostFileError: When a mixin directory or its `spec.yaml` cannot be read.
+        """
+        native = _native.KitForge.over_base_package(
+            self._client.native, package.native, mixin_args(tuple(mixins))
+        )
+        if output is None:
+            return KitPackage(await native.build())
+        return KitPackage(await native.forge(os.fspath(output)))
+
 
 def composition(client: Client, kit: Kit) -> _native.KitForge:
     """The forge of the crate for `kit`, for the daemon of `client`.

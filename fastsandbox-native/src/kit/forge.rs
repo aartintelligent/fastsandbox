@@ -81,6 +81,28 @@ impl KitForge {
         Ok(Self { inner })
     }
 
+    /// The composition of the base kit of `package`, its first kit, its
+    /// other kits and their images left out, then `mixins`, for the daemon
+    /// of `client`.
+    ///
+    /// # Errors
+    ///
+    /// As `over_package`.
+    #[staticmethod]
+    #[pyo3(signature = (client, package, mixins=Vec::new()))]
+    fn over_base_package(
+        client: &Client,
+        package: &KitPackage,
+        mixins: Vec<MixinArg<'_>>,
+    ) -> PyResult<Self> {
+        let mut inner = docker_sandbox_kit::KitForge::new(client.inner.clone())
+            .with_base_package(package.inner.clone());
+        for mixin in mixins {
+            inner = inner.with_mixin(mixin.into_mixin()?);
+        }
+        Ok(Self { inner })
+    }
+
     /// Checks what can be checked before forging, without pulling or
     /// writing anything: the base kit, the arguments that name it, and the
     /// kit policy of the daemon.

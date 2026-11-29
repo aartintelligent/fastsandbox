@@ -65,6 +65,17 @@ impl Sandboxes {
     }
 }
 
+/// The creation request of the sandbox `name` for the agent `agent`, as a
+/// kit forger assembles one: no kit yet, the images pulled when missing.
+#[pyfunction]
+pub(crate) fn request_for_agent(
+    py: Python<'_>,
+    name: String,
+    agent: String,
+) -> PyResult<Py<PyAny>> {
+    to_py(py, &CreateRequest::for_agent(name, agent))
+}
+
 /// A creation event as a tagged dictionary.
 fn create_event(py: Python<'_>, event: CreateEvent) -> PyResult<Py<PyAny>> {
     let item = PyDict::new(py);

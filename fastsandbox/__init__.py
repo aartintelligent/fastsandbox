@@ -61,6 +61,7 @@ from .kits import KitCompiler as KitCompiler
 from .kits import KitDescriptor as KitDescriptor
 from .kits import KitForge as KitForge
 from .kits import KitPackage as KitPackage
+from .kits import KitRef as KitRef
 from .kits import LifecycleStep as LifecycleStep
 from .kits import McpServer as McpServer
 from .kits import Mixin as Mixin

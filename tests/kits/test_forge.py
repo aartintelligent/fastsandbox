@@ -215,3 +215,20 @@ async def test_mixins_are_forged_over_every_kit_of_a_package(
     # Without a mixin there is nothing to forge: the package is launched as it is.
     with pytest.raises(KitForgeError, match="no mixin to forge"):
         await forge.forge_over(compiled)
+
+
+async def test_mixins_are_forged_over_the_base_kit_of_a_package_alone(
+    client: fastsandbox.Client, fake_sbx: FakeSbx, tmp_path: Path
+) -> None:
+    compiled = await KitCompiler(client, sbx=fake_sbx.path).compile(
+        "shell", tmp_path / "compiled", mixins=["./kits/other"]
+    )
+    tools = Mixin(
+        reference="/kits/tools",
+        descriptor=KitDescriptor.mixin("Tools").with_install(LifecycleStep(command="echo tools")),
+    )
+    package = await KitForge(client).forge_over_base(compiled, [tools])
+    # The base kit of the package, its mixin left out, then the mixin given.
+    assert package.kit_refs == [compiled.kit_refs[0], "/kits/tools"]
+    saved = await KitForge(client).forge_over_base(compiled, [tools], tmp_path / "forged")
+    assert saved.dir == tmp_path / "forged"
