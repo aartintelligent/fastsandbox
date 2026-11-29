@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use docker_sandbox_kit::{Agent, KitDescriptor, KitRef, McpServer, Mixin};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::convert::{from_py, to_py};
@@ -126,46 +127,149 @@ pub(crate) fn parse_descriptor(py: Python<'_>, text: &str) -> PyResult<Py<PyAny>
     to_py(py, &descriptor)
 }
 
-/// An MCP server as it crosses the boundary: its name, the URL of its
-/// endpoint, and the variable of its bearer token, if it takes one.
-type ServerParts = (String, String, Option<String>);
-
-/// The MCP server named `name` that a process of the host serves on `port` of
-/// its loopback: its name, its URL as the sandbox reaches it, and the
-/// variable of its bearer token.
-#[pyfunction]
-pub(crate) fn mcp_host_server(name: String, port: u16) -> ServerParts {
-    let server = McpServer::host(name, port);
-    (
-        server.name().to_owned(),
-        // A server of the host is always reached at a URL.
-        server.url().unwrap_or_default().to_owned(),
-        server.token_env().map(str::to_owned),
-    )
+/// An MCP server as it crosses the boundary: what makes it, and what the
+/// crate makes of it, the URL the agent reaches it at and the variable of its
+/// token.
+#[derive(Debug, Deserialize, Serialize)]
+struct ServerDescription {
+    /// `host`, `remote` or `stdio`, as its JSON form names it.
+    kind: String,
+    /// Name the agent knows it under.
+    name: String,
+    /// URL of its endpoint, unless it is a stdio one.
+    url: Option<String>,
+    /// Variable of the sandbox holding its bearer token, if it takes one.
+    token_env: Option<String>,
+    /// Port of the loopback of the host, for a server of the host.
+    port: Option<u16>,
+    /// Program and arguments, for a stdio server; arguments given to a
+    /// server reached at a URL otherwise.
+    #[serde(default)]
+    command: Vec<String>,
 }
 
-/// The mixin that registers `servers` in the configuration of the agent
-/// named `agent`, built by the crate, in its JSON form.
+impl ServerDescription {
+    /// The description of `server`, made from the JSON form `form`.
+    fn of(server: &McpServer, form: &Value) -> Self {
+        Self {
+            kind: form["kind"].as_str().unwrap_or_default().to_owned(),
+            name: server.name().to_owned(),
+            url: server.url().map(str::to_owned),
+            token_env: server.token_env().map(str::to_owned),
+            port: form["port"]
+                .as_u64()
+                .and_then(|port| u16::try_from(port).ok()),
+            command: form["command"]
+                .as_array()
+                .map(|command| {
+                    command
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .collect()
+                })
+                .unwrap_or_default(),
+        }
+    }
+
+    /// The server of the crate the description makes, as its constructors
+    /// make it: what it holds that the server does not take, a token for a
+    /// stdio server or arguments for one reached at a URL, is kept for
+    /// `Mixin::mcp` to refuse.
+    fn server(self) -> PyResult<McpServer> {
+        let missing = |what: &str| {
+            PyValueError::new_err(format!(
+                "the {} server {} has no {what}",
+                self.kind, self.name
+            ))
+        };
+        let (server, args) = match self.kind.as_str() {
+            "host" => {
+                let port = self.port.ok_or_else(|| missing("port"))?;
+                (McpServer::host(&self.name, port), self.command)
+            }
+            "remote" => {
+                let url = self.url.clone().ok_or_else(|| missing("url"))?;
+                (McpServer::remote(&self.name, url), self.command)
+            }
+            "stdio" => {
+                let mut command = self.command.into_iter();
+                let program = command.next().ok_or_else(|| missing("program"))?;
+                (McpServer::stdio(&self.name, program), command.collect())
+            }
+            other => {
+                return Err(PyValueError::new_err(format!(
+                    "{other:?} is not a kind of MCP server: host, remote or stdio"
+                )));
+            }
+        };
+        let server = match self.token_env {
+            Some(env) if server.token_env() != Some(env.as_str()) => server.with_bearer_env(env),
+            _ => server,
+        };
+        Ok(if args.is_empty() {
+            server
+        } else {
+            server.with_args(args)
+        })
+    }
+}
+
+/// The MCP server of the JSON form `form`, `{"kind": "host", "name", "port"}`
+/// and the like, described as the crate makes it.
+///
+/// # Errors
+///
+/// Raises `ValueError` for a form the crate does not read.
+#[pyfunction]
+pub(crate) fn mcp_server(py: Python<'_>, form: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    let form: Value = from_py(form)?;
+    let server: McpServer = serde_json::from_value(form.clone())
+        .map_err(|error| PyValueError::new_err(format!("not an MCP server: {error}")))?;
+    to_py(py, &ServerDescription::of(&server, &form))
+}
+
+/// The JSON form of the MCP server `description`, as a spec holds it.
+///
+/// # Errors
+///
+/// Raises `InvalidKitError` for a server no JSON form describes: a stdio
+/// server given a token, or a server reached at a URL given arguments.
+#[pyfunction]
+pub(crate) fn mcp_server_form(
+    py: Python<'_>,
+    description: &Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    let server = from_py::<ServerDescription>(description)?.server()?;
+    let form = serde_json::to_value(&server).map_err(|error| {
+        kit_to_py(docker_sandbox_kit::Error::InvalidKit {
+            kit: server.name().to_owned(),
+            message: error.to_string(),
+        })
+    })?;
+    to_py(py, &form)
+}
+
+/// The mixin that registers the servers `servers` in the configuration of
+/// the agent named `agent`, built by the crate, in its JSON form.
 ///
 /// # Errors
 ///
 /// Raises `InvalidKitError` for an agent `sbx` does not know or one without an
-/// MCP adapter, no server, two servers of the same name, or a name, a URL or
-/// a variable the crate refuses.
+/// MCP adapter, no server, two servers of the same name, a name, a URL or a
+/// variable the crate refuses, a stdio server without a program or given a
+/// token, or a server reached at a URL given arguments.
 #[pyfunction]
 pub(crate) fn mcp_mixin(
     py: Python<'_>,
     agent: &str,
-    servers: Vec<ServerParts>,
+    servers: Vec<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
     let agent: Agent = agent.parse().map_err(kit_to_py)?;
-    let servers = servers.into_iter().map(|(name, url, token_env)| {
-        let server = McpServer::remote(name, url);
-        match token_env {
-            Some(env) => server.with_bearer_env(env),
-            None => server,
-        }
-    });
+    let servers = servers
+        .into_iter()
+        .map(|server| from_py::<ServerDescription>(&server)?.server())
+        .collect::<PyResult<Vec<_>>>()?;
     let mixin = Mixin::mcp(agent, servers).map_err(kit_to_py)?;
     to_py(py, &mixin)
 }

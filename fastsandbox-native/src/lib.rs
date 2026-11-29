@@ -38,7 +38,7 @@ mod _native {
     #[pymodule_export]
     use crate::kit::{
         CompileJob, KitAgent, KitCache, KitCompiler, KitForge, KitPackage, agent_forwarded_env,
-        agent_headless, agent_keys, agents, check_mixin, mcp_host_server, mcp_mixin,
+        agent_headless, agent_keys, agents, check_mixin, mcp_mixin, mcp_server, mcp_server_form,
         parse_descriptor, read_mixin, save_mixin,
     };
 

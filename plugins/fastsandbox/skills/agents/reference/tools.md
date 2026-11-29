@@ -22,12 +22,21 @@ An agent reaches MCP servers in one of two ways:
 - `McpServer.remote(name, url)`: a remote server the agent calls itself;
   `.with_bearer_env(env)` sends the content of the variable `env` of the
   sandbox as its bearer.
+- `McpServer.stdio(name, program)`: a program the agent starts in the
+  sandbox, as `agent`, over its standard input and output; `.with_args(*args)`
+  gives it arguments. No token, no host; its program is installed by another
+  mixin or the image of the kit.
+- `server.kind` (`host`, `remote`, `stdio`), `name`, `url`, `token_env`,
+  `port`, `command`; `server.to_json()` is its JSON form in the crate,
+  `McpServer.from_json(form)` reads one.
 - `server.env(token) -> dict[str, str]`: the variable of the creation request
   that gives the server its token; `ValueError` for a server without one.
 - `Mixin.mcp(agent, *servers) -> Mixin`: the mixin, built by the crate;
-  `InvalidKitError` for an agent other than `claude`, no server, two of the
-  same name, a name, URL or variable it cannot register. Compose it with the
-  kit of the agent: `kit=Kit(base="claude", mixins=(Mixin.mcp("claude", tools),))`.
+  `InvalidKitError` for an agent other than `claude`, `copilot` or `opencode`,
+  no server, two of the same name, a name, URL or variable it cannot register, a
+  stdio server given a token or a server at a URL given arguments. Compose it
+  with the kit of the agent: `kit=Kit(base="claude", mixins=(Mixin.mcp("claude",
+  tools),))`.
 - `await ctx.sandbox.load_mcp_server(server)`: loads a server registered with
   `sbx mcp add` into the gateway of the run's sandbox; raises `NotFoundError`
   when the server is not registered. Returns the loaded server.
