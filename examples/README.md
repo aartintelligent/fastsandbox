@@ -418,7 +418,12 @@ module path, and import it as `common`.
 
 The programs run inside a sandbox, [`tools.py`](common/programs/tools.py) (a
 web server and an HTTP client through the proxy of the sandbox) and
-[`mcp_client.py`](common/programs/mcp_client.py), are scripts of the Python
-standard library alone: the `shell` kit ships Python 3, so an example copies
-them into the sandbox with `Sandbox.write_file` and runs them as they are,
-where the examples of `docker-sandbox` build static musl binaries.
+[`mcp_client.py`](common/programs/mcp_client.py), are scripts an example copies
+into the sandbox with `Sandbox.write_file`, where the examples of
+`docker-sandbox` build static musl binaries. `tools.py` is of the Python
+standard library alone, run with the `python3` the kits ship. `mcp_client.py`
+is the client of the official MCP Python SDK, as the examples of
+`docker-sandbox` use the official Rust SDK: it declares the SDK as inline
+script metadata, and `uv run`, which the kits ship too, installs it in the
+sandbox on first use, from the package index, through the proxy of the
+sandbox.

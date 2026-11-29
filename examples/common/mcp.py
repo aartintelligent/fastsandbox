@@ -5,7 +5,8 @@ loads them into the gateway of a sandbox. The gateway answers inside the
 sandbox only: its port on the host refuses requests that do not come through
 the proxy of the sandbox. A client therefore checks a gateway from inside:
 `SandboxClient` copies the MCP client of `programs/mcp_client.py` into the
-sandbox and runs it there.
+sandbox and runs it there with `uv run`, the client of the official MCP Python
+SDK, which `uv` installs in the sandbox on first use.
 
 The tools are served with the official MCP Python SDK (`mcp`, the `examples`
 dependency group), in two ways:
@@ -516,11 +517,14 @@ class Session:
 
 
 class SandboxClient:
-    """The MCP client of `programs/mcp_client.py`, copied into a sandbox.
+    """The MCP client of `programs/mcp_client.py`, copied into a sandbox and run with `uv run`.
 
-    It talks to the gateway exactly as the agent of the sandbox would: from
-    inside, through the proxy of the sandbox, which adds the credential of the
-    gateway on the way. A server that checks a token of its own, such as the
+    It is the client of the official MCP Python SDK, which the script declares
+    as inline metadata: `uv`, which the kits of `sbx` hold, installs it in a
+    cache of the sandbox on first use, from the package index, through the
+    proxy of the sandbox. It talks to the gateway exactly as the agent of the
+    sandbox would: from inside, through the proxy of the sandbox, which adds
+    the credential of the gateway on the way. A server that checks a token of its own, such as the
     server of the host a mixin registers, gets the headers the agent
     registered for it (`session(headers=...)`).
     """
@@ -532,7 +536,7 @@ class SandboxClient:
 
     @classmethod
     async def install(cls, sandbox: Sandbox) -> SandboxClient:
-        """Copies the client into `sandbox`, where its Python runs it.
+        """Copies the client into `sandbox`, where `uv run` runs it with the MCP SDK.
 
         Raises:
             SandboxError: When the client cannot be copied.
@@ -540,7 +544,9 @@ class SandboxClient:
         path = "/tmp/example-mcp_client.py"
         await sandbox.write_file(path, (PROGRAMS / "mcp_client.py").read_bytes(), mode=0o755)
         print("mcp_client copied into the sandbox", file=sys.stderr)
-        return cls(sandbox, ["python3", path])
+        # `--quiet` keeps what `uv` says about the environment it makes out of the output the
+        # example reads; its errors still go to standard error.
+        return cls(sandbox, ["uv", "run", "--quiet", path])
 
     async def list_tools(self, url: str) -> Session:
         """Opens a session with `url` and lists the tools.

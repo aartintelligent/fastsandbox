@@ -191,7 +191,10 @@ does.
   `fastsandbox.run(main())`. It is listed in `examples/README.md` and on the
   examples page of the site. `tests/test_examples.py` checks both.
 - A program run inside a sandbox (`examples/common/programs/`) uses the Python
-  standard library alone.
+  standard library, run with `python3`, or declares the packages it needs as
+  inline script metadata (PEP 723), run with `uv run`, which the kits of `sbx`
+  hold: the MCP client of the examples is the one of the official MCP Python
+  SDK.
 - An example that changes global state (the network policy, daemon settings,
   `sbx mcp` registrations, dummy secrets) restores it when it ends.
 

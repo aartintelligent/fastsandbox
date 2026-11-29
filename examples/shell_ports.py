@@ -37,7 +37,7 @@ if TYPE_CHECKING:
     from fastsandbox import Interactive
 
 PROGRAMS = Path(__file__).parent / "common" / "programs"
-"""The scripts of the examples run inside sandboxes, standard library only."""
+"""The scripts of the examples run inside sandboxes."""
 
 TOOLS = "/tmp/example-tools.py"
 """Where the tools script is copied in the sandbox."""
