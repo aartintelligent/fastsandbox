@@ -1,8 +1,9 @@
 """Tests of the agent tasks, without a daemon.
 
-An agent run needs the real daemon and a key, so these tests check what the
-task declares: its agent, its network rules, how it gets the repository, its
-inputs and its result.
+These tests check what the task declares: its agent, its network rules, how it
+gets the repository, its inputs and its result. A run of the task against the
+fake daemon, whose `on_exec` handler answers the command of the agent, is shown
+in the testing skill.
 """
 
 from agents import NEEDS, Fix, app

@@ -1,5 +1,5 @@
 """`docs_src/agents/explain_project.py`, the agent of the quickstart: its
-declaration; running the agent needs the real daemon and a key."""
+declaration."""
 
 from __future__ import annotations
 

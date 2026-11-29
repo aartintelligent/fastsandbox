@@ -72,6 +72,7 @@ run gets its standard output and error apart. To run coding agents on tasks,
 see [Agents](../framework/agents.md).
 
 !!! info "Testing"
-    Interactive sessions upgrade their connection to the daemon, which the
-    fake daemon of [`fastsandbox.testing`](../guides/testing.md) does not do: code
-    that uses them is tested against the real daemon.
+    Interactive sessions upgrade their connection to the daemon, as the fake
+    daemon of [`fastsandbox.testing`](../guides/testing.md) does too: its
+    `on_exec` handler answers an attached command and the agent of a session,
+    and the command has ended once it has answered.

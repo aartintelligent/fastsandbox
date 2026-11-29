@@ -44,7 +44,7 @@ lists them all.
 
 | Symptom | Cause | What to do |
 |---|---|---|
-| A test against the fake daemon gets HTTP 501 | Agent runs, interactive sessions and SSH tunnels upgrade the connection, which the fake daemon does not do. | Test the declaration of the task and its commands against the fake daemon, the agent run against the real one (see [Testing](testing.md#agents)). |
+| A test against the fake daemon gets HTTP 501 | SSH tunnels upgrade the connection to an SSH server, which the fake daemon does not fake. | Test the code that opens the tunnel against the real daemon (see [Testing](testing.md#routes-and-limits)). |
 
 ## Looking inside
 

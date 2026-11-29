@@ -91,5 +91,6 @@ if __name__ == "__main__":
 - `agent_session()`: interactive agents expect `tty=True`; without a terminal
   an unattended run gets stdout and stderr apart. For coding agents run as
   tasks (credentials, network rules), load the agents skill.
-- The fake daemon answers `attach()` and `agent_session()` with 501: test this
-  code against the real daemon.
+- The fake daemon answers `attach()` and `agent_session()` with its `on_exec`
+  handler, the output in the shape of the daemon; the command has ended once
+  the handler has answered (a resize is then a `409`).

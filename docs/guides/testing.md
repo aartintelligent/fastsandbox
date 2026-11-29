@@ -102,8 +102,10 @@ A task declared with `@app.agent("claude")` then runs against the fake daemon:
 its credentials are pushed (set dummy values in the environment), the hosts of
 the agent are allowed, and
 [`agent.command(prompt)`][fastsandbox.AgentRunner.command] gives the command a
-prompt would run. Running the agent itself, with `prompt`, `stream` or
-`session`, needs the real daemon, as the next section explains.
+prompt would run. The agent itself runs on the fake daemon too, with `prompt`,
+`stream` or `session`: its `on_exec` handler answers the command of the agent as
+it answers every command, so that what a test asserts about the agent is what
+the handler answered (see the next section).
 
 ## Routes and limits
 
@@ -144,10 +146,17 @@ archive for instance; `hold=True` keeps a streamed body open until the client
 leaves, as the daemon does for a session.
 
 Interactive sessions, agent runs and SSH tunnels upgrade the HTTP connection of
-the socket into a raw stream, which the fake daemon does not do: it answers
-them with `501`. Code that uses them,
-[`Sandbox.attach`][fastsandbox.Sandbox.attach],
+the socket into a raw stream. The fake daemon does it for commands and agent
+sessions: [`Sandbox.attach`][fastsandbox.Sandbox.attach],
+[`Sandbox.agent_session`][fastsandbox.Sandbox.agent_session], and what
 [`AgentRunner.prompt`][fastsandbox.AgentRunner.prompt] and
-[`stream`][fastsandbox.AgentRunner.stream], or `ssh_tunnel`, is tested against
-the real daemon. The fake daemon does not run commands either: what a test
-asserts about one is what its `on_exec` handler answered.
+[`stream`][fastsandbox.AgentRunner.stream] run with them, are answered by its
+`on_exec` handler, as `exec` is; an agent session gives it `[agent, *args]`,
+the agent of the sandbox and the arguments of the session. The output comes in
+the shape of the daemon, multiplexed without a terminal and raw with one, and
+the execution has ended once it is sent: a resize then answers `409`, as the
+daemon does once a command has ended. The standard input a command is given is
+read and left aside. SSH tunnels are not faked: the fake answers `ssh_tunnel`
+with `501`, and code that uses it is tested against the real daemon. The fake
+daemon does not run commands either: what a test asserts about one is what its
+`on_exec` handler answered.

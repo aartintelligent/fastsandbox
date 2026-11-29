@@ -67,7 +67,7 @@ Full documentation: https://aartintelligent.github.io/fastsandbox/guides/trouble
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| HTTP 501 from the fake daemon | attach, agent runs and SSH upgrade the connection, which `FakeDaemon` does not do | test declarations and commands against the fake, agent runs against the real daemon (see the `testing` skill) |
+| HTTP 501 from the fake daemon | SSH tunnels are not faked by `FakeDaemon` (attached commands and agent runs are, through `on_exec`) | test the code that opens the tunnel against the real daemon (see the `testing` skill) |
 | a test cannot forge a kit (`pull access denied`) | the fake daemon serves only the published `shell` and `claude` kits | add the kit to `daemon.kits` as a `PublishedKit`, or pass the package itself, `kit=fake_package(...)` |
 | `NotFoundError` (404) in a test | a route the fake does not serve | add it with `@daemon.route(method, pattern)` returning a `Response` |
 
