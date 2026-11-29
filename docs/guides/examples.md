@@ -1,13 +1,16 @@
 # Examples
 
-The repository holds one complete program per use of the library, under
+The repository holds one tutorial per file under
 [`examples/`](https://github.com/aartintelligent/fastsandbox/tree/main/examples):
-the examples of [`docker-sandbox`](https://github.com/aartintelligent/docker-sandbox/tree/main/examples),
-under the same names, written against the Python API. Where the snippets of
-this documentation show one thing at a time, an example runs a whole use end
-to end, and checks what it does.
+each example shows one use of the library from the connection to the cleanup,
+every call to the library in plain sight. The examples of the client follow
+those of [`docker-sandbox`](https://github.com/aartintelligent/docker-sandbox/tree/main/examples),
+under the same names; the parts that are Python alone have their own: kits and
+sandbox specs, the fake daemon, and FastSandbox applications. Where the
+snippets of this documentation show one thing at a time, an example runs a
+whole use end to end, and checks what it does.
 
-## Running an example
+## Reading and running an example
 
 From a checkout of the repository:
 
@@ -17,19 +20,33 @@ just example shell-exec
 just example agent-claude ~/my-project -- "explain this project"
 ```
 
-Every example talks to the daemon of the current user, creates the sandboxes it
-needs and deletes them when it ends, also on an error or ++ctrl+c++. Run them
-as the user owning the daemon: the first run of a kit forges it without the
-`sbx` CLI, which only `shell-kits` asks for its YAML mixin. Each file opens with what it shows,
-what was measured on a real daemon, the credentials it reads, and how to run
-it; the [README of the examples](https://github.com/aartintelligent/fastsandbox/blob/main/examples/README.md)
-describes each of them.
+An example reads from top to bottom: its docstring says what it shows, what
+was measured on a real daemon, the credentials it reads, and how to run it;
+its `main` follows in numbered steps, whose comments say what each call does
+and why. Code that several examples need is written in each of them, so that
+every example reads on its own. Its entry point is `fastsandbox.run(main())`:
+++ctrl+c++ cancels it and the `async with` blocks remove what it created, a
+failure ends with its traceback, and a check that does not hold exits with
+`error: …`.
+
+Every example but `testing-fake-daemon` talks to the daemon of the current
+user, creates the sandboxes it needs and deletes them when it ends: run them
+as the user owning the daemon. Kits come from the
+[kit cache](../client/kits.md#the-kit-cache) of the client
+(`client.package`), which forges them without the `sbx` CLI. The CLI is
+needed by `shell-kits`, `kit-cache --compile`, the MCP examples and the `-mcp`
+variants, which register MCP servers with it; a terminal by
+`shell-interactive` and the interactive agents; a credential by the agents run
+unattended. What an example writes on the host stays under
+`examples/target/`, which Git ignores. The
+[README of the examples](https://github.com/aartintelligent/fastsandbox/blob/main/examples/README.md)
+describes each of them in full.
 
 ## The basics
 
 | Example | Shows |
 |---|---|
-| [`base`][base] | Connect, list sandboxes and images, create a sandbox from a kit, run a command, delete it |
+| [`base`][base] | Connect, list sandboxes and images, create a sandbox of the `shell` kit, run a command, delete it |
 | [`daemon`][daemon] | A client configured before it connects; health, settings, log levels, disk usage, diagnostics; CPU and memory limits and VM metrics |
 | [`images`][images] | The images of the daemon: list, pull with progress, inspect, an unknown image |
 
@@ -43,12 +60,12 @@ describes each of them.
 | [`shell-network`][shell-network] | The network policy of one sandbox: denied hosts, HTTP rules, checks, activity log |
 | [`shell-policy`][shell-policy] | The global policy: rules added, checked and removed, hosts a rule cannot name refused before they are sent, host path permissions, approval prompts |
 | [`shell-ports`][shell-ports] | A web server in the sandbox, published on a port of the host |
-| [`shell-secrets`][shell-secrets] | Custom and service secrets pushed through the socket, injected by the proxy; the answer of the daemon, and the [credentials it withholds](../client/credentials.md#withheld-credentials) |
+| [`shell-secrets`][shell-secrets] | Custom secrets, a [proxied key](../client/credentials.md#proxied-keys) and service credentials pushed through the socket, injected by the proxy; the answer of the daemon, and the [credentials it withholds](../client/credentials.md#withheld-credentials) |
 | [`shell-ssh`][shell-ssh] | SSH through the socket, with the tunnel of the library and with `fastsandbox ssh-proxy` |
 | [`shell-clone`][shell-clone] | Clone mode: the sandbox works on a private clone, the host fetches its commits |
 | [`shell-templates`][shell-templates] | A sandbox saved as an image, started again, exported and loaded back |
-| [`shell-kits`][shell-kits] | A mixin kit added to running sandboxes, in place and by a container swap |
-| [`shell-forge`][shell-forge] | A package forged without the `sbx` CLI, with a [mixin written in Python](../client/kits.md#mixins-written-in-python) and one read from its directory; what a mixin may not declare |
+| [`shell-kits`][shell-kits] | A YAML mixin compiled by the `sbx` CLI, added to running sandboxes in place and by a container swap |
+| [`shell-forge`][shell-forge] | A package forged without the `sbx` CLI, with a [mixin written in Python](../client/kits.md#mixins-written-in-python) and one read from its directory; what the forge refuses; the package saved and opened again |
 | [`shell-interactive`][shell-interactive] | An interactive shell relayed to the local terminal, resizing included |
 | [`shell-events`][shell-events] | The event stream: the replay of recent state, then live events |
 
@@ -65,7 +82,12 @@ describes each of them.
 
 One example per agent `sbx` knows, in three variants: interactive, in the local
 terminal; `-mcp`, with an MCP server of the example loaded into its gateway;
-and `-automation`, unattended on a task whose tests fail, checked afterwards.
+and `-automation`, unattended on a task whose tests fail, run with the command
+of [`Agent.headless`](../framework/agents.md#one-prompt-unattended) and
+checked afterwards. Each gives the key of its agent, read from the
+environment, to the proxy of its sandbox alone, as a
+[proxied key](../client/credentials.md#proxied-keys); Kiro, whose key `sbx`
+knows no service for, gets it as is.
 
 | Agent | Interactive | With MCP | Unattended |
 |---|---|---|---|
@@ -82,17 +104,39 @@ and `-automation`, unattended on a task whose tests fail, checked afterwards.
 [`agent-kit-args`][agent-kit-args] chooses the model and the effort of the
 `claude` kit when it is forged (`Kit(args=…)`), without starting the agent.
 [`agent-kit-forge`][agent-kit-forge] forges the same kit into a directory and
-gives Claude Code an MCP server of the host by a mixin
-([`Mixin.mcp`](../agents/tools.md)), reached from the sandbox with its own
-token.
+gives Claude Code MCP servers by a mixin
+([`Mixin.mcp`](../agents/tools.md)): one of the host, reached from the sandbox
+with its own token, a remote one and a stdio one.
+[`blueprint`][blueprint] runs the task of the unattended agents from a
+[sandbox spec](../client/blueprint.md) launched in one call: the `claude` kit,
+the project as workspace and its copy read-only, a tool of the host with the
+token the launch draws, a network refusal, the keys of the agent read from the
+environment; the work checked without trusting the agent, and the report of
+the launch.
 
-## Sandbox specs
+## Kits and sandbox specs
 
 | Example | Shows |
 |---|---|
-| [`blueprint`][blueprint] | The task of the unattended agents written as a [sandbox spec](../client/blueprint.md) and launched in one call: the `claude` kit, the project as workspace and its copy read-only, a tool of the host with the token the launch draws, a network refusal, the keys of the agent read from the environment; the work checked without trusting the agent, and the report of the launch |
+| [`kit-cache`][kit-cache] | The [kits](../client/kits.md) end to end: names and checks before any pull, a `KitCache` in memory then in a directory with the pulls of each call counted, a changed mixin, `refresh`, `suits`, packages and mixins saved and opened again, MCP servers of three kinds and `Mixin.mcp`, a sandbox from the cached package, and `--compile` with the `sbx` CLI |
+| [`blueprint-json`][blueprint-json] | A [sandbox spec](../client/blueprint.md#from-another-language) written by another program as JSON: refusals that name their rule, `check` and `check_keys`, two sandboxes launched from one spec with one kit cache, each with its own placeholder, the report as JSON and the `to_json` round trip |
 
-[blueprint]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/blueprint.py
+## Testing
+
+| Example | Shows |
+|---|---|
+| [`testing-fake-daemon`][testing-fake-daemon] | A FastSandbox application and client code [tested](testing.md) against `FakeDaemon`, without Docker Sandboxes: `on_exec`, routes, recorded requests and state, `fake_package`, a `PublishedKit` added, the command, the proxied key and the run of an agent task, its agent played by `on_exec`, and what the fake does not do |
+
+## Applications
+
+| Example | Shows |
+|---|---|
+| [`app-tasks`][app-tasks] | An application and its [tasks](../framework/tasks.md): options as a sandbox spec applies them, inputs and results validated from the signature, `Context` and `Sandbox` injected, a validation error before any sandbox exists, runs at once under `max_concurrency`, a timeout, `async with app:` |
+| [`app-host-paths`][app-host-paths] | [Host directories](../framework/host-paths.md) given to tasks: `Uploaded`, `Mounted` read-only, `WorkspaceDir` read-write and `clone=True`, results brought back with `read_text`, `download_dir` and a patch applied on the host |
+| [`app-dependencies`][app-dependencies] | A [lifespan](../framework/lifespan.md) and its state, [`Depends`](../framework/dependencies.md) (plain, async, generator, nested, cached per run), the `Context` of a run (`run_id`, logs, progress, `state`, the lease and its report), a synchronous task |
+| [`app-agent`][app-agent] | An [agent task](../framework/agents.md): Claude Code on the task project mounted as its workspace, the MCP tools of the examples on the host with the token of each run (`ctx.mcp_token`), its key through the proxy; it runs the agent for real |
+| [`app-cli`][app-cli] | The [`fastsandbox` command line](../framework/cli.md) on an application found by its path: `tasks`, `run` with its options, `info` |
+
 [base]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/base.py
 [daemon]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/daemon.py
 [images]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/images.py
@@ -143,3 +187,12 @@ token.
 [agent-opencode-automation]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/agent_opencode_automation.py
 [agent-kit-args]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/agent_kit_args.py
 [agent-kit-forge]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/agent_kit_forge.py
+[blueprint]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/blueprint.py
+[kit-cache]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/kit_cache.py
+[blueprint-json]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/blueprint_json.py
+[testing-fake-daemon]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/testing_fake_daemon.py
+[app-tasks]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/app_tasks.py
+[app-host-paths]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/app_host_paths.py
+[app-dependencies]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/app_dependencies.py
+[app-agent]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/app_agent.py
+[app-cli]: https://github.com/aartintelligent/fastsandbox/blob/main/examples/app_cli.py

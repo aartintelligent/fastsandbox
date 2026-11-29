@@ -1,6 +1,9 @@
 """A shell sandbox from a package forged without the `sbx` CLI, with mixins written in Python.
 
-`KitForge` makes the package itself, without the `sbx` CLI, not even once:
+The daemon cannot resolve a kit by itself: a kit package holds what the `sbx`
+CLI would send it, and every sandbox of the kit is created from it through the
+socket alone. `KitForge` makes the package itself, without the CLI, not even
+once:
 
 - the **base kit** is `docker.io/sbx/shell:latest`, rebuilt from its
   published image: the daemon pulls and exports it, and the descriptor of the
@@ -8,27 +11,34 @@
 - a **mixin written in Python** (`KitDescriptor`, `LifecycleStep`): an
   install command given the variables of the MCP gateway of the sandbox, a
   startup command run in the background, a host allowed and one denied while
-  the sandbox runs;
+  the sandbox runs; it is also written as a kit directory the CLI reads
+  (`Mixin.save`);
 - a **mixin read from its directory**,
   [`json-mixin`](kits/json-mixin/spec.yaml), a `spec.yaml` written in the
-  JSON subset of YAML (`Mixin.read`).
+  JSON subset of YAML (`Mixin.read`, or `Mixin.from_ref` as `sbx create --kit`
+  names it).
 
-Before anything is forged, the example shows what a forged mixin may not
-declare: the library refuses it where it is written, with the kit and the
-reason (`InvalidKitError`), rather than sending the daemon a kit it would half
-apply. A mixin directory that does not exist is no refusal of the kit, but a
-file of the host that cannot be read (`HostFileError`).
+Before anything is forged, the example shows what the forge refuses: the
+library refuses a mixin where it is written, with the kit and the reason
+(`InvalidKitError`), rather than sending the daemon a kit it would half apply;
+a kit only the CLI resolves is refused before anything is pulled
+(`KitForge.check`). A mixin directory that does not exist is no refusal of the
+kit, but a file of the host that cannot be read (`HostFileError`).
 
 The package is forged in memory, its images too: nothing is written on the
 host (`KitPackage.dir` is `None`), and it is tied to the API of the daemon it
-was forged for (`compiled_api`), not to an `sbx` version. The sandbox created
-from it runs both mixins; the daemon applies the network rules of the first
-as rules of the sandbox, and removes them with it. The same kit is then
-forged into a directory, `examples/target/forged/shell-forge`, replaced at
-every run, its images files of that directory, and opened again from it, as
-a later process does (a `KitCache` given a directory keeps its packages that
-way). The images of the base kit and of the mixins stay on the daemon, as the
-kit images of the other examples do.
+was forged for (`compiled_api`, `KitPackage.suits`), not to an `sbx` version.
+The sandbox created from it runs both mixins; the daemon applies the network
+rules of the first as rules of the sandbox, and removes them with it.
+
+It needs the daemon running for the current user, and no `sbx` CLI. It writes
+under `examples/target/forged/`, replaced at every run: the Python mixin as a
+kit directory (`forged-tools`), the package saved from memory
+(`shell-forge-saved`, `KitPackage.save`), and the same kit forged straight into
+a directory (`shell-forge`); both packages are opened again, as a later
+process does (a `KitCache` given a directory keeps its packages that way). The
+sandbox is deleted at the end; the images of the base kit and of the mixins
+stay on the daemon, as the kit images of the other examples do.
 
 Run it with:
 
@@ -41,10 +51,9 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import common
 import fastsandbox
 from fastsandbox import Kit, KitDescriptor, KitForge, KitPackage, LifecycleStep, Mixin
-from fastsandbox.exceptions import HostFileError, InvalidKitError
+from fastsandbox.exceptions import HostFileError, InvalidKitError, KitForgeError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -54,8 +63,17 @@ if TYPE_CHECKING:
 EXAMPLES = Path(__file__).resolve().parent
 """The directory of the examples."""
 
-OUTPUT = EXAMPLES / "target" / "forged" / "shell-forge"
-"""Where the package is forged into the second time."""
+FORGED = EXAMPLES / "target" / "forged"
+"""Where the example writes what it keeps on the host."""
+
+SAVED_MIXIN = FORGED / "forged-tools"
+"""Where the mixin written in Python is saved as a kit directory the CLI reads."""
+
+SAVED = FORGED / "shell-forge-saved"
+"""Where the package forged in memory is saved."""
+
+OUTPUT = FORGED / "shell-forge"
+"""Where the same kit is forged straight into a directory."""
 
 JSON_MIXIN = EXAMPLES / "kits" / "json-mixin"
 """The mixin read from its directory."""
@@ -81,50 +99,105 @@ STARTUP_WAIT = 10
 
 async def main() -> None:
     """Runs the example."""
-    client = await common.connect()
-    refusals()
+    # 1. Connect to the daemon of the current user.
+    # `connect()` finds the socket the `sbx` CLI uses, checks the health and the API version
+    # of the daemon, and raises `DaemonUnavailableError` when it is not running. One client
+    # serves the whole program: it opens a connection per request.
+    client = await fastsandbox.connect()
+    print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
+    forge = KitForge(client)
 
+    # 2. See what the forge refuses, before anything is pulled or sent.
+    # A mixin the forge cannot take is refused where it is written, with the kit and the
+    # reason, rather than sent to a daemon that would half apply it; a kit only the CLI
+    # resolves is refused before anything is pulled.
+    await refusals(forge)
+
+    # 3. Write a mixin in Python, and save it as a kit directory the CLI reads.
+    # A `KitDescriptor` holds what a mixin declares, the descriptor of its `spec.yaml`, built
+    # in Python; a `Mixin` lists it under a reference, and is checked by the rules of the
+    # forge as it is made. `to_spec()` is the text of its `spec.yaml`. `save()` writes it
+    # into a directory, for `sbx create --kit` or a `KitCache` that compiles with the CLI,
+    # and returns the mixin of that directory, listed under its canonical path.
     tools = tools_mixin()
     print("the mixin written in Python, as its spec.yaml:")
     print(tools.descriptor.to_spec())
-    # A descriptor can be read and inspected alone, without forging.
+    saved_mixin = tools.save(SAVED_MIXIN)
+    if saved_mixin.descriptor != tools.descriptor:
+        raise SystemExit("error: the saved mixin declares something else")
+    print(
+        f"the mixin written as a kit directory the CLI reads, "
+        f"{Path(saved_mixin.reference).relative_to(EXAMPLES)}, named {saved_mixin.name}"
+    )
+
+    # 4. Read a mixin from its directory.
+    # A descriptor can be read and inspected alone, without forging. `Mixin.read()` reads
+    # the mixin of a directory, listed under its canonical path; `Mixin.from_ref()` reads a
+    # mixin named as `sbx create --kit` names it, here by its path: the same mixin.
     descriptor = KitDescriptor.read(JSON_MIXIN / "spec.yaml")
     print(f"the descriptor of {descriptor.display_name}: version {descriptor.version}")
     read = Mixin.read(JSON_MIXIN)
     print(f"the mixin read from its directory: {read.name}, listed as {read.reference}")
+    if Mixin.from_ref(str(JSON_MIXIN)) != read:
+        raise SystemExit("error: the mixin named as sbx create takes it is another one")
+    print("the same mixin, named as `sbx create --kit` takes it")
 
+    # 5. Check the composition, then forge it in memory.
+    # A `Kit` composes a base kit with mixins, in order. `check()` checks it without pulling
+    # anything: the base kit, the arguments that name it, and the kit policy of the daemon.
+    # `forge()` then has the daemon pull and export the image of the base kit, rebuilds the
+    # kit from it, and adds the mixins; without an output directory, the package and its
+    # images stay in memory.
     kit = Kit(base="shell", mixins=(tools, read))
+    await forge.check(kit)
     print(
         f"forging the {kit.label} kit: the shell kit rebuilt from its image, then both mixins",
         file=sys.stderr,
     )
-    package = await KitForge(client).forge(kit)
+    package = await forge.forge(kit)
     describe(package, client)
 
+    # 6. Create a sandbox from the package, and check what both mixins did.
+    # `client.create()` takes a package as it is. The daemon withholds from a sandbox the
+    # credentials its kits declare and it does not authorize; the shell kit and these
+    # mixins declare none. The rules of the Python mixin are applied as rules of the
+    # sandbox, named after it: `kit:<sandbox>` for the allow, `kit:<sandbox>:deny` for the
+    # deny. The `async with` block deletes the sandbox on the way out, and the daemon its
+    # rules with it.
     name = fastsandbox.unique_name("example-forge")
     rule = f"kit:{name}"
     creation = client.create(name, kit=package)
     async with creation as sandbox, sandbox.running():
-        common.report_withheld(creation.created)
+        if creation.created and creation.created.withheld:
+            print(f"the daemon withholds: {', '.join(creation.created.withheld)}")
         await check_mixins(sandbox)
-        common.expect(
-            await has_rule(client, rule, ALLOWED), "the daemon did not apply the allow rule"
-        )
-        common.expect(
-            await has_rule(client, f"{rule}:deny", DENIED), "the daemon did not apply the deny rule"
-        )
+        if not await has_rule(client, rule, ALLOWED):
+            raise SystemExit("error: the daemon did not apply the allow rule")
+        if not await has_rule(client, f"{rule}:deny", DENIED):
+            raise SystemExit("error: the daemon did not apply the deny rule")
         print(
             f"the daemon applied the network rules of the mixin: {rule} allows {ALLOWED}, "
             f"{rule}:deny denies {DENIED}"
         )
-    common.expect(not await has_rule(client, rule, ALLOWED), "the rule outlived its sandbox")
+    if await has_rule(client, rule, ALLOWED):
+        raise SystemExit("error: the rule outlived its sandbox")
     print("the daemon removed the rules with the sandbox")
 
-    await kept(client, kit)
+    # 7. Keep the package on the host: saved from memory, and forged into a directory.
+    await kept(client, forge, kit, package)
 
 
-def refusals() -> None:
-    """Shows what a forged mixin may not declare, each refused with its kit and its reason."""
+async def refusals(forge: KitForge) -> None:
+    """Shows what the forge refuses, each with its kit and its reason.
+
+    A mixin may not declare a credential, nor be written in YAML, nor hold a step without a
+    command or a host written as a URL: the library refuses it where it is written, before
+    any sandbox. A kit only the CLI resolves, a mixin named as an image or a base kit in a
+    directory, is refused before anything is pulled.
+
+    Raises:
+        SystemExit: When something the forge refuses is accepted.
+    """
     credential = {
         "schemaVersion": "3",
         "kind": "mixin",
@@ -143,29 +216,48 @@ def refusals() -> None:
     # The hosts of a mixin are checked as those of a network rule are.
     url = KitDescriptor.mixin("URL").with_network_allow("https://docs.example.com")
     refused("a host written as a URL", lambda: Mixin(reference="/kits/url", descriptor=url))
+    # A name with a slash is an image, which only the CLI resolves as a mixin.
+    refused("a mixin named as an image", lambda: Mixin.from_ref("ghcr.io/acme/tools:1"))
 
-    # A directory that does not exist is no refusal of the kit: the error is
-    # the one of a file of the host.
+    # A base kit written as a path is a directory, which only the CLI builds: `check()`
+    # tells it without pulling anything, as a `KitForgeError`.
+    try:
+        await forge.check(Kit(base="./my-kit"))
+    except KitForgeError as error:
+        print(f"refused, a base kit in a directory: {error}")
+    else:
+        raise SystemExit("error: a base kit in a directory was accepted")
+
+    # A directory that does not exist is no refusal of the kit: the error is the one of a
+    # file of the host, an `OSError` too.
     try:
         Mixin.read(JSON_MIXIN.with_name("json-mixin-missing"))
     except HostFileError as error:
         print(f"not read, a missing mixin directory: {error}")
     else:
-        raise common.ExampleError("a missing mixin directory was read")
+        raise SystemExit("error: a missing mixin directory was read")
 
 
 def refused(what: str, make: Callable[[], object]) -> None:
-    """Checks that `make` raises `InvalidKitError`, and prints its kit and its reason."""
+    """Checks that `make` raises `InvalidKitError`, and prints its kit and its reason.
+
+    Raises:
+        SystemExit: When `make` succeeds.
+    """
     try:
         make()
     except InvalidKitError as error:
         print(f"refused, {what}: kit {error.kit}, {error.reason}")
     else:
-        raise common.ExampleError(f"{what} was accepted")
+        raise SystemExit(f"error: {what} was accepted")
 
 
 def tools_mixin() -> Mixin:
-    """The mixin written in Python: an install command, a startup command and network rules."""
+    """The mixin written in Python: an install command, a startup command and network rules.
+
+    An install command runs once, when the sandbox is created; a startup command at each of
+    its starts, here in the background. Both run as `agent`, the user of the kit.
+    """
     install = (
         LifecycleStep(
             command=(
@@ -175,8 +267,8 @@ def tools_mixin() -> Mixin:
         )
         .as_user("agent")
         .with_description("Writes the marker of the forged tools")
-        # Install commands run in an emptied environment: the step names the
-        # variables it needs.
+        # Install commands run in an emptied environment: the step names the variables it
+        # needs, here those that name the MCP gateway of the sandbox.
         .with_gateway_env()
     )
     startup = LifecycleStep(command=f"date > {STARTED}").as_user("agent").in_background()
@@ -184,23 +276,32 @@ def tools_mixin() -> Mixin:
         KitDescriptor.mixin("Forged tools")
         .with_description("Mixin of the fastsandbox examples, written in Python")
         .with_version("0.1.0")
+        # Rules added while the sandbox runs; a deny wins over any allow.
         .with_network_allow(ALLOWED)
         .with_network_deny(DENIED)
         .with_install(install)
         .with_startup(startup)
     )
-    # Checked by the rules of the forge as it is made.
+    # The reference is a path whose last part names the mixin; the daemon finds the mixin
+    # by its image, so the path need not exist.
     return Mixin(reference="/kits/forged-tools", descriptor=descriptor)
 
 
 def describe(package: KitPackage, client: Client) -> None:
-    """Prints what the package forged in memory holds, and checks that nothing was written."""
-    common.expect(package.dir is None, f"the package was written to {package.dir}")
-    common.expect(package.compiled_with is None, "the package was compiled by the sbx CLI")
-    common.expect(
-        package.compiled_api == client.health.api_version,
-        f"the package was forged for the API {package.compiled_api}",
-    )
+    """Prints what the package forged in memory holds, and checks that nothing was written.
+
+    Raises:
+        SystemExit: When the package was written, compiled by the CLI, or forged for
+            another API.
+    """
+    if package.dir is not None:
+        raise SystemExit(f"error: the package was written to {package.dir}")
+    if package.compiled_with is not None:
+        raise SystemExit("error: the package was compiled by the sbx CLI")
+    # A forged package suits the daemon of the API it was forged for, while this version
+    # of the library forges as it does: a `KitCache` uses it again on that condition.
+    if package.compiled_api != client.health.api_version or not package.suits(client):
+        raise SystemExit(f"error: the package was forged for the API {package.compiled_api}")
     print(
         f"the package holds {len(package.kit_refs)} kits, compiled by no sbx, "
         f"for the daemon API {package.compiled_api}:"
@@ -208,12 +309,14 @@ def describe(package: KitPackage, client: Client) -> None:
     for reference in package.kit_refs:
         print(f"  {reference}")
     for image in package.images:
-        common.expect(image.path is None, f"the image {image.reference} is a file")
+        if image.path is not None:
+            raise SystemExit(f"error: the image {image.reference} is a file")
         print(f"  image {image.reference or '(no reference)'}, in memory")
-    # A package is a creation request and the images it needs, loaded into
-    # the daemon before the request is sent.
+    # A package is a creation request and the images it needs, loaded into the daemon
+    # before the request is sent.
     request = package.request("example")
-    common.expect(request.kits == package.kit_refs, "the request names other kits")
+    if request.kits != package.kit_refs:
+        raise SystemExit("error: the request names other kits")
     print(
         f"its creation request is one for the {request.agent} agent with these kits and their "
         f"{len(request.kit_artifacts)} artifacts"
@@ -221,9 +324,14 @@ def describe(package: KitPackage, client: Client) -> None:
 
 
 async def check_mixins(sandbox: Sandbox) -> None:
-    """Checks that the commands of both mixins ran in `sandbox`."""
+    """Checks that the commands of both mixins ran in `sandbox`.
+
+    Raises:
+        SystemExit: When a command of a mixin did not run.
+    """
     installed = (await output(sandbox, f"cat {INSTALLED}")).splitlines()
-    common.expect(installed[:1] == ["forged tools installed"], "the install command did not run")
+    if installed[:1] != ["forged tools installed"]:
+        raise SystemExit("error: the install command did not run")
     gateway = installed[1] if len(installed) > 1 else "gateway: unknown"
     print(f"the install command of the Python mixin ran, and saw the MCP {gateway}")
 
@@ -233,11 +341,13 @@ async def check_mixins(sandbox: Sandbox) -> None:
         sandbox,
         f"for i in $(seq {tries}); do [ -s {STARTED} ] && break; sleep 0.5; done; cat {STARTED}",
     )
-    common.expect(bool(started.strip()), "the startup command did not run")
+    if not started.strip():
+        raise SystemExit("error: the startup command did not run")
     print(f"its startup command ran in the background, at {started.strip()}")
 
     marker = await output(sandbox, f"cat {JSON_MARKER}")
-    common.expect(marker == "json-mixin installed\n", "the JSON mixin did not run")
+    if marker != "json-mixin installed\n":
+        raise SystemExit("error: the JSON mixin did not run")
     print(f"the install command of the JSON mixin ran: {marker.strip()}")
 
 
@@ -253,24 +363,46 @@ async def has_rule(client: Client, rule: str, host: str) -> bool:
     return any(r.name == rule and any(bare in resource for resource in r.resources) for r in rules)
 
 
-async def kept(client: Client, kit: Kit) -> None:
-    """Forges `kit` into `OUTPUT`, then opens it again from there, as a later process does."""
-    saved = await KitForge(client).forge(kit, output=OUTPUT)
-    common.expect(saved.dir is not None and saved.dir.resolve() == OUTPUT, "written elsewhere")
-    common.expect(
-        all(image.path is not None for image in saved.images),
-        "an image of the saved package is not a file",
+async def kept(client: Client, forge: KitForge, kit: Kit, package: KitPackage) -> None:
+    """Saves `package` into `SAVED`, forges `kit` into `OUTPUT`, and opens both again.
+
+    A package held in memory is gone with the process: `save()` writes it, images included,
+    into a directory, replacing a package already there. `forge(kit, output=...)` forges
+    straight into one. `KitPackage.open()` opens either without forging, as a later process
+    does; it still suits the daemon while the API is the one it was forged for.
+
+    Raises:
+        SystemExit: When a package is written elsewhere, its images are not files, or the
+            package opened differs or does not suit the daemon.
+    """
+    saved = package.save(SAVED)
+    if saved.dir is None or saved.dir.resolve() != SAVED:
+        raise SystemExit("error: the package was saved elsewhere")
+    if not all(image.path is not None for image in saved.images):
+        raise SystemExit("error: an image of the saved package is not a file")
+    print(
+        f"the package, forged in memory, saved to {SAVED.relative_to(EXAMPLES)}: "
+        f"its {len(saved.images)} images are now files of that directory"
     )
+    reopened = KitPackage.open(SAVED)
+    if reopened.kit_refs != package.kit_refs or not reopened.suits(client):
+        raise SystemExit("error: the saved package opened again differs")
+    print("opened again from it: the same kits, and it suits the daemon")
+
+    forged = await forge.forge(kit, output=OUTPUT)
+    if forged.dir is None or forged.dir.resolve() != OUTPUT:
+        raise SystemExit("error: the package was forged elsewhere")
+    if not all(image.path is not None for image in forged.images):
+        raise SystemExit("error: an image of the forged package is not a file")
     print(
         f"the same kit forged into {OUTPUT.relative_to(EXAMPLES)}: "
-        f"its {len(saved.images)} images are files of that directory"
+        f"its {len(forged.images)} images are files of that directory"
     )
     opened = KitPackage.open(OUTPUT)
-    common.expect(opened.kit_refs == saved.kit_refs, "the package opened holds other kits")
-    common.expect(
-        opened.compiled_api == client.health.api_version,
-        "the package opened does not suit the daemon",
-    )
+    if opened.kit_refs != forged.kit_refs:
+        raise SystemExit("error: the package opened holds other kits")
+    if opened.compiled_api != client.health.api_version or not opened.suits(client):
+        raise SystemExit("error: the package opened does not suit the daemon")
     print(
         f"opened again from it, without forging: {len(opened.kit_refs)} kits, for the API "
         f"{opened.compiled_api} the daemon speaks"
@@ -278,4 +410,6 @@ async def kept(client: Client, kit: Kit) -> None:
 
 
 if __name__ == "__main__":
-    common.main(main)
+    # `fastsandbox.run` runs `main` on an event loop of its own; Ctrl-C cancels it, and the
+    # `async with` blocks above remove what the example created on the way out.
+    fastsandbox.run(main())

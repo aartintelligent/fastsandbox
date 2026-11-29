@@ -1,9 +1,14 @@
 """The daemon event stream: the replay of recent state, then live events only.
 
-The full subscription first replays recent state, which ends with a `sync`
-event and lets a program build its view of the sandboxes; the live
-subscription then gives the events that follow, here while a sandbox is
-created, used and deleted.
+A program that shows or supervises sandboxes keeps its view up to date from
+the events of the daemon. The full subscription first replays recent state,
+which ends with a `sync` event: what the program needs to build its view. The
+live subscription then gives only the events that follow, here those of a
+sandbox created, used and deleted while the example follows it.
+
+It needs the daemon running for the current user, and reaches `example.com`
+from the sandbox once. The sandbox is deleted at the end, and nothing is left
+behind.
 
 Run it with:
 
@@ -14,11 +19,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import sys
 from typing import TYPE_CHECKING
 
-import common
 import fastsandbox
-from common import kit
 from fastsandbox import SandboxError
 from fastsandbox.models import EventKind
 
@@ -32,11 +36,25 @@ DELETION_TIMEOUT = 10.0
 
 async def main() -> None:
     """Runs the example."""
-    client = await common.connect()
-    package = await kit.package(client, "shell")
+    # 1. Connect to the daemon of the current user.
+    # `connect()` finds the socket the `sbx` CLI uses, checks the health and the API version
+    # of the daemon, and raises `DaemonUnavailableError` when it is not running. One client
+    # serves the whole program: it opens a connection per request.
+    client = await fastsandbox.connect()
+    print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
+
+    # 2. Take the package of the `shell` kit, before anything is followed.
+    # The kit cache of the client forges it without the `sbx` CLI on first use: the daemon
+    # pulls the image of the kit once, then it takes a few seconds.
+    print("forging the shell kit without the sbx CLI", file=sys.stderr)
+    package = await client.package("shell")
     name = fastsandbox.unique_name("example-events")
 
-    # The full subscription replays recent state first, up to a sync marker.
+    # 3. Replay the recent state, up to the sync marker.
+    # `subscribe()` sends what the daemon knows first, then a `sync` event, then the live
+    # events: a program builds its view from the first part and keeps it up to date with
+    # the rest. The stream never ends on its own: leaving its `async with` block closes the
+    # connection to the daemon.
     replayed = 0
     async with await client.events.subscribe() as replay:
         async for event in replay:
@@ -45,15 +63,22 @@ async def main() -> None:
             replayed += 1
     print(f"{replayed} events replayed before the sync marker")
 
-    # Subscribed before the sandbox exists, so that its creation is seen.
+    # 4. Subscribe to the live events, before the sandbox exists.
+    # `subscribe_live()` sends only what happens from now on: subscribed first, the example
+    # sees the creation of its sandbox. A task of its own reads the stream while the
+    # example works.
     events = await client.events.subscribe_live()
     follower = asyncio.create_task(follow(events, name))
 
+    # 5. Create the sandbox, use it, delete it.
+    # The request leaves through the proxy of the sandbox, which reports network activity;
+    # leaving the block stops the sandbox and deletes it, each an event.
     async with client.create(name, kit=package) as sandbox, sandbox.running():
         await sandbox.exec(["curl", "-sS", "-o", "/dev/null", "https://example.com"])
 
-    # The deletion event arrives shortly after the deletion itself; the
-    # follower is cancelled when it does not come in time.
+    # 6. Wait for the deletion event.
+    # It arrives shortly after the deletion itself; the follower is cancelled, and its
+    # stream closed, when it does not come in time.
     with contextlib.suppress(TimeoutError):
         await asyncio.wait_for(follower, DELETION_TIMEOUT)
 
@@ -61,8 +86,10 @@ async def main() -> None:
 async def follow(events: Stream[DaemonEvent], name: str) -> None:
     """Prints the events about the sandbox `name`, until its deletion.
 
-    The stream is closed when the follower ends, also when it is cancelled or
-    the connection breaks.
+    `kind` sorts an event into the families a program handles: the life cycle of a
+    sandbox, its ports, its network activity, and the others, named by their
+    `event_type`. The stream is closed when the follower ends, also when it is
+    cancelled or the connection breaks.
     """
     async with events:
         try:
@@ -81,9 +108,12 @@ async def follow(events: Stream[DaemonEvent], name: str) -> None:
                 if event.action == "deleted":
                     return
         except SandboxError as error:
-            # The example goes on without its events: they only illustrate it.
+            # An error while reading, a dropped connection for instance, is raised by the
+            # iteration. The example goes on without its events: they only illustrate it.
             print(f"event stream ended: {error}")
 
 
 if __name__ == "__main__":
-    common.main(main)
+    # `fastsandbox.run` runs `main` on an event loop of its own; Ctrl-C cancels it, and the
+    # `async with` blocks above remove what the example created on the way out.
+    fastsandbox.run(main())

@@ -3,7 +3,7 @@
 A sandbox runs Linux, whatever the host, and an example checks what happens in
 there: a page served on a published port, the secrets the proxy of the sandbox
 writes into requests. This script does both, with the Python standard library
-alone; `common.program.install(sandbox, "tools")` copies it into the sandbox:
+alone; the examples copy it into the sandbox with `Sandbox.write_file`:
 
 - `serve <port> <directory>` serves the files of `<directory>` on `<port>` of
   every interface, and prints `listening on <port>` once it listens;

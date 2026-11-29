@@ -173,12 +173,23 @@ does.
 
 ## Examples
 
-- A new example follows one of `docker-sandbox`, under the same name
-  (`shell_exec.py` for `shell-exec`), and uses what the library offers rather
-  than rewriting it; what several examples need goes in `examples/common/`.
+- An example is a tutorial in a file: read top to bottom, it shows one use of
+  the library from the connection to the cleanup, every call to the library in
+  plain sight, in numbered steps whose comments say what each call does and
+  why. Code repeated between examples is accepted when it keeps each one
+  readable on its own.
+- An example of the client follows one of `docker-sandbox`, under the same
+  name (`shell_exec.py` for `shell-exec`); the parts that are Python alone have
+  their own: `app-*` for FastSandbox, `testing-*` for the fake daemon,
+  `kit-cache`, `blueprint-json`.
+- `examples/common/` holds only what is not a use of the library: the
+  terminal relay, what `sbx run` passes from the host, the MCP server of the
+  examples, the summary of the events of an agent, the task of the unattended
+  agents, and the programs run inside sandboxes.
 - Its module docstring says what it shows, what was measured, the credentials
-  it reads, and `just example <name>`; it is listed in `examples/README.md` and
-  on the examples page of the site. `tests/test_examples.py` checks both.
+  it reads, and `just example <name>`; its entry point runs `main` with
+  `fastsandbox.run(main())`. It is listed in `examples/README.md` and on the
+  examples page of the site. `tests/test_examples.py` checks both.
 - A program run inside a sandbox (`examples/common/programs/`) uses the Python
   standard library alone.
 - An example that changes global state (the network policy, daemon settings,

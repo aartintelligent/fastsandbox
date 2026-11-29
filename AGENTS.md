@@ -48,10 +48,14 @@ repository.
   `:::` entry in `docs/reference/`, a new page its place in the `nav`.
 - `docs_src/` — the snippets of the documentation, by topic; each one is tested by
   `tests/test_docs_src/`.
-- `examples/` — complete programs, one script per example of `docker-sandbox`, same names
-  (`shell_exec.py` for `shell-exec`, run with `just example shell-exec`); `common/` holds what
-  they share, `common/programs/` the scripts run inside sandboxes (standard library only). They
-  create real sandboxes: linted and type-checked in `just ci`, run locally only.
+- `examples/` — complete programs, each a tutorial in a file: every call to the library in plain
+  sight, in numbered steps whose comments explain it, code repeated rather than hidden. One
+  script per example of `docker-sandbox`, same names (`shell_exec.py` for `shell-exec`, run with
+  `just example shell-exec`), and the Python parts: `app-*` (FastSandbox), `testing-*` (the fake
+  daemon), `kit-cache`, `blueprint-json`. `common/` holds only what is not a use of the library
+  (terminal relay, host session, the MCP server of the examples, the summary of agent events, the
+  task project), `common/programs/` the scripts run inside sandboxes (standard library only).
+  They create real sandboxes: linted and type-checked in `just ci`, run locally only.
 - `tests/` — one file per behavior against the fake daemon, laid out as the package (`client/`,
   `kits/`, `blueprint/`, `framework/`, `models/`, `testing/`), `support/` the programs they run in
   place of the tools they need (a fake `sbx`); `tests/live/` against the real one.

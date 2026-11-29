@@ -1,13 +1,17 @@
 """The network policy of one shell sandbox: its hosts, the proxy answer, checks and activity.
 
-The example asks a host from inside the sandbox, denies it for this sandbox
-only and asks again: the proxy of the sandbox answers in place of the host.
-It adds an HTTP rule narrowed to a method and a path, lists the rules that
-apply to the sandbox, checks a host against the policy, and reads the activity
-log of the proxy for the sandbox.
+Every connection a sandbox opens goes through a proxy that applies the network
+policy of the daemon. The example asks a host from inside the sandbox, denies
+it for this sandbox only and asks again: the proxy answers in place of the
+host. It adds an HTTP rule narrowed to a method and a path, lists the rules
+that apply to the sandbox, checks a host against the policy, and reads the
+activity log of the proxy for the sandbox: what a program gives unattended
+code, and reads back afterwards.
 
-The rules are scoped to the sandbox and go away with it: the global policy is
-left as it was.
+It needs the daemon running for the current user, and reaches `example.org`
+from the sandbox. The rules are scoped to the sandbox and go away with it: the
+global policy, shared by every sandbox of the user, is left as it was, and
+nothing is left behind.
 
 Run it with:
 
@@ -16,11 +20,10 @@ Run it with:
 
 from __future__ import annotations
 
+import sys
 from typing import TYPE_CHECKING
 
-import common
 import fastsandbox
-from common import kit
 from fastsandbox.models import NetworkCheck, RuleChange
 
 if TYPE_CHECKING:
@@ -28,6 +31,69 @@ if TYPE_CHECKING:
 
 DENIED = "example.org"
 """A host the example denies."""
+
+
+async def main() -> None:
+    """Runs the example."""
+    # 1. Connect to the daemon of the current user.
+    # `connect()` finds the socket the `sbx` CLI uses, checks the health and the API version
+    # of the daemon, and raises `DaemonUnavailableError` when it is not running. One client
+    # serves the whole program: it opens a connection per request.
+    client = await fastsandbox.connect()
+    print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
+
+    # 2. Take the package of the `shell` kit.
+    # The kit cache of the client forges it without the `sbx` CLI on first use: the daemon
+    # pulls the image of the kit once, then it takes a few seconds.
+    print("forging the shell kit without the sbx CLI", file=sys.stderr)
+    package = await client.package("shell")
+
+    # 3. Create the sandbox, and keep it running while its network is used.
+    # The `async with` block deletes the sandbox on the way out, and the daemon removes the
+    # rules scoped to it at the same time.
+    name = fastsandbox.unique_name("example-network")
+    async with client.create(name, kit=package) as sandbox, sandbox.running():
+        # 4. Ask the host, deny it for this sandbox only, and ask again.
+        # `deny_hosts()` adds a rule scoped to the sandbox, for TCP and UDP: no other sandbox
+        # sees it. Its result names the rules it created. The proxy now answers in place of
+        # the host, with HTTP 403, so the program in the sandbox gets an answer rather than
+        # a hung connection.
+        print(f"before: {DENIED} answers {await status(sandbox, DENIED)}")
+        denied = await sandbox.deny_hosts(DENIED)
+        print(f"denied with rule {denied.created[0].rule_id}, applied: {denied.is_applied}")
+        print(f"after: the proxy answers {await status(sandbox, DENIED)}")
+
+        # 5. Narrow a rule down to HTTP methods and paths.
+        # `client.policy` applies any change built with `RuleChange`; `for_sandbox()` scopes
+        # it to this sandbox. Without it, the rule would be global, for every sandbox of the
+        # user now and later. `apply_all()` raises `OperationFailedError` on a change the
+        # daemon reports as failed inside its HTTP 200 answer.
+        http = await client.policy.apply_all(
+            RuleChange.deny_http("example.net")
+            .with_methods("POST")
+            .with_path("/admin/**")
+            .for_sandbox(sandbox.name)
+        )
+        print(f"HTTP rule {http[0].created[0].rule_id}")
+
+        # 6. List the rules that apply to the sandbox, and check a host against the policy.
+        # `check()` asks what the policy decides for a host, and which rule decides it,
+        # without sending anything to the host.
+        for rule in await sandbox.network_rules():
+            print(f"rule {rule.decision} on {rule.resources} ({', '.join(rule.actions)})")
+        check = await client.policy.check(NetworkCheck.host("api.anthropic.com"))
+        print(f"api.anthropic.com allowed: {check.allowed} (rule {check.rule})")
+
+        # 7. Read what the sandbox reached, and what it was refused.
+        # The activity log of the proxy covers every sandbox; `for_sandbox()` keeps this one.
+        log = (await client.policy.log()).for_sandbox(sandbox.name)
+        for host in [*log.allowed_hosts, *log.blocked_hosts]:
+            print(f"activity: {host.host} x {host.count_since}")
+
+        # 8. Remove the rule of the denied host.
+        # The deletion of the sandbox would remove it too; a program that keeps its sandbox
+        # takes back what it no longer needs.
+        await sandbox.remove_hosts(DENIED)
 
 
 async def status(sandbox: Sandbox, host: str) -> str:
@@ -38,37 +104,7 @@ async def status(sandbox: Sandbox, host: str) -> str:
     return output.stdout
 
 
-async def main() -> None:
-    """Runs the example."""
-    client = await common.connect()
-    package = await kit.package(client, "shell")
-    name = fastsandbox.unique_name("example-network")
-    async with client.create(name, kit=package) as sandbox, sandbox.running():
-        print(f"before: {DENIED} answers {await status(sandbox, DENIED)}")
-        denied = await sandbox.deny_hosts(DENIED)
-        print(f"denied with rule {denied.created[0].rule_id}")
-        print(f"after: the proxy answers {await status(sandbox, DENIED)}")
-
-        # HTTP rules narrow a host down to methods and paths.
-        http = await client.policy.apply_all(
-            RuleChange.deny_http("example.net")
-            .with_methods("POST")
-            .with_path("/admin/**")
-            .for_sandbox(sandbox.name)
-        )
-        print(f"HTTP rule {http[0].created[0].rule_id}")
-
-        for rule in await sandbox.network_rules():
-            print(f"rule {rule.decision} on {rule.resources} ({', '.join(rule.actions)})")
-        check = await client.policy.check(NetworkCheck.host("api.anthropic.com"))
-        print(f"api.anthropic.com allowed: {check.allowed} (rule {check.rule})")
-
-        log = (await client.policy.log()).for_sandbox(sandbox.name)
-        for host in [*log.allowed_hosts, *log.blocked_hosts]:
-            print(f"activity: {host.host} x {host.count_since}")
-
-        await sandbox.remove_hosts(DENIED)
-
-
 if __name__ == "__main__":
-    common.main(main)
+    # `fastsandbox.run` runs `main` on an event loop of its own; Ctrl-C cancels it, and the
+    # `async with` blocks above remove what the example created on the way out.
+    fastsandbox.run(main())
