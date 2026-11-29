@@ -57,7 +57,9 @@ async def main() -> None:
     # whatever happens: an error, a failed check, Ctrl-C. A sandbox runs right after its
     # creation, but the daemon stops it about 30 seconds after its last session closes:
     # `sandbox.running()` holds a session for the duration of the block, as the `sbx` CLI
-    # holds one for each of its commands. `unique_name` keeps two runs apart.
+    # holds one for each of its commands. `unique_name` keeps two runs apart. The creation
+    # loads the images of the package into the daemon, then answers with the sandbox and the
+    # credentials of its kits the daemon withholds: none for `shell`, which declares none.
     async with (
         client.create(fastsandbox.unique_name("example-base"), kit=package) as sandbox,
         sandbox.running(),

@@ -102,9 +102,9 @@ def declare(tools: mcp.HttpServer) -> FastSandbox:
     """The application and its agent task, declared once `tools` listens.
 
     The port of a server of the host is part of the declaration of a task
-    (`McpServer.host(name, port)`), and the server of the examples takes a free port when it
-    starts: the application is declared then. An application whose server listens on a fixed
-    port is declared at the top of its module, as any other.
+    (`McpServer.host(name, port)`), and the server of the examples takes a free port when
+    `mcp.PORT` is taken: the application is declared once it listens. An application whose
+    server always listens on its port is declared at the top of its module, as any other.
     """
     app = FastSandbox("app-agent")
 
@@ -180,8 +180,10 @@ async def main() -> None:
 
     # 2. Serve the tools on the host. The server checks a bearer token in every request: the
     # dummy one it starts with is given to nobody, so it refuses everything until a run gives
-    # it the token of its sandbox.
-    async with mcp.HttpServer(mcp.dummy_token()) as tools:
+    # it the token of its sandbox. It listens on `mcp.PORT`, the same at every run: the port is
+    # part of the mixin that registers the tools in the agent, and so of the kit images the
+    # daemon assembles for it, which the next run then reuses.
+    async with mcp.HttpServer(mcp.dummy_token(), port=mcp.PORT) as tools:
         print(f"step 2: the MCP tools listen on {tools.url}")
 
         # 3. Declare the application, now that the port of the tools is known.

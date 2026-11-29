@@ -58,12 +58,16 @@ async def main() -> None:
         print(f"  {image.reference:<70} {(image.size or 0) // MIB:>6} MiB{agent}")
 
     # 3. Note whether the kit image is already there, to leave the daemon as it was.
+    # The images of the daemon are shared by every sandbox of the user: a tag this program
+    # adds, it removes; an image held before the run stays as it was.
     had = await images.exists(KIT_IMAGE)
     print(f"{KIT_IMAGE}: {'already held' if had else 'not held yet'}")
     try:
         # 4. Pull the image, following its progress as it happens.
-        # `pull_stream()` gives a progress line at a time; a failed pull ends with a line
-        # that holds its `error`, rather than raising. The stream is closed with its block.
+        # The daemon streams the progress as the registry answers, one line per event. A pull
+        # it refuses outright raises at `pull_stream()`; a failure once the stream has started
+        # comes as a line that holds its `error`, rather than raising, so each line is read
+        # for one. The stream is closed with its block.
         lines, last = 0, ""
         async with await images.pull_stream(KIT_IMAGE) as progress:
             async for line in progress:
@@ -78,9 +82,10 @@ async def main() -> None:
         print(f"pulled {KIT_IMAGE}: {lines} progress lines")
 
         # 5. Pull it again, waiting for the outcome.
-        # `pull()` raises instead: an `ApiError` for a pull the registry refuses, an
-        # `OperationFailedError` for a failure reported during the pull. The image is
-        # already there: nothing to download.
+        # What a program that needs the image, and not the progress, calls. `pull()` raises
+        # instead: an `ApiError` for a pull the registry refuses, an `OperationFailedError`
+        # for a failure reported during the pull. The layers are held now: nothing to
+        # download.
         await images.pull(KIT_IMAGE)
         print("pulled again, waiting for the outcome: nothing to download")
 

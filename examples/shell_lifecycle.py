@@ -1,9 +1,13 @@
 """The life of a shell sandbox step by step, with the errors a program meets on the way.
 
-`client.create()` in an `async with` block does most of this for a program;
-this example takes the life of a sandbox apart, call by call, for a program
-that manages sandboxes that outlive it. Each error has its own class, so that a
-program tells them apart without reading messages:
+A program that keeps sandboxes for its users (a pool of workspaces, a runner
+that reuses a sandbox between jobs) does more than create and delete them: it
+follows a creation as it happens, stops and starts its sandboxes, keeps them
+running with sessions, changes their ports, and retries what is worth
+retrying. `client.create()` in an `async with` block does most of this for a
+program whose sandboxes end with it; this example takes the life of a sandbox
+apart, call by call. Each error has its own class, so that a program tells
+them apart without reading messages:
 
 - A creation with an unknown governance profile is refused before anything is
   created (`InvalidInputError`).
@@ -35,14 +39,13 @@ Run it with:
 
 from __future__ import annotations
 
-import contextlib
 import os
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import fastsandbox
-from fastsandbox import ConflictError, NotFoundError, PortBinding
+from fastsandbox import ConflictError, NotFoundError, PortBinding, SandboxError
 from fastsandbox.exceptions import InvalidInputError
 from fastsandbox.models import (
     CreateFailure,
@@ -81,30 +84,36 @@ async def main() -> None:
     print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
 
     # 2. Take the package of the `shell` kit.
+    # The daemon cannot resolve a kit by its name: it creates a sandbox from a kit package.
     # The kit cache of the client forges it without the `sbx` CLI on first use: the daemon
-    # pulls the image of the kit once, then it takes a few seconds. The package also gives
-    # the creation request of a sandbox of the kit, which this example adjusts itself.
+    # pulls the image of the kit once, then it takes a few seconds; the package is kept on
+    # disk for the next runs. It also gives the creation request of a sandbox of the kit,
+    # which this example adjusts itself.
     print("forging the shell kit without the sbx CLI", file=sys.stderr)
     package = await client.package("shell")
     name = fastsandbox.unique_name("example-lifecycle")
-    # Host ports of this run, apart from those of another run.
+    # Ports of the host this run publishes on, apart from those of another run: the daemon
+    # refuses a host port already taken.
     base_port = 40_000 + os.getpid() % 20_000
     # A handle by name: building it checks nothing, each call is a request to the daemon.
     sandbox = client.sandbox(name)
     try:
         # 3. Ask for a creation the daemon refuses, and see that it created nothing.
         # The daemon checks a creation request before it creates anything: an unknown
-        # governance profile is `InvalidInputError`, and no sandbox is left behind.
+        # governance profile is `InvalidInputError`, and a program need not clean up after an
+        # invalid request.
         await refused_creation(client, package, name)
 
         # 4. Create the sandbox, following the creation as it happens.
-        # `create_stream()` reports what the daemon does as it does it; the request publishes
-        # a port from the start and turns the shared skills store off.
+        # `create_stream()` reports what the daemon does as it does it: a program that shows a
+        # progress bar, or relays the creation to its own users, reads it this way. The
+        # request publishes a port from the start and turns the shared skills store off.
         created = await streamed_creation(client, package, name, base_port)
 
         # 5. Look up a sandbox that does not exist.
-        # A handle of a missing sandbox fails when it is used, with `NotFoundError` and the
-        # code of the daemon; `client.sandboxes.find()` answers `None` instead.
+        # The library sorts the errors of the daemon by class: the program catches
+        # `NotFoundError` rather than matching an HTTP status, and the code of the daemon stays
+        # available for a log. `client.sandboxes.find()` answers `None` instead.
         try:
             await client.sandbox(MISSING).inspect()
         except NotFoundError as error:
@@ -122,8 +131,8 @@ async def main() -> None:
         await stopped_command(sandbox)
 
         # 7. Start it again, with a session that keeps it running.
-        # `hold_session()` opens a session without starting the sandbox, `start()` starts
-        # it: without the session, it would stop again about 30 seconds later.
+        # The session is opened first: started without one, the sandbox would stop again about
+        # 30 seconds later. `hold_session()` does not start the sandbox, `start()` does.
         # `sandbox.running()` does both in one block; they are apart here to show each.
         session = await sandbox.hold_session()
         info = await sandbox.start()
@@ -136,9 +145,10 @@ async def main() -> None:
         # start; a port published on the running sandbox applies at once.
         await port_changes(sandbox, base_port)
 
-        # 9. Record the working directory of the next sessions.
-        # The sessions opened from now on start there, and `SandboxInfo.working_dir` records
-        # it. The session is then released: the sandbox is no longer worked in.
+        # 9. Record the working directory of the sandbox.
+        # The daemon records it whether the sandbox runs or not, `SandboxInfo.working_dir`
+        # shows it, and the agent sessions that name no directory start there. The session is
+        # then released: the sandbox is no longer worked in.
         await sandbox.set_working_dir(WORKING_DIR)
         info = await sandbox.inspect()
         print(f"working directory recorded: {info.working_dir or '(none)'}")
@@ -149,18 +159,27 @@ async def main() -> None:
         # under the same name.
         await guarded_deletion(sandbox, created.id)
     finally:
-        # 11. Delete the sandbox on an early exit, if the example did not get to it.
-        # `force_delete()` stops it first when it runs.
-        with contextlib.suppress(NotFoundError):
+        # 11. Delete the sandbox on an early exit: a failed step, or Ctrl-C.
+        # Step 10 deletes it itself; `force_delete()` stops it first when it runs.
+        # `NotFoundError` means that there is nothing left to delete: the sandbox was never
+        # created, or step 10 deleted it. Another error is printed rather than raised, so that
+        # the error of the step that failed stays the one that ends the run.
+        try:
             await sandbox.force_delete()
+        except NotFoundError:
+            pass
+        except SandboxError as error:
+            print(f"cannot delete {name}: {error}", file=sys.stderr)
 
 
 async def refused_creation(client: Client, package: KitPackage, name: str) -> None:
     """Creates `name` with an unknown governance profile, which the daemon refuses.
 
-    `package.request(name)` is the creation request of the kit, plain data a program
-    adjusts with `model_copy`; `create_with` loads the images of the package and sends it.
-    The daemon checks the request before it creates anything: no sandbox is left behind.
+    `package.request(name)` is the creation request of the kit, which the package knows,
+    plain data a program adjusts with `model_copy`; the profile is what
+    `sbx create --profile` would name. `create_with` loads the images of the package and
+    sends the request. The daemon checks it before it creates anything: no sandbox is left
+    behind.
 
     Raises:
         SystemExit: When the creation succeeds, or leaves a sandbox behind.
@@ -182,21 +201,28 @@ async def streamed_creation(
 ) -> Created:
     """Creates `name` with a port published from the start and no skills store.
 
-    The creation is followed as it happens: `create_stream` gives progress lines, then
-    the result or the failure. Unlike `client.create()`, it creates from images already
-    on the daemon: the images of the package are loaded first.
+    The creation is followed as it happens: the daemon answers with HTTP 200 and a stream
+    of lines, progress messages then the result or the error, which `create_stream` gives
+    as they come.
 
     Raises:
         SystemExit: When the creation fails, or its stream ends early.
     """
+    # A port published from the start, as `sbx create -p` does, becomes part of the desired
+    # configuration: the daemon publishes it again at every start. The shared skills store
+    # of the host is of no use to a shell.
     request = package.request(name).with_port(PortBinding.tcp(SANDBOX_PORT, host_port))
     request = request.model_copy(update={"skills": SkillsMode.OFF})
     # The CLI records the file of the credentials the user approved for third-party kits;
-    # built-in kits need none. The path is recorded, the file is not read here.
+    # built-in kits need none. The daemon reads it, the example does not.
     if home := os.environ.get("HOME"):
         bindings = Path(home) / ".config/sbx/credentials.yaml"
         request = request.model_copy(update={"bindings_path": os.fspath(bindings)})
 
+    # `create_with`, and `client.create()`, load the image archives of the package and
+    # create the sandbox in one call; the stream needs them loaded first. A package forged
+    # for a published kit holds none: the daemon pulls the image of the kit itself, as it
+    # creates the sandbox.
     loaded = await package.load_images(client)
     print(f"{loaded} kit archives loaded, the others already on the daemon")
     progress = 0
@@ -214,6 +240,8 @@ async def streamed_creation(
                 # HTTP 200: it is not raised.
                 case CreateFailure(message=message):
                     raise SystemExit(f"error: creation failed: {message}")
+                # A line the library does not know is kept, so that a newer daemon does not
+                # break the stream.
                 case CreateUnknown(raw=raw):
                     print(f"  unknown line: {raw}")
     if created is None:
@@ -228,7 +256,8 @@ async def streamed_creation(
 async def stopped_command(sandbox: Sandbox) -> None:
     """Runs a command in the stopped sandbox, which the daemon refuses with `ConflictError`.
 
-    A conflict is `transient`: the same command succeeds once the sandbox runs.
+    A conflict is a state the sandbox is in, not a bad request: the same command succeeds
+    once the sandbox runs, which `transient` says.
 
     Raises:
         SystemExit: When the command runs.
@@ -256,11 +285,15 @@ async def port_changes(sandbox: Sandbox, base_port: int) -> None:
     new = PortBinding.tcp(SANDBOX_PORT, base_port + 1)
     await sandbox.replace_desired_port(old, new)
     print(f"desired port replaced, published now: {ports(await sandbox.ports())}")
-    # The session held by `main` keeps the sandbox running after this start.
+    # A stop and a start apply it. The session held by `main` keeps the sandbox running once
+    # started again.
     await sandbox.stop()
     await sandbox.start()
     print(f"after a stop and a start: {ports(await sandbox.ports())}")
 
+    # A port published on a running sandbox is not part of the desired configuration, which
+    # `publish` leaves alone. The answer holds the bindings as the daemon made them, which is
+    # what `unpublish` takes back.
     udp = PortBinding.udp(UDP_PORT, base_port + 2, host_ip="127.0.0.1")
     published = await sandbox.publish(udp)
     print(f"UDP published: {ports(published)}")
@@ -271,9 +304,11 @@ async def port_changes(sandbox: Sandbox, base_port: int) -> None:
 async def guarded_deletion(sandbox: Sandbox, sandbox_id: str) -> None:
     """Deletes `sandbox` naming another identifier, refused, then its own `sandbox_id`.
 
-    `expected_id` guards a deletion against a sandbox that someone else recreated under the
-    same name: the daemon refuses it with `ConflictError`. `force=True` stops the sandbox
-    first.
+    The daemon deletes a sandbox only when the request names its identifier: without
+    `expected_id`, the library fetches it first; naming the one of the creation makes sure
+    that the sandbox deleted is the one created, not one that someone else recreated under
+    the same name, which the daemon refuses with `ConflictError`. Forced: the sandbox runs,
+    and a deletion that is not forced is refused while it is in use.
 
     Raises:
         SystemExit: When the first deletion succeeds, or the second leaves the sandbox
@@ -305,5 +340,5 @@ def ports(bindings: Sequence[PortBinding]) -> str:
 
 if __name__ == "__main__":
     # `fastsandbox.run` runs `main` on an event loop of its own; Ctrl-C cancels it, and the
-    # `finally` above removes the sandbox on the way out.
+    # `finally` above deletes the sandbox on the way out.
     fastsandbox.run(main())

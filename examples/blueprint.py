@@ -96,10 +96,12 @@ async def main() -> None:
 
     # 2. Serve the tools of this program on the host.
     # `mcp.HttpServer` serves the tools of the examples (`sum`, `echo`, `host_time`) over
-    # streamable HTTP on a free loopback port of the host, to the requests carrying its bearer
-    # token only. The token of the sandbox is drawn at launch (step 6): until step 7 the server
-    # holds a dummy one, and refuses every request. It stops when its block ends.
-    async with mcp.HttpServer(mcp.dummy_token()) as tools:
+    # streamable HTTP on a loopback port of the host, to the requests carrying its bearer token
+    # only. The port is part of the mixin the launch composes in: `mcp.PORT`, the same at every
+    # run, keeps the kit of the spec the same from one run to the next. The token of the sandbox
+    # is drawn at launch (step 6): until step 7 the server holds a dummy one, and refuses every
+    # request. It stops when its block ends.
+    async with mcp.HttpServer(mcp.dummy_token(), port=mcp.PORT) as tools:
         print(f"step 2: the MCP tools listen on {tools.url}", file=sys.stderr)
 
         # 3. Write the project the agent works on, on the host.

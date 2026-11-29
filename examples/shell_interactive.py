@@ -39,21 +39,31 @@ async def main() -> None:
     package = await client.package("shell")
 
     # 3. Create the sandbox, and keep it running while the shell is open.
-    # The `async with` block deletes the sandbox when the shell ends, or when the program is
-    # interrupted. `sandbox.running()` holds a session: without one, the daemon stops the
+    # The `shell` kit declares no credential, so the daemon withholds none. The `async with`
+    # block deletes the sandbox when the shell ends, when a step fails, or when the program
+    # is interrupted. `sandbox.running()` holds a session: without one, the daemon stops the
     # sandbox about 30 seconds after the last one closed, even with a shell open in it.
     async with (
         client.create(fastsandbox.unique_name("example-interactive"), kit=package) as sandbox,
         sandbox.running(),
     ):
         # 4. Start a login shell in a terminal of the size of the local window.
-        # `tty=True` gives the command a pseudo-terminal, which merges its output into one
-        # stream; `bash -l` reads the profile of the kit, as a shell of `sbx run` does. The
-        # session runs until the shell exits: closing its standard input would not end it,
-        # as closing a terminal would not, so the relay types Ctrl-D when its input ends.
+        # `tty=True` gives the command a pseudo-terminal: the shell prompts, edits lines and
+        # draws full-screen programs as it would on a console, and its output is a single
+        # raw stream, standard error included. `bash -l` reads the profile of the kit, as a
+        # shell of `sbx run` does. The session runs until the shell exits: closing its
+        # standard input would not end it, as closing a terminal would not, so the relay
+        # types Ctrl-D when its input ends.
+        print("a login shell, relayed to this terminal; leave it with `exit`", file=sys.stderr)
         session = await sandbox.attach(["bash", "-l"], tty=True, size=terminal.size())
 
         # 5. Relay the local terminal until the shell exits, and report its exit code.
+        # The relay switches the local terminal to raw mode, writes every key to the input
+        # of the execution and its output to the screen, and resizes the terminal of the
+        # execution with the window (`Interactive.resize`). It returns the exit code once
+        # the output ends. In raw mode, Ctrl-C is a key like another, which goes to the shell
+        # in the sandbox: the signal only comes before the relay starts, or when the input
+        # is not a terminal.
         code = await terminal.relay(session)
         print(f"shell exited with code {code}", file=sys.stderr)
 

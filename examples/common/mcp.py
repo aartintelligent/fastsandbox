@@ -47,18 +47,16 @@ import uvicorn
 from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
-from fastsandbox.models import McpServerCheck
-
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
     from types import TracebackType
 
     from starlette.types import ASGIApp, Receive, Scope, Send
 
-    from fastsandbox import Client, Sandbox
-    from fastsandbox.models import McpGateway
+    from fastsandbox import Sandbox
 
 __all__ = [
+    "PORT",
     "SERVE_ARG",
     "CallOutcome",
     "HttpServer",
@@ -66,9 +64,7 @@ __all__ = [
     "Registration",
     "SandboxClient",
     "Session",
-    "check_gateway",
     "dummy_token",
-    "gateway_url",
     "registered",
     "registered_remote",
     "remove_secret",
@@ -85,6 +81,11 @@ PROGRAMS = Path(__file__).parent / "programs"
 class McpError(Exception):
     """A step of the MCP plumbing of the examples that did not do what it should."""
 
+
+PORT = 47813
+"""The loopback port the examples serve their tools on when a kit registers them: the same at
+every run, so that the mixin that registers it, and the images the daemon keeps for it, are made
+once, unless the port is taken."""
 
 SERVE_ARG = "mcp-serve"
 """The argument with which `sbx` starts an example as the MCP server of the examples."""
@@ -210,17 +211,22 @@ class HttpServer:
 
     Requests that do not carry `Authorization: Bearer <token>` are answered
     `401 Unauthorized`. The token can be rotated while the server runs. Use it
-    as an async context manager: the server listens inside the block, on a
-    free port, and stops at its end.
+    as an async context manager: the server listens inside the block, on the
+    port asked for, or a free one when it is taken or none is, and stops at
+    its end. The port of a server of the host is part of the mixin that
+    registers it in an agent: a server on a free port, another at every run,
+    makes each run forge a new mixin, whose images the daemon keeps beside
+    those of the last. The examples that compose it into a kit ask for `PORT`.
 
     Example:
         >>> async with HttpServer(dummy_token()) as http:
         ...     print(http.url)
     """
 
-    def __init__(self, token: str) -> None:
-        """A server for the bearer token `token`, started by `async with`."""
+    def __init__(self, token: str, *, port: int = 0) -> None:
+        """A server for the bearer token `token` on `port`, started by `async with`."""
         self._token = token
+        self._wanted = port
         self._auth: _BearerOnly | None = None
         self._server: _EmbeddedServer | None = None
         self._task: asyncio.Task[None] | None = None
@@ -234,10 +240,15 @@ class HttpServer:
         # a sandbox does with the requests it forwards to `host.docker.internal`.
         self._auth = _BearerOnly(tools().streamable_http_app(host="127.0.0.1"), self._token)
         # The socket is bound before the server starts, so that the URL is
-        # known: port 0 takes a free port.
+        # known: the port asked for, or a free one (port 0) when it is taken.
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind(("127.0.0.1", 0))
+        try:
+            listener.bind(("127.0.0.1", self._wanted))
+        except OSError:
+            if not self._wanted:
+                raise
+            listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
         config = uvicorn.Config(
             self._auth,
@@ -318,20 +329,20 @@ class Registration:
         self._name = name
 
     @classmethod
-    async def add(cls, client: Client, name: str) -> Registration:
-        """Registers the running example, started with `SERVE_ARG`, as the server `name`.
+    async def add(cls, name: str, command: Sequence[str]) -> Registration:
+        """Registers `command` as the local server `name`, which `sbx` starts.
 
-        The server is checked against the MCP policy of the daemon first. `sbx`
-        starts it with the Python of the running example, whose environment has
-        the MCP SDK: `<python> <script> mcp-serve`.
+        The examples give the command that starts themselves as the MCP server
+        of the examples, `<python> <script> mcp-serve`, and check it against
+        the MCP policy of the daemon first, themselves.
 
         Raises:
-            McpError: When the policy refuses the server or `sbx mcp add`
-                fails.
+            McpError: When an argument holds a comma, which `sbx mcp add --args`
+                would split, or `sbx mcp add` fails.
         """
-        command = _server_command()
-        await _check(client, McpServerCheck.local(name, command))
         executable, *args = command
+        if any("," in arg for arg in args):
+            raise McpError(f"sbx mcp add cannot take an argument holding a comma: {args}")
         # `--args` takes a list: one flag per argument.
         flags = [part for arg in args for part in ("--args", arg)]
         await _sbx(["mcp", "add", name, "--command", executable, *flags])
@@ -339,21 +350,17 @@ class Registration:
         return cls(name)
 
     @classmethod
-    async def add_remote(
-        cls, client: Client, name: str, url: str, headers: Sequence[str] = ()
-    ) -> Registration:
+    async def add_remote(cls, name: str, url: str, headers: Sequence[str] = ()) -> Registration:
         """Registers the server at `url` as the remote server `name`, sent `headers`.
 
         Each header is `Name: value`, where `${placeholder}` is filled from the
-        secret stored by `set_secret`. The server is checked against the MCP
-        policy of the daemon first. A loopback URL needs `--skip-ssrf-check`,
-        which is passed: the example trusts its own server.
+        secret stored by `set_secret`. The examples check the server against the
+        MCP policy of the daemon first, themselves. A loopback URL needs
+        `--skip-ssrf-check`, which is passed: the example trusts its own server.
 
         Raises:
-            McpError: When the policy refuses the server or `sbx mcp add`
-                fails.
+            McpError: When `sbx mcp add` fails.
         """
-        await _check(client, McpServerCheck.remote(name, url))
         flags = [part for header in headers for part in ("--header", header)]
         await _sbx(["mcp", "add", name, "--url", url, "--skip-ssrf-check", *flags])
         print(f"registered the remote MCP server {name} at {url}", file=sys.stderr)
@@ -375,13 +382,13 @@ class Registration:
 
 
 @contextlib.asynccontextmanager
-async def registered(client: Client, name: str) -> AsyncIterator[Registration]:
-    """Registers the running example as the local server `name` for the block.
+async def registered(name: str, command: Sequence[str]) -> AsyncIterator[Registration]:
+    """Registers `command` as the local server `name` for the block.
 
     See `Registration.add`; the registration is removed at the end of the
     block, also when it fails.
     """
-    registration = await Registration.add(client, name)
+    registration = await Registration.add(name, command)
     try:
         yield registration
     finally:
@@ -390,14 +397,14 @@ async def registered(client: Client, name: str) -> AsyncIterator[Registration]:
 
 @contextlib.asynccontextmanager
 async def registered_remote(
-    client: Client, name: str, url: str, headers: Sequence[str] = ()
+    name: str, url: str, headers: Sequence[str] = ()
 ) -> AsyncIterator[Registration]:
     """Registers the server at `url` as the remote server `name` for the block.
 
     See `Registration.add_remote`; the registration is removed at the end of
     the block, also when it fails.
     """
-    registration = await Registration.add_remote(client, name, url, headers)
+    registration = await Registration.add_remote(name, url, headers)
     try:
         yield registration
     finally:
@@ -586,67 +593,6 @@ class SandboxClient:
             with contextlib.suppress(ValueError):
                 lines.append(json.loads(line))
         return _session(lines)
-
-
-def gateway_url(gateway: McpGateway) -> str:
-    """The URL of `gateway`, as the sandbox reaches it.
-
-    Raises:
-        McpError: When the gateway has no URL.
-    """
-    if not gateway.url:
-        raise McpError("the gateway has no URL")
-    return gateway.url
-
-
-async def check_gateway(sandbox: Sandbox) -> None:
-    """Calls the `sum` tool of the examples from inside `sandbox`, through its MCP gateway.
-
-    It installs the client, then calls `sum` through the gateway, as the agent
-    of the sandbox will.
-
-    Raises:
-        McpError: When the gateway lists no `sum` tool, or the tool
-            answers wrongly.
-        SandboxError: When the client cannot be installed.
-    """
-    client = await SandboxClient.install(sandbox)
-    url = gateway_url(await sandbox.mcp_gateway())
-    session = await client.list_tools(url)
-    sum_tool = session.tool("sum")
-    if sum_tool is None:
-        raise McpError("the gateway lists no sum tool")
-    answer = await client.call(url, sum_tool, {"a": 2, "b": 3})
-    if answer != "5":
-        raise McpError(f"the gateway answered sum(2, 3) = {answer}")
-    print("checked from inside the sandbox: the gateway answers sum(2, 3) = 5", file=sys.stderr)
-
-
-def _server_command() -> list[str]:
-    """The command that starts the running example as the MCP server of the examples.
-
-    Raises:
-        McpError: When the example is not run from a script, or its path
-            holds a comma, which `sbx mcp add --args` would split.
-    """
-    script = getattr(sys.modules["__main__"], "__file__", None)
-    if script is None:
-        raise McpError("the example must run from its script to serve MCP")
-    path = str(Path(script).resolve())
-    if "," in path:
-        raise McpError(f"sbx mcp add cannot take a path holding a comma: {path}")
-    return [sys.executable, path, SERVE_ARG]
-
-
-async def _check(client: Client, server: McpServerCheck) -> None:
-    """Checks `server` against the MCP policy of the daemon.
-
-    Raises:
-        McpError: When the policy refuses it.
-    """
-    check = await client.mcp.check_registration(server)
-    if not check.allowed:
-        raise McpError(f"the MCP policy of the daemon refuses the server {server.name}")
 
 
 def _session(lines: Sequence[Any]) -> Session:

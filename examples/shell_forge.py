@@ -53,7 +53,7 @@ from typing import TYPE_CHECKING
 
 import fastsandbox
 from fastsandbox import Kit, KitDescriptor, KitForge, KitPackage, LifecycleStep, Mixin
-from fastsandbox.exceptions import HostFileError, InvalidKitError, KitForgeError
+from fastsandbox.exceptions import ApiError, HostFileError, InvalidKitError, KitForgeError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -74,6 +74,9 @@ SAVED = FORGED / "shell-forge-saved"
 
 OUTPUT = FORGED / "shell-forge"
 """Where the same kit is forged straight into a directory."""
+
+BASE = "docker.io/sbx/shell:latest"
+"""The published base kit, rebuilt from its image."""
 
 JSON_MIXIN = EXAMPLES / "kits" / "json-mixin"
 """The mixin read from its directory."""
@@ -143,27 +146,33 @@ async def main() -> None:
     print("the same mixin, named as `sbx create --kit` takes it")
 
     # 5. Check the composition, then forge it in memory.
-    # A `Kit` composes a base kit with mixins, in order. `check()` checks it without pulling
-    # anything: the base kit, the arguments that name it, and the kit policy of the daemon.
-    # `forge()` then has the daemon pull and export the image of the base kit, rebuilds the
-    # kit from it, and adds the mixins; without an output directory, the package and its
-    # images stay in memory.
-    kit = Kit(base="shell", mixins=(tools, read))
+    # The other examples take the published kit of the `shell` agent as it is
+    # (`client.package("shell")`); this one composes a package of its own. A `Kit` composes
+    # a base kit with mixins, in order: here the published kit `BASE`, named by its image.
+    # `check()` checks it without pulling anything: the base kit, the arguments that name it,
+    # and the kit policy of the daemon. `forge()` then has the daemon pull and export the
+    # image of the base kit, reads the descriptor of the kit from it, and rebuilds the kit;
+    # each mixin becomes a source image of its own and an artifact of the request. Without
+    # an output directory, the package and its images stay in memory.
+    kit = Kit(base=BASE, mixins=(tools, read))
     await forge.check(kit)
     print(
-        f"forging the {kit.label} kit: the shell kit rebuilt from its image, then both mixins",
+        f"forging the package: {BASE} rebuilt from its image, then both mixins",
         file=sys.stderr,
     )
     package = await forge.forge(kit)
     describe(package, client)
 
     # 6. Create a sandbox from the package, and check what both mixins did.
-    # `client.create()` takes a package as it is. The daemon withholds from a sandbox the
-    # credentials its kits declare and it does not authorize; the shell kit and these
-    # mixins declare none. The rules of the Python mixin are applied as rules of the
-    # sandbox, named after it: `kit:<sandbox>` for the allow, `kit:<sandbox>:deny` for the
-    # deny. The `async with` block deletes the sandbox on the way out, and the daemon its
-    # rules with it.
+    # `client.create()` takes a package as it is: it loads the images of the package the
+    # daemon does not hold yet, the source images of the mixins here, then creates the
+    # sandbox. The daemon withholds from a sandbox the credentials its kits declare and no
+    # bindings file authorizes; the shell kit and these mixins declare none. The rules of
+    # the Python mixin are created with the sandbox, as rules named after it:
+    # `kit:<sandbox>` for the allow, `kit:<sandbox>:deny` for the deny. The install commands
+    # ran at the creation, the startup command runs at the start `sandbox.running()` makes.
+    # The `async with` block deletes the sandbox on the way out, also when a check fails or
+    # Ctrl-C is pressed, and the daemon its rules with it.
     name = fastsandbox.unique_name("example-forge")
     rule = f"kit:{name}"
     creation = client.create(name, kit=package)
@@ -198,6 +207,9 @@ async def refusals(forge: KitForge) -> None:
     Raises:
         SystemExit: When something the forge refuses is accepted.
     """
+    # A forged mixin declares what the audit of the crate measured the daemon accepting from
+    # one: install and startup commands, and network rules. Anything else, a credential
+    # here, is refused before it reaches the daemon.
     credential = {
         "schemaVersion": "3",
         "kind": "mixin",
@@ -207,6 +219,8 @@ async def refusals(forge: KitForge) -> None:
         ],
     }
     refused("a credential", lambda: KitDescriptor.from_json(credential))
+    # The forge reads a `spec.yaml` written in the JSON subset of YAML, which the `sbx` CLI
+    # reads too; a YAML one is the CLI's to compile.
     yaml = 'schemaVersion: "3"\nkind: mixin\ndisplayName: YAML\n'
     refused("a spec.yaml in YAML", lambda: KitDescriptor.parse(yaml))
     nothing = KitDescriptor.mixin("Nothing").with_install(LifecycleStep(command="  "))
@@ -220,20 +234,32 @@ async def refusals(forge: KitForge) -> None:
     refused("a mixin named as an image", lambda: Mixin.from_ref("ghcr.io/acme/tools:1"))
 
     # A base kit written as a path is a directory, which only the CLI builds: `check()`
-    # tells it without pulling anything, as a `KitForgeError`.
+    # tells it without pulling anything, as a `KitForgeError`, and `forge()` refuses it all
+    # the same.
+    local = Kit(base="./my-kit")
     try:
-        await forge.check(Kit(base="./my-kit"))
+        await forge.check(local)
     except KitForgeError as error:
         print(f"refused, a base kit in a directory: {error}")
     else:
         raise SystemExit("error: a base kit in a directory was accepted")
+    try:
+        await forge.forge(local)
+    except KitForgeError:
+        print("the forge refuses to forge it too")
+    else:
+        raise SystemExit("error: a base kit in a directory was forged")
 
     # A directory that does not exist is no refusal of the kit: the error is the one of a
-    # file of the host, an `OSError` too.
+    # file of the host, an `OSError` too, kept as the crates report it, and classified as
+    # the errors of the daemon are: not one of them, and not worth retrying.
     try:
         Mixin.read(JSON_MIXIN.with_name("json-mixin-missing"))
     except HostFileError as error:
-        print(f"not read, a missing mixin directory: {error}")
+        print(
+            f"not read, a missing mixin directory: {error} (an error of the daemon: "
+            f"{isinstance(error, ApiError)}, worth retrying: {error.transient})"
+        )
     else:
         raise SystemExit("error: a missing mixin directory was read")
 
@@ -241,12 +267,17 @@ async def refusals(forge: KitForge) -> None:
 def refused(what: str, make: Callable[[], object]) -> None:
     """Checks that `make` raises `InvalidKitError`, and prints its kit and its reason.
 
+    A refused kit names itself and the reason, and retrying never helps: the error is not
+    transient.
+
     Raises:
-        SystemExit: When `make` succeeds.
+        SystemExit: When `make` succeeds, or its refusal is reported as transient.
     """
     try:
         make()
     except InvalidKitError as error:
+        if error.transient:
+            raise SystemExit(f"error: {what}, refused, is reported as transient") from None
         print(f"refused, {what}: kit {error.kit}, {error.reason}")
     else:
         raise SystemExit(f"error: {what} was accepted")
@@ -313,10 +344,22 @@ def describe(package: KitPackage, client: Client) -> None:
             raise SystemExit(f"error: the image {image.reference} is a file")
         print(f"  image {image.reference or '(no reference)'}, in memory")
     # A package is a creation request and the images it needs, loaded into the daemon
-    # before the request is sent.
+    # before the request is sent: a request for the agent its base kit describes, with the
+    # kits of the package and their artifacts, which the package replays for each sandbox.
+    agent = package.agent
+    if agent is None:
+        raise SystemExit("error: the package names no agent")
     request = package.request("example")
+    if request.name != "example":
+        raise SystemExit(f"error: the request creates {request.name}")
+    if request.agent != agent.name:
+        raise SystemExit(f"error: the request is one for the {request.agent} agent")
     if request.kits != package.kit_refs:
         raise SystemExit("error: the request names other kits")
+    if len(request.kit_artifacts) != len(request.kits):
+        raise SystemExit("error: a kit of the request has no artifact")
+    if request.kit_artifacts != package.kit_artifacts:
+        raise SystemExit("error: the request holds other artifacts than the package")
     print(
         f"its creation request is one for the {request.agent} agent with these kits and their "
         f"{len(request.kit_artifacts)} artifacts"
@@ -367,19 +410,23 @@ async def kept(client: Client, forge: KitForge, kit: Kit, package: KitPackage) -
     """Saves `package` into `SAVED`, forges `kit` into `OUTPUT`, and opens both again.
 
     A package held in memory is gone with the process: `save()` writes it, images included,
-    into a directory, replacing a package already there. `forge(kit, output=...)` forges
+    beside the directory, then renames it into place, replacing a package already there, so
+    that a half-written package never sits there. `forge(kit, output=...)` forges
     straight into one. `KitPackage.open()` opens either without forging, as a later process
     does; it still suits the daemon while the API is the one it was forged for.
 
     Raises:
-        SystemExit: When a package is written elsewhere, its images are not files, or the
-            package opened differs or does not suit the daemon.
+        SystemExit: When a package is written elsewhere, its images are not files of its
+            directory, or the package opened differs from the one in memory or does not suit
+            the daemon.
     """
     saved = package.save(SAVED)
     if saved.dir is None or saved.dir.resolve() != SAVED:
         raise SystemExit("error: the package was saved elsewhere")
-    if not all(image.path is not None for image in saved.images):
-        raise SystemExit("error: an image of the saved package is not a file")
+    # Each image of a package kept in a directory is an archive of that directory: the package
+    # moves, or serves a later process, with the directory alone.
+    if elsewhere := images_outside(saved, SAVED):
+        raise SystemExit(f"error: images not kept in {SAVED}: {', '.join(elsewhere)}")
     print(
         f"the package, forged in memory, saved to {SAVED.relative_to(EXAMPLES)}: "
         f"its {len(saved.images)} images are now files of that directory"
@@ -387,13 +434,16 @@ async def kept(client: Client, forge: KitForge, kit: Kit, package: KitPackage) -
     reopened = KitPackage.open(SAVED)
     if reopened.kit_refs != package.kit_refs or not reopened.suits(client):
         raise SystemExit("error: the saved package opened again differs")
+    # The package kept holds what the one in memory holds: the same kits, the same images.
+    if references(reopened) != references(package):
+        raise SystemExit("error: the package kept holds other images than in memory")
     print("opened again from it: the same kits, and it suits the daemon")
 
     forged = await forge.forge(kit, output=OUTPUT)
     if forged.dir is None or forged.dir.resolve() != OUTPUT:
         raise SystemExit("error: the package was forged elsewhere")
-    if not all(image.path is not None for image in forged.images):
-        raise SystemExit("error: an image of the forged package is not a file")
+    if elsewhere := images_outside(forged, OUTPUT):
+        raise SystemExit(f"error: images not kept in {OUTPUT}: {', '.join(elsewhere)}")
     print(
         f"the same kit forged into {OUTPUT.relative_to(EXAMPLES)}: "
         f"its {len(forged.images)} images are files of that directory"
@@ -407,6 +457,22 @@ async def kept(client: Client, forge: KitForge, kit: Kit, package: KitPackage) -
         f"opened again from it, without forging: {len(opened.kit_refs)} kits, for the API "
         f"{opened.compiled_api} the daemon speaks"
     )
+
+
+def images_outside(package: KitPackage, directory: Path) -> list[str]:
+    """The images of `package` that are not files of `directory`."""
+    return [
+        image.reference or "(no reference)"
+        for image in package.images
+        if image.path is None
+        or not Path(image.path).resolve().is_relative_to(directory)
+        or not Path(image.path).is_file()
+    ]
+
+
+def references(package: KitPackage) -> list[str | None]:
+    """The references of the images of `package`, in order."""
+    return [image.reference for image in package.images]
 
 
 if __name__ == "__main__":

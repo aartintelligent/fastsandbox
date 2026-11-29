@@ -111,12 +111,15 @@ async def main() -> None:
     print(f"the agents fastsandbox knows: {', '.join(Agent)}")
 
     # 2. Serve the MCP tools of the examples on the host.
-    # `HttpServer` serves them over streamable HTTP on a free loopback port of the host, and
-    # answers only the requests that carry its bearer token, random and new at every run: the
-    # token, not the origin of a request, tells the sandbox apart from the other processes of
-    # the host. The server stops when the block ends.
+    # `HttpServer` serves them over streamable HTTP on a loopback port of the host, and answers
+    # only the requests that carry its bearer token, random and new at every run: the token, not
+    # the origin of a request, tells the sandbox apart from the other processes of the host. The
+    # port is part of the mixin that registers the server in the agent, and so of the kit images
+    # the daemon assembles for it: the server listens on `mcp.PORT`, the same at every run, so
+    # that the next run reuses them; a free port at every run would make a new mixin each time.
+    # The server stops when the block ends.
     token = mcp.dummy_token()
-    async with mcp.HttpServer(token) as http:
+    async with mcp.HttpServer(token, port=mcp.PORT) as http:
         # 3. Declare the MCP servers of the agent.
         # `McpServer.host` is a server of the host: the sandbox reaches it at
         # `http://host.docker.internal:<port>/mcp`, and its proxy forwards the requests to the

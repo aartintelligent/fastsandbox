@@ -13,15 +13,17 @@ What the example does:
    host as its workspace, host and HTTP rules, an API key for one host, variables, resources.
 3. It reads it with `SandboxSpec.from_json`, and shows what is refused, each time with an
    `InvalidSpecError` that names the rule and its field: an unknown field when the form is read,
-   a refusal that would keep the key from its host when the spec is checked.
+   a refusal that would keep the key from its host, and a further mount without a workspace,
+   when the spec is checked.
 4. It checks the spec against the daemon with `check`, without pulling or writing anything.
 5. It gives the key its value with `Keys`, and checks it with `check_keys`: a key without a
    value is refused, and so is a value for a variable no key reads, a misspelt one.
 6. It launches two sandboxes from the one spec with one `KitCache`, so that the kit is forged
    once, and checks what each holds: a placeholder of its own in place of the key, the
    variables, the workspace, the resources. It prints the report of the launch as JSON.
-7. It writes the spec back as JSON (`to_json`), which reads back as the same spec, and explains
-   a launch that keeps its sandbox when it fails.
+7. It writes the spec back as JSON (`to_json`), which reads back as the same spec, writes the
+   keys of an agent into the form of a spec of a package (`with_keys_of`), and explains a launch
+   that keeps its sandbox when it fails.
 
 No agent runs. It needs Docker Sandboxes running for the current user; the key is a dummy
 value, which the proxy would write in requests to `api.example.com`, a reserved domain the
@@ -44,7 +46,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import fastsandbox
-from fastsandbox import InvalidSpecError, Keys, KitCache, SandboxSpec
+from fastsandbox import Agent, InvalidSpecError, Keys, KitCache, SandboxSpec
+from fastsandbox.models import Workspace
 
 if TYPE_CHECKING:
     from fastsandbox import Client, Lease
@@ -105,6 +108,7 @@ async def main() -> None:
     print(f"read as a spec of the {form['agent']} kit, its keys {[k['env'] for k in form['keys']]}")
     refusals(form)
     await broken_rule(client, form)
+    await mounts_alone(client, form)
 
     # 4. Check the spec against the daemon.
     # `check` applies the rules of a launch (one base kit, host patterns, absolute paths,
@@ -203,6 +207,24 @@ async def broken_rule(client: Client, form: dict[str, Any]) -> None:
         raise SystemExit("error: a spec refusing the host of its key was accepted")
 
 
+async def mounts_alone(client: Client, form: dict[str, Any]) -> None:
+    """Step 3c: a further mount without a workspace, refused when the spec is checked."""
+    # The daemon mounts further directories only beside a primary workspace, which is
+    # read-write, and refuses the creation otherwise: `check` refuses such a spec first, under
+    # its `mounts` field, before anything is forged or created. A program that only reads data
+    # gives the sandbox a workspace for what it writes.
+    alone = {key: value for key, value in form.items() if key != "workspace"}
+    mount = Workspace(dir=str(WORKSPACE), read_only=True, target="/data")
+    try:
+        await SandboxSpec.from_json(alone).with_mount(mount).check(client)
+    except InvalidSpecError as error:
+        if "mounts" not in str(error):
+            raise SystemExit(f"error: the refusal names another field: {error}") from None
+        print(f"refused, a further mount without a workspace: {error}")
+    else:
+        raise SystemExit("error: a spec with a mount and no workspace was accepted")
+
+
 def keys_of(spec: SandboxSpec) -> Keys:
     """Step 5: the value of the key of `spec`, checked against the keys it declares."""
     # `Keys` carries the values to the launch, by variable. They stay in the native extension:
@@ -286,6 +308,16 @@ def round_trip(spec: SandboxSpec) -> None:
         f"written back as JSON, the HTTP refusal given its path {refusal['path']}, and read back "
         "as the same spec"
     )
+    # A spec of an agent gives it the keys of its profile with `with_agent_keys`. A spec of a
+    # package, compiled by the CLI for Claude Code for instance, names no agent until its kit
+    # is forged: `with_keys_of` gives it the keys of the agent named, each optional, so that
+    # whichever the environment holds goes to the proxy. They are data of the form, like any
+    # key, and a variable the spec already gives a key keeps it.
+    packaged = SandboxSpec.package(TARGET / "claude-package").with_keys_of(Agent.CLAUDE)
+    keys = packaged.to_json()["keys"]
+    if keys != [{"env": "ANTHROPIC_API_KEY", "service": "anthropic", "optional": True}]:
+        raise SystemExit(f"error: the keys of claude are {keys}")
+    print(f"the keys of claude in the form of a spec of a package: {json.dumps(keys)}")
 
 
 def kept_on_failure(spec: SandboxSpec) -> None:

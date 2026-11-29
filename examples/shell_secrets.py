@@ -1,16 +1,20 @@
 """Secrets given to a shell sandbox through the socket, and what its proxy does with them.
 
-A sandbox reaches services with credentials it never holds: the program pushes
-them to the daemon, and the proxy of the sandbox writes them into the requests
-that go to their hosts. The example pushes two custom secrets with dummy
-values, one for a public echo service and one for another host, then sends
-requests from the sandbox to the echo service with a placeholder in the
-`Authorization` header. The service answers with the headers it received: the
-proxy writes the value of the echo secret in place of its placeholder, and
-leaves the placeholder of the other one as it is, since the request does not
-go to its host. The sandbox never holds a value: not in its environment, not
-in its files. The secrets stay with the sandbox through a restart, an update
-without custom secrets leaves them, and an empty list removes them.
+A program that lets the code it runs call an API (a token of one of its users,
+a key of its own) gives the sandbox a secret this way: the sandbox reaches the
+service with a credential it never holds. The program pushes it to the daemon,
+and the proxy of the sandbox writes it into the requests that go to its hosts;
+the code inside never sees the value, and cannot send it anywhere else.
+
+The example pushes two custom secrets with dummy values, one for a public
+echo service and one for another host, then sends requests from the sandbox
+to the echo service with a placeholder in the `Authorization` header. The
+service answers with the headers it received: the proxy writes the value of
+the echo secret in place of its placeholder, and leaves the placeholder of the
+other one as it is, since the request does not go to its host. The sandbox
+never holds a value: not in its environment, not in its files. The secrets
+stay with the sandbox through a restart, an update without custom secrets
+leaves them, and an empty list removes them.
 
 Then comes a proxied key (`ProxiedKey`), the custom secret of an API key made
 by the library: the sandbox is created with its placeholder in a variable, as
@@ -130,8 +134,10 @@ async def main() -> None:
     print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
 
     # 2. Take the package of the `shell` kit.
+    # The daemon cannot resolve a kit by its name: it creates a sandbox from a kit package.
     # The kit cache of the client forges it without the `sbx` CLI on first use: the daemon
-    # pulls the image of the kit once, then it takes a few seconds.
+    # pulls the image of the kit once, then it takes a few seconds; the package is kept on
+    # disk for the next runs.
     print("forging the shell kit without the sbx CLI", file=sys.stderr)
     package = await client.package("shell")
 
@@ -151,15 +157,34 @@ async def main() -> None:
         raise SystemExit("error: a key was made for a service no kit declares")
 
     # 4. Create the sandbox, with the placeholder of the key in its environment.
-    # `with_proxied_key()` sets the placeholder in the variable of the key, for the sandbox
-    # and every command run in it; the key itself is pushed later, once it is needed. The
-    # `async with` block deletes the sandbox on the way out, and every secret with it.
+    # Its name is unique to this run, so that two runs never meet. `with_proxied_key()` sets
+    # the placeholder in the variable of the key, for the sandbox and every command run in
+    # it; the key itself is pushed later, once it is needed. The `async with` block deletes
+    # the sandbox on the way out, stopped first if it runs, whatever happens, Ctrl-C
+    # included: a sandbox left behind would stay on the daemon of the user, with its
+    # secrets. The secrets the daemon holds for the sandbox go with it: nothing was stored
+    # anywhere else.
     name = fastsandbox.unique_name("example-secrets")
     request = package.request(name).with_proxied_key(key)
-    async with client.create(name, kit=package, request=request) as sandbox:
+    print(f"creating sandbox {name}", file=sys.stderr)
+    creation = client.create(name, kit=package, request=request)
+    async with creation as sandbox:
+        # The kit declares these credentials, and no bindings file authorizes them: the
+        # daemon gives the sandbox none of their values. The `shell` kit declares none.
+        if creation.created and creation.created.withheld:
+            print(
+                "the daemon withholds the credentials the kit declares: "
+                f"{', '.join(creation.created.withheld)}",
+                file=sys.stderr,
+            )
+
+        # The daemon stops a sandbox about 30 seconds after its last session closes:
+        # `running()` holds one until step 7 restarts the sandbox.
         async with sandbox.running():
             # 5. Copy the HTTP client into the sandbox.
-            # A script of the standard library, run with the Python 3 of the `shell` kit.
+            # A sandbox runs Linux whatever the host, and the `shell` kit ships Python 3: a
+            # script of the standard library runs there as it is. Its `get` command sends HTTP
+            # requests through the proxy of the sandbox.
             tools = (PROGRAMS / "tools.py").read_bytes()
             await sandbox.write_file(TOOLS_SCRIPT, tools, mode=0o755)
             print("tools copied into the sandbox", file=sys.stderr)
@@ -170,9 +195,9 @@ async def main() -> None:
             echo = await custom_secrets(sandbox)
 
         # 7. Restart the sandbox, and send the placeholder again.
-        # The daemon keeps the secrets of a sandbox through a restart: the session is
-        # released, the sandbox stopped, and started again by a new session, without a new
-        # push.
+        # The daemon keeps the secrets of a sandbox through a restart. The session of step 5
+        # is released first, so that nothing holds the sandbox running once it stops; a new
+        # session starts it again, without a new push.
         await sandbox.stop()
         async with sandbox.running():
             await check_received(sandbox, echo, Received.ECHO_VALUE)
@@ -213,13 +238,16 @@ async def custom_secrets(sandbox: Sandbox) -> str:
     # `get_secret_value()`.
     length = len(secret.value.get_secret_value())
     print(f"the value of the echo secret, as a log prints it: {secret.value} ({length} characters)")
-    # The custom secrets of an update replace those of the sandbox as a whole: one update
-    # carries all of them.
+    # `env_name` records a variable for the placeholder too, which the daemon does not set,
+    # as this step shows below. The custom secrets of an update replace those of the sandbox
+    # as a whole: one update carries all of them.
     secrets = (
         CredentialsUpdate()
         .with_custom_secret(secret)
         .with_custom_secret(CustomSecret.new([OTHER_HOST], other, OTHER_VALUE))
     )
+    # The update goes to the daemon over the socket, which hands the values to the proxy of
+    # this sandbox. Its answer names the credentials it withholds.
     outcome = await sandbox.push_credentials(secrets)
     print(f"pushed two custom secrets with dummy values, for {ECHO_HOST} and {OTHER_HOST}")
     if outcome.withheld:
@@ -229,6 +257,8 @@ async def custom_secrets(sandbox: Sandbox) -> str:
         "the shell kit declares no credential"
     )
 
+    # The same header, with one placeholder or the other: only the placeholder of a secret
+    # of `ECHO_HOST` is replaced.
     await check_received(sandbox, echo, Received.ECHO_VALUE)
     print(f"{ECHO_HOST} received the value of its secret in place of the placeholder")
     await check_received(sandbox, other, Received.PLACEHOLDER)
@@ -248,6 +278,8 @@ async def custom_secrets(sandbox: Sandbox) -> str:
         *("-e", ECHO_VALUE, "-e", OTHER_VALUE, "-e", canary),
         "/",
     ]
+    # `grep` exits with a non-zero code when a file cannot be read: its output is read as it
+    # is, without `check=True`.
     files = await sandbox.exec(search, user="root", timeout=SEARCH_TIMEOUT)
     found = files.stdout.splitlines()
     if any(value in environment for value in (ECHO_VALUE, OTHER_VALUE)):
@@ -280,6 +312,8 @@ async def updates(sandbox: Sandbox, echo: str) -> None:
     await check_received(sandbox, echo, Received.ECHO_VALUE)
     print("after an update without custom secrets: still the value")
 
+    # An empty list replaces them all with none: this is how a program takes its custom
+    # secrets back.
     await sandbox.push_credentials(CredentialsUpdate().without_custom_secrets())
     await check_received(sandbox, echo, Received.PLACEHOLDER)
     print("after an update with an empty list: the placeholder, unchanged")
@@ -332,6 +366,8 @@ async def services(sandbox: Sandbox) -> None:
         SystemExit: When the daemon withholds or records something else, or the sandbox
             holds a value.
     """
+    # The sandbox was created with fixed placeholders for the services `sbx` knows:
+    # `GH_TOKEN` for GitHub.
     placeholder = await environment(sandbox, "GH_TOKEN")
     print(f"the sandbox was created with the placeholder GH_TOKEN={placeholder or '(none)'}")
 
@@ -343,7 +379,8 @@ async def services(sandbox: Sandbox) -> None:
         f"sources updated: {outcome.credential_source_updates_applied}, "
         f"withholding {outcome.withheld}"
     )
-    # The same by hand: a value, and the source the daemon records for it.
+    # The same by hand: the value of the service, and the source the daemon records for it,
+    # here an environment variable of the host.
     explicit = (
         CredentialsUpdate()
         .with_service_credential("openai", OPENAI_VALUE)
@@ -352,6 +389,7 @@ async def services(sandbox: Sandbox) -> None:
     outcome = await sandbox.push_credentials(explicit)
     if outcome.withheld:
         raise SystemExit(f"error: the daemon withholds {outcome.withheld}")
+    # The description of the sandbox lists the sources the daemon records, never the values.
     recorded = (await sandbox.inspect()).credential_sources
     for service, source in recorded.items():
         print(f"the daemon records the {service} credential, from {source}")
@@ -403,8 +441,9 @@ async def check_received(sandbox: Sandbox, placeholder: str, expected: Received)
 async def receives(sandbox: Sandbox, placeholder: str) -> tuple[Received, str | None]:
     """What the echo service receives for `Authorization: Bearer <placeholder>`.
 
-    The request is sent from the sandbox, through its proxy; the result also holds the
-    bearer value the service saw, if any.
+    The request is sent from the sandbox, through its proxy, as every request of a program
+    inside is: the proxy sees the header on its way to the echo service. The result also
+    holds the bearer value the service saw, if any.
 
     Raises:
         SystemExit: When the echo service does not answer with JSON.

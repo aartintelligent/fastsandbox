@@ -7,6 +7,11 @@ files of the host, then runs the tests again and shows the diff and the hosts
 the agent reached. A prompt given on the command line replaces the default
 task. It exits with an error when the tests still fail.
 
+This is the flow of a runner that gives tasks to an agent (fix a failing
+build, review a change, migrate a code base), written by hand with the client;
+the `blueprint` example runs the same kind of task from a `SandboxSpec`, in
+one call.
+
 The command comes from the documentation of the agent
 (https://kiro.dev/docs/cli/headless); it is the `kiro` profile of
 `fastsandbox.Agent` (`Agent.headless`), whose program and run options come
@@ -71,38 +76,22 @@ async def main() -> None:
     print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
 
     # 2. Forge the kit of the agent.
-    # The daemon cannot resolve a kit by its name: a package holds what `sbx create` would send
-    # for the kit. `client.package` forges the published `kiro` kit through the socket alone,
-    # without the `sbx` CLI: the daemon pulls the image of the kit on the first run and keeps
-    # it, the forge then takes a few seconds, and the kit cache of the client keeps the package
-    # for the run. `KitPackage.agent` is the agent the kit declares: its program and the options
-    # its sessions start it with.
-    print(f"forging the {AGENT.value} kit without the sbx CLI", file=sys.stderr)
+    # The daemon cannot resolve a kit by its name: a package holds what `sbx create` would send for
+    # the kit. `client.package` forges the published `kiro` kit through the socket alone, without
+    # the `sbx` CLI: the daemon pulls the image of the kit on the first run and keeps it, the forge
+    # then takes a few seconds, and the kit cache of the client keeps the package for the run.
+    # `KitPackage.agent` is the agent the kit declares: its program and the options its sessions
+    # start it with. Kiro starts with `chat --trust-all-tools`: the sandbox is the boundary of what
+    # the agent may do.
     package = await client.package(AGENT.value)
     kit_agent = package.agent
     if kit_agent is None:
         raise SystemExit(f"error: the {AGENT.value} kit declares no agent program")
+    # `package.kit_refs` names the kits of the package, base kit first: the published one,
+    # by its reference.
+    print(f"the {AGENT.value} kit of {package.kit_refs[0]} is ready", file=sys.stderr)
 
-    # 3. Find the key of the agent in the environment.
-    # The other agents take their keys through the proxy of the sandbox, for the hosts the kit
-    # declares for the service of each (`Agent.keys`). `sbx` knows no service for Kiro: no kit
-    # names the hosts its key goes to, so `Agent.KIRO.keys` is empty, and the key goes into the
-    # agent process as it is, from the variables of `Agent.forwarded_env` (`KIRO_API_KEY`).
-    # Its value is visible inside the sandbox: it is given to the command of the agent alone
-    # (step 9), not to the sandbox, so that the other commands of the example do not see it.
-    forwarded = {env: value for env in AGENT.forwarded_env if (value := os.environ.get(env))}
-    if not forwarded:
-        # The socket never reads the secrets stored with `sbx secret set`, nor tells whether
-        # the daemon holds one: the credential the daemon holds for the kit applies, when it
-        # authorizes it (step 6 prints those it withholds).
-        names = ", ".join(AGENT.forwarded_env)
-        print(
-            f"no key in the environment ({names}): the agent relies on the credential the "
-            "daemon holds for its kit, a subscription for instance, since nobody can log in",
-            file=sys.stderr,
-        )
-
-    # 4. Write the task on the host.
+    # 3. Write the task on the host.
     # `write_project` writes the project twice under `examples/target/automation/<run>/`:
     # `calc`, the workspace the agent changes, and `calc.orig`, a pristine copy the program
     # compares with afterwards. It returns their real paths, as a workspace must be given: it
@@ -111,6 +100,24 @@ async def main() -> None:
     name = fastsandbox.unique_name(f"example-{AGENT.value}-auto")
     project, original = await asyncio.to_thread(write_project, name)
     print(f"task written to {project}, mounted as the workspace", file=sys.stderr)
+
+    # 4. Find the key of the agent in the environment.
+    # The other agents take their keys through the proxy of the sandbox, for the hosts the kit
+    # declares for the service of each (`Agent.keys`). `sbx` knows no service for Kiro: no kit
+    # names the hosts its key goes to, so `Agent.KIRO.keys` is empty, and the key goes into the
+    # agent process as it is, from the variables of `Agent.forwarded_env` (`KIRO_API_KEY`).
+    # Its value is visible inside the sandbox: it is given to the command of the agent alone
+    # (step 9), not to the sandbox, so that the other commands of the example do not see it.
+    forwarded = {env: value for env in AGENT.forwarded_env if (value := os.environ.get(env))}
+    if not forwarded:
+        # Without a service, `sbx` has no credential to inject for Kiro either, a secret
+        # stored with `sbx secret set` included: without the key, the agent cannot log in.
+        names = ", ".join(AGENT.forwarded_env)
+        print(
+            f"no {names} in the environment: sbx can inject no credential for Kiro, and "
+            "unattended, the agent cannot log in",
+            file=sys.stderr,
+        )
 
     # 5. Describe the sandbox.
     # `KitPackage.request` is the creation request `sbx create` would send for the kit, and
@@ -131,9 +138,9 @@ async def main() -> None:
     # `sandbox.running()` holds one for the block. The creation answers with the credentials
     # of the kit the daemon does not authorize (`Created.withheld`): the proxy injects nothing
     # for them.
+    print(f"creating sandbox {name}", file=sys.stderr)
     creation = client.create(kit=package, request=request)
     async with creation as sandbox, sandbox.running():
-        print(f"sandbox {sandbox.name} created and running", file=sys.stderr)
         if creation.created and creation.created.withheld:
             withheld = ", ".join(creation.created.withheld)
             print(f"the daemon withholds the credentials of the kit: {withheld}", file=sys.stderr)
@@ -153,19 +160,25 @@ async def main() -> None:
         # prints text for a person: `headless.output` is `text`, relayed as it comes.
         headless = AGENT.headless(kit_agent, prompt)
         if headless is None:
-            raise SystemExit(f"error: the {AGENT.value} kit declares no unattended run")
+            raise SystemExit(f"error: {AGENT.value} runs no prompt without a terminal")
         print(f"running {shlex.join(headless.command)} without a terminal", file=sys.stderr)
 
         # 9. Run the agent, with its key and a deadline.
-        # The key found at step 3 goes into the environment of this command only. An agent
-        # that cannot log in, or that loops, would hold the example forever: the run gets
-        # `AGENT_DEADLINE`, after which the example fails, and leaving the block deletes the
-        # sandbox, the agent with it. An application gets steps 2 to 9 from
+        # The key found at step 4 goes in clear into the environment of this command only:
+        # unlike a key the proxy holds, the agent and every command it runs can read its value
+        # inside the sandbox. An agent that cannot log in, or that loops, would hold the example
+        # forever: the run gets `AGENT_DEADLINE`, after which the example fails, and leaving the
+        # block deletes the sandbox, the agent with it. An application gets steps 2 to 9 from
         # `FastSandbox.agent`, whose task runs in a sandbox of its own, and
         # `ctx.agent.prompt(prompt)`, which runs this same command with the variables of
         # `Agent.forwarded_env` and waits for it; a program, from a `SandboxSpec` launched in
         # one call (the `blueprint` example). The example spells the flow out with the client,
         # to relay the output as it comes.
+        if forwarded:
+            given = ", ".join(forwarded)
+            print(
+                f"{given} given to the agent as it is, visible inside the sandbox", file=sys.stderr
+            )
         try:
             async with asyncio.timeout(AGENT_DEADLINE):
                 code = await run_agent(sandbox, headless, project, forwarded)
@@ -182,7 +195,6 @@ async def main() -> None:
         print(after.stdout, end="")
         diff = await sandbox.exec(["diff", "-ru", original, project])
         print(f"changes made by the agent:\n{diff.stdout}")
-        print(f"the project, as the agent left it: {project}", file=sys.stderr)
 
         # 11. See where the agent went on the network.
         # The proxy logs every host a sandbox reached or was refused: `client.policy.log()` is
@@ -195,10 +207,14 @@ async def main() -> None:
         for host in log.blocked_hosts:
             print(f"network: refused {host.host} ({host.count_since} times)", file=sys.stderr)
 
-        # 12. The verdict: the tests, not the agent.
-        if not after.ok:
-            raise SystemExit("error: the tests still fail after the agent")
-        print("the tests pass after the agent", file=sys.stderr)
+    # 12. The verdict: the tests, not the agent.
+    # Leaving the block deleted the sandbox, the agent and the key it was given with it, as it
+    # does on an error or Ctrl-C; the project stays on the host, as the agent left it. The
+    # verdict comes after the deletion, as nothing of the sandbox is needed for it.
+    print(f"sandbox {name} deleted; the project stays in {project}", file=sys.stderr)
+    if not after.ok:
+        raise SystemExit("error: the tests still fail after the agent")
+    print("the tests pass after the agent", file=sys.stderr)
 
 
 async def run_agent(

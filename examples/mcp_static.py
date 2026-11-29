@@ -80,7 +80,7 @@ async def main() -> None:
     # made with the `sbx` CLI: `mcp.registered` runs `sbx mcp add` (after the same check
     # against the policy), and `sbx mcp rm` when its block ends, whatever ends it, so that the
     # example leaves no registration behind.
-    async with mcp.registered(client, server):
+    async with mcp.registered(server, SERVER_COMMAND):
         # 5. Create a shell sandbox whose gateway serves this server, and only this one.
         # `package.request` is the creation request the kit makes, and
         # `with_static_mcp_servers` fixes the set of servers of its gateway, as
@@ -133,7 +133,8 @@ async def main() -> None:
 
             # 9. Unload the server through the socket, then load it again.
             # What the sandbox cannot do, the program still can: the daemon unloads and loads
-            # the servers of a static set through the socket, and the listing follows.
+            # the servers of a static set through the socket, and the listing follows. Each
+            # listing opens a new session of the client, which sees the set as it is now.
             await sandbox.unload_mcp_server(server)
             listing = await mcp_client.list_tools(url)
             print(f"unloaded from the static set: {listing.tools}")

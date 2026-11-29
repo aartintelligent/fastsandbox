@@ -5,6 +5,10 @@ from it, the credentials found in the environment are given to that sandbox
 only, and the terminal is plugged into the agent session, opened as `sbx run`
 opens it. The sandbox is deleted when the session ends.
 
+This is what `sbx run copilot` does, written with the library: a program that
+opens agents for its users (an IDE, a web terminal, a tool of a team) does the
+same, without the `sbx` CLI.
+
 Like `sbx run copilot [PATH] [-- AGENT_ARGS...]`, the example takes the
 directory the agent works on, mounted read-write at the same path, and
 arguments for the agent after `--`: options added to its default command, or a
@@ -100,8 +104,10 @@ async def main() -> None:
     # daemon pulls the image of the kit once, then forging takes a few seconds. The package
     # holds the kit as the CLI resolves it, so the daemon treats the credential the kit
     # declares as it does for a sandbox `sbx create copilot` makes.
-    print(f"forging the {AGENT.value} kit without the sbx CLI", file=sys.stderr)
+    # `package.kit_refs` names the kits of the package, base kit first: the published one,
+    # by its reference.
     package = await client.package(AGENT.value)
+    print(f"the {AGENT.value} kit of {package.kit_refs[0]} is ready", file=sys.stderr)
 
     # 4. Read the keys of the agent from the environment, as proxied keys.
     # `Agent.COPILOT.keys` is the profile of the agent, as `docker-sandbox-kit` writes it: the
@@ -128,7 +134,7 @@ async def main() -> None:
     # `sbx run` does, the SSH agent of the host is forwarded to the sandbox, unless the
     # `ssh.agentForwardingEnabled` setting of the daemon turns it off: `host.ssh_agent_socket`
     # reads the settings as the CLI does. The workspace is mounted read-write at its own path:
-    # the agent changes the files of the host.
+    # the agent changes the files of the host, and nothing has to be copied back.
     name = fastsandbox.unique_name(f"example-{AGENT.value}")
     request = package.request(name).model_copy(
         update={"ssh_agent_socket_path": await host.ssh_agent_socket(client)}
@@ -154,8 +160,8 @@ async def main() -> None:
 
     # 7. Create the sandbox, and keep it running while the session lasts.
     # Used as `async with`, the creation deletes the sandbox on the way out, whatever happens,
-    # Ctrl-C included. A sandbox only stays running while a session holds it: `running()`
-    # holds one for the block.
+    # Ctrl-C included. The daemon stops a sandbox about 30 seconds after its last session
+    # closes: `running()` holds one for the block, as long as the agent runs.
     print(f"creating sandbox {name}", file=sys.stderr)
     creation = client.create(kit=package, request=request)
     async with creation as sandbox, sandbox.running():
@@ -166,24 +172,22 @@ async def main() -> None:
         # proxy injects nothing for them. A proxied key does not depend on that authorization.
         if creation.created and creation.created.withheld:
             print(
-                "the daemon withholds the credentials the kits declare: "
+                "the daemon withholds the credentials the kit declares: "
                 f"{', '.join(creation.created.withheld)}",
                 file=sys.stderr,
             )
 
         # 9. Give the keys to the proxy of the sandbox.
-        # One call carries every key, since they replace the custom secrets of the sandbox. From now
-        # on, the proxy writes each key in place of its placeholder in the requests to its hosts,
-        # and nowhere else; nothing is stored, and the keys go with the sandbox. Without a key,
-        # GitHub Copilot uses the credential the daemon holds for its kit, unless the daemon
-        # withholds it; then log in inside the session.
+        # The proxy takes the keys once the sandbox runs; the sandbox already holds their
+        # placeholders, from its creation. One call carries every key, since they replace the custom
+        # secrets of the sandbox. From now on, the proxy writes each key in place of its placeholder
+        # in the requests to its hosts, and nowhere else; nothing is stored, and the keys go with
+        # the sandbox. Without a key, GitHub Copilot uses the credential the daemon holds for its
+        # kit, unless the daemon withholds it; then log in inside the session.
         if keys:
             await sandbox.push_proxied_keys(*keys)
             given = "; ".join(f"{key.env} for {', '.join(key.hosts)}" for key in keys)
-            print(
-                f"keys given to the proxy of the sandbox, which holds their placeholders: {given}",
-                file=sys.stderr,
-            )
+            print(f"keys given to the proxy of the sandbox: {given}", file=sys.stderr)
         else:
             print(
                 "no key in the environment: the agent uses the credential the daemon holds for "
@@ -196,7 +200,7 @@ async def main() -> None:
         # included, reaches the agent, and follows the size of the window; it returns the exit
         # code of the agent once its output ends.
         code = await terminal.relay(await sandbox.agent_session(session))
-        print(f"agent exited with code {code}", file=sys.stderr)
+        print(f"the agent exited with code {code}", file=sys.stderr)
     print(f"sandbox {name} deleted", file=sys.stderr)
 
 

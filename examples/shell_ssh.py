@@ -1,5 +1,9 @@
 """SSH into a shell sandbox through the socket, with the SSH client of the system.
 
+A program that gives its users a remote shell, an editor session or file
+transfers into a sandbox (an IDE, a web terminal, `scp` and `rsync`) relays
+the SSH tunnel of the library the same way, without publishing a port.
+
 The daemon exposes SSH as an API: `POST /sandbox/{name}/ssh` turns the
 connection into a tunnel to the SSH server of the sandbox, which greets with
 `SSH-2.0-Go`. No network port is published and no client key is needed: the
@@ -11,13 +15,15 @@ The example first reads the greeting of the server through the tunnel of the
 library (`Sandbox.ssh_tunnel`). Then it runs `ssh` as `agent` and as `root`.
 `sbx setup ssh` writes a `ProxyCommand` running `sbx ssh proxy` into the SSH
 configuration of the user; this example writes nothing there: it runs `ssh`
-with `-F /dev/null`, a temporary `known_hosts`, no key and no agent, and the
-`ProxyCommand` of fastsandbox, `python -m fastsandbox ssh-proxy <sandbox>`,
-which relays its standard input and output to the tunnel.
+with `-F /dev/null`, a temporary `known_hosts`, no key and no agent, and a
+`ProxyCommand` that runs this script again as `ssh-proxy <sandbox>`, which
+relays its standard input and output to the tunnel (`SshTunnel.proxy_stdio`).
+`fastsandbox ssh-proxy <sandbox>` is that relay ready-made, for a
+`~/.ssh/config`.
 
 It needs the daemon running for the current user, and an OpenSSH client
 (`ssh`) on the host. The sandbox and the temporary `known_hosts` are removed
-at the end: nothing is left behind.
+at the end, also on an error or Ctrl-C: nothing is left behind.
 
 Run it with:
 
@@ -39,6 +45,12 @@ import fastsandbox
 if TYPE_CHECKING:
     from fastsandbox import Sandbox
 
+SCRIPT = Path(__file__).resolve()
+"""This script, which `ssh` runs again as its proxy."""
+
+RELAY = "ssh-proxy"
+"""First argument with which `ssh` runs this script as its proxy."""
+
 USERS = ("agent", "root")
 """The users the example logs in as."""
 
@@ -47,37 +59,64 @@ COMMAND = "id -un; pwd"
 
 
 async def main() -> None:
-    """Runs the example."""
-    # 1. Connect to the daemon of the current user.
+    """Runs the example, or relays the SSH tunnel when `ssh` runs this script as its proxy."""
+    # 1. Relay the tunnel, when `ssh` runs this script as its `ProxyCommand`.
+    # Step 6 runs `ssh` with a `ProxyCommand` that starts this script again as
+    # `ssh-proxy <sandbox>`: that process relays its standard input and output to the tunnel
+    # of the sandbox, and does nothing else. It prints nothing: its standard output is the
+    # SSH connection.
+    if len(sys.argv) == 3 and sys.argv[1] == RELAY:
+        await relay(sys.argv[2])
+        return
+
+    # 2. Connect to the daemon of the current user.
     # `connect()` finds the socket the `sbx` CLI uses, checks the health and the API version
     # of the daemon, and raises `DaemonUnavailableError` when it is not running. One client
     # serves the whole program: it opens a connection per request.
     client = await fastsandbox.connect()
     print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
 
-    # 2. Take the package of the `shell` kit.
+    # 3. Take the package of the `shell` kit.
+    # The daemon cannot resolve a kit by its name: it creates a sandbox from a kit package.
     # The kit cache of the client forges it without the `sbx` CLI on first use: the daemon
-    # pulls the image of the kit once, then it takes a few seconds.
+    # pulls the image of the kit once, then it takes a few seconds; the package is kept on
+    # disk for the next runs.
     print("forging the shell kit without the sbx CLI", file=sys.stderr)
     package = await client.package("shell")
 
-    # 3. Create the sandbox, and keep it running while SSH reaches it.
-    # The SSH server runs inside the sandbox: a tunnel to a stopped sandbox fails. The
-    # session of `sandbox.running()` keeps it running, and the `async with` block deletes
-    # it on the way out.
+    # 4. Create the sandbox, and keep it running while SSH reaches it.
+    # Its name is unique to this run, so that two runs never meet. The SSH server runs
+    # inside the sandbox: a tunnel to a stopped sandbox fails, and the daemon stops a sandbox
+    # about 30 seconds after its last session closes. The session of `sandbox.running()`
+    # keeps it running for the block, the relays of step 6 included, and the `async with`
+    # block deletes it on the way out, stopped first, whatever happens, Ctrl-C included.
     name = fastsandbox.unique_name("example-ssh")
-    async with client.create(name, kit=package) as sandbox, sandbox.running():
-        # 4. Read the greeting of the SSH server through the tunnel of the library.
-        # `ssh_tunnel()` is a stream of bytes to the server, which speaks first: its first
-        # line names the protocol, `SSH-2.0-`, and the server.
+    print(f"creating sandbox {name}", file=sys.stderr)
+    creation = client.create(name, kit=package)
+    async with creation as sandbox, sandbox.running():
+        # The kit declares these credentials, and no bindings file authorizes them: the
+        # daemon gives the sandbox none of their values. The `shell` kit declares none.
+        if creation.created and creation.created.withheld:
+            print(
+                "the daemon withholds the credentials the kit declares: "
+                f"{', '.join(creation.created.withheld)}",
+                file=sys.stderr,
+            )
+
+        # 5. Read the greeting of the SSH server through the tunnel of the library.
+        # `ssh_tunnel()` turns a request of the socket into a raw connection to the SSH
+        # server of the sandbox, which speaks first: its first line names the protocol,
+        # `SSH-2.0-`, and the server.
         banner = await greeting(sandbox)
         if not banner.startswith("SSH-2.0-"):
             raise SystemExit(f"error: not an SSH server: {banner!r}")
         print(f"the tunnel reaches an SSH server: {banner}")
 
-        # 5. Log in with the SSH client of the system, as `agent` and as `root`.
-        # Each sandbox has a host key of its own, new when it is created again: the known
-        # hosts of this run are kept apart, in a directory removed with it.
+        # 6. Log in with the SSH client of the system, as `agent` and as `root`.
+        # The server accepts any user without a key: `root` as well as the `agent` user the
+        # shell kit runs as. Each sandbox has a host key of its own, new when it is created
+        # again: the known hosts of this run are kept apart, in a directory removed whatever
+        # happens.
         work = Path(tempfile.mkdtemp(prefix="example-ssh-"))
         try:
             for user in USERS:
@@ -85,6 +124,19 @@ async def main() -> None:
                 print(f"ssh {user}@{sandbox.name}: {', '.join(answer.splitlines())}")
         finally:
             shutil.rmtree(work, ignore_errors=True)
+
+
+async def relay(name: str) -> None:
+    """Relays standard input and output to the SSH tunnel of the sandbox `name`.
+
+    The `ProxyCommand` side of `ssh`: a process of its own, started by `ssh`, which
+    connects to the daemon again and only knows the sandbox by its name. The session the
+    example holds keeps the sandbox running meanwhile. `proxy_stdio()` returns when either
+    side closes the connection; leaving the `async with` block closes the tunnel.
+    """
+    client = await fastsandbox.connect()
+    async with await client.sandbox(name).ssh_tunnel() as tunnel:
+        await tunnel.proxy_stdio()
 
 
 async def greeting(sandbox: Sandbox) -> str:
@@ -106,22 +158,24 @@ async def greeting(sandbox: Sandbox) -> str:
 async def ssh(work: Path, name: str, user: str, command: str) -> str:
     """Runs `command` as `user` in the sandbox `name` with the SSH client of the system.
 
-    It goes through the `ProxyCommand` of fastsandbox, which opens the tunnel and keeps
-    the sandbox running while it relays it, with no configuration, key or agent of the
-    user; the standard output of the command is returned.
+    It goes through the relay of step 1, with no configuration, key or agent of the user;
+    `work` holds the `known_hosts` file of the run, and the standard output of the command
+    is returned.
 
     Raises:
         SystemExit: When `ssh` is not installed or fails.
     """
-    # `ssh` runs the proxy command through a shell: quote its words.
-    proxy = shlex.join([sys.executable, "-m", "fastsandbox", "ssh-proxy", name])
+    # `ssh` runs the proxy command through a shell: its words are quoted. The host name of
+    # the command line only names the sandbox, which the relay finds by its name.
+    proxy = shlex.join([sys.executable, str(SCRIPT), RELAY, name])
     options = {
         "ProxyCommand": proxy,
         "UserKnownHostsFile": str(work / "known_hosts"),
         "GlobalKnownHostsFile": "/dev/null",
-        # The host key is new at each run: accept it, and keep it for this
-        # run only.
+        # The host key is new at each run: accept it, and keep it for this run only.
         "StrictHostKeyChecking": "accept-new",
+        # Never a prompt, and neither the agent nor the keys of the user: the server lets
+        # the `none` method in.
         "BatchMode": "yes",
         "IdentityAgent": "none",
         "IdentitiesOnly": "yes",
@@ -129,6 +183,7 @@ async def ssh(work: Path, name: str, user: str, command: str) -> str:
         "ConnectTimeout": "20",
         "LogLevel": "ERROR",
     }
+    # No configuration file of the user or of the system.
     arguments = ["-F", "/dev/null"]
     for key, value in options.items():
         arguments += ["-o", f"{key}={value}"]
