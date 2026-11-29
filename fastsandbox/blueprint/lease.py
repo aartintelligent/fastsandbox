@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 from ..client import Sandbox, Session
 from ..kits import KitAgent
 from ..models import Created, Report
+from ..utils import clean_up
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -102,6 +103,12 @@ class Lease:
         return f"Lease(sandbox={self.sandbox.name!r}, held={self.held})"
 
 
+async def _shut_down(lease: Lease) -> None:
+    """Shuts `lease` down; one already shut down or detached is no failure."""
+    with contextlib.suppress(RuntimeError):
+        await lease.shutdown()
+
+
 class Launch:
     """A sandbox being launched from its spec.
 
@@ -154,5 +161,7 @@ class Launch:
     ) -> None:
         lease, self._lease = self._lease, None
         if lease is not None and lease.held:
-            with contextlib.suppress(RuntimeError):
-                await lease.shutdown()
+            # An error of the block goes on as it is: a removal that fails too is noted on it
+            # and logged, so that the sandbox it may leave is known.
+            what = f"the removal of sandbox {lease.sandbox.name} (id {lease.created.id})"
+            await clean_up(_shut_down(lease), exc, what)

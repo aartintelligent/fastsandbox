@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Self
 
+from ..utils import clean_up
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from types import TracebackType
@@ -43,4 +45,4 @@ class Stream[T]:
         exc: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
-        await self.aclose()
+        await clean_up(self.aclose(), exc, "the closing of a stream")

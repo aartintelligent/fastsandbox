@@ -18,6 +18,14 @@ saving it as a template.
   way out, also on an error or a cancellation: stopped if it runs, then
   deleted.
 
+The error of the block is never masked by its cleanup. When the block raised,
+an error, a timeout or Ctrl-C, and the deletion fails too, the error of the
+block goes on as it is, its type kept for the handlers around the block: the
+failed deletion is noted on it (`__notes__`, shown in its traceback) and logged
+as a warning on the `fastsandbox` logger, with the name and the identifier of
+the sandbox that may stay. When the block ended well, a failed deletion
+raises. A sandbox already gone is no failure.
+
 Either way, a creation cancelled while the daemon creates the sandbox, by a
 timeout or Ctrl-C, leaves none behind that the program never got:
 `docker-sandbox` reads the creation to its end, then deletes the sandbox it

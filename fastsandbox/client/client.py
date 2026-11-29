@@ -16,7 +16,7 @@ from .. import _native
 from ..exceptions import NotFoundError
 from ..kits import Kit, KitCache, KitPackage
 from ..models import Created, CreateRequest, Health, PortBinding, PullPolicy, Workspace
-from ..utils import unique_name
+from ..utils import clean_up, unique_name
 from .daemon import Daemon
 from .events import Events
 from .images import Images
@@ -292,5 +292,14 @@ class Creation:
         tb: TracebackType | None,
     ) -> None:
         if self._sandbox is not None:
-            with contextlib.suppress(NotFoundError):
-                await self._sandbox.force_delete()
+            # An error of the block goes on as it is: a deletion that fails too is noted on it
+            # and logged, so that the sandbox it may leave is known.
+            ident = f" (id {self.created.id})" if self.created is not None else ""
+            what = f"the deletion of sandbox {self._sandbox.name}{ident}"
+            await clean_up(self._delete(self._sandbox), exc, what)
+
+    @staticmethod
+    async def _delete(sandbox: Sandbox) -> None:
+        """Stops and deletes `sandbox`; one already gone is no failure."""
+        with contextlib.suppress(NotFoundError):
+            await sandbox.force_delete()

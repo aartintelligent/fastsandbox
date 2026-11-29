@@ -27,6 +27,11 @@ def options(args: list[str], name: str) -> list[str]:
     return [value for option, value in itertools.pairwise(args) if option == name]
 
 
+def step(what: str) -> None:
+    """Says on standard error how far the run went, as the compiler keeps its last lines."""
+    print(f"fake sbx: {what}", file=sys.stderr, flush=True)
+
+
 def record(args: list[str]) -> None:
     """Appends what the run of `args` was given to `$FAKE_SBX_LOG`."""
     mixins = options(args, "--kit")
@@ -50,6 +55,7 @@ async def create(args: list[str]) -> None:
     # A base kit named without a slash is an agent; any other is built on the shell.
     agent = base if "/" not in base else "shell"
     client = await fastsandbox.connect()
+    step("connected through the proxy of the compiler")
     request = CreateRequest(
         name=options(args, "--name")[0],
         agent=agent,
@@ -57,15 +63,18 @@ async def create(args: list[str]) -> None:
         kit_artifacts=[{} for _ in range(1 + len(mixins))],
     )
     await client.sandboxes.create(request)
+    step("created the sandbox")
 
 
 def main(args: list[str]) -> int:
     """Runs `sbx` with `args`; returns its exit status."""
     record(args)
+    step("recorded the run")
     if args[-1] == "fail":
         print("ERROR: the kit cannot be built", file=sys.stderr)
         return 1
     asyncio.run(create(args))
+    step("done")
     return 0
 
 

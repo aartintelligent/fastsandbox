@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Self
 
+from ..utils import clean_up
+
 if TYPE_CHECKING:
     from types import TracebackType
 
@@ -50,4 +52,4 @@ class SshTunnel:
         exc: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
-        await self.close()
+        await clean_up(self.close(), exc, "the closing of an SSH tunnel")
