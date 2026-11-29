@@ -70,8 +70,9 @@ flowchart TD
   resources, the host directories its inputs mount, and, for an agent task,
   the keys of the agent found in the environment. A kit the forge takes is
   forged at launch through the kit cache of the client, once per composition;
-  a package, or a kit the cache compiles with the `sbx` CLI, is launched from
-  its directory.
+  a kit the cache compiles with the `sbx` CLI is launched from the package it
+  compiles, and a [`KitPackage`][fastsandbox.KitPackage] given as the kit is
+  launched as it is, saved in a directory or held in memory, which has none.
 - The launch creates the sandbox with its host rules, starts it, applies its
   HTTP rules and pushes its keys. A failure there removes the sandbox, unless
   the task keeps it, and raises

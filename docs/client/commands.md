@@ -27,7 +27,7 @@ A command is given in one of three ways:
 | `user` | the user of the kit | a user name or UID; `"0"` for root |
 | `working_dir` | the working directory of the kit | where the command runs |
 | `env` | none | environment variables added to those of the sandbox |
-| `timeout` | the long-operation deadline of the client, 15 min | the deadline of the execution, in seconds |
+| `timeout` | the long-operation deadline of the client, 15 min | how long the client waits for the execution, in seconds; it is not sent to the daemon |
 | `check` | `False` | raises on a non-zero exit code |
 
 ## Outputs and exit codes
@@ -47,7 +47,7 @@ The errors of the call itself are those of the daemon:
 
 | Exception | When |
 |---|---|
-| [`SandboxTimeoutError`][fastsandbox.exceptions.SandboxTimeoutError] | the command did not end within its deadline |
+| [`SandboxTimeoutError`][fastsandbox.exceptions.SandboxTimeoutError] | the command did not end within its deadline; the deadline is the client's, so the process keeps running in the sandbox |
 | [`ConflictError`][fastsandbox.exceptions.ConflictError] | the sandbox is stopped |
 | [`InvalidInputError`][fastsandbox.exceptions.InvalidInputError] | the command is empty |
 | [`NotFoundError`][fastsandbox.exceptions.NotFoundError] | the sandbox does not exist |

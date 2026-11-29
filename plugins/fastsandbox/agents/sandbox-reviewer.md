@@ -25,8 +25,8 @@ and its location.
 - An agent task or an unattended task without `network=`: what the sandbox
   reaches is then the default policy of `sbx`, which may allow everything.
 - `Network.allow(...)` (or `SandboxSpec.with_network_allow`) relied on to
-  confine a sandbox: the daemon allows every host by default, so only a
-  refusal (`Network.deny`, `with_network_deny`) keeps a host out.
+  confine a sandbox: the default policy of `sbx` may allow every host,
+  depending on how it was set up, so only a refusal (`Network.deny`, `with_network_deny`) keeps a host out.
 - An HTTP rule relied on during the install commands of a kit: host rules
   hold from the creation of the sandbox, HTTP rules (`Network.allow_http`,
   `deny_http`, `with_http_allow`) only once it runs.

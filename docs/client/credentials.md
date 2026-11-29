@@ -23,7 +23,8 @@ instance; the proxy replaces it with the value in the requests to the
 - The value is a Pydantic `SecretStr`: a log, a `repr()` or a JSON dump shows
   it masked, and only the request sent to the daemon carries it. A program that
   holds its secret as a `SecretStr` already gives it as it is, never exposed in
-  between; so do `ProxiedKey` and the `Keys` of a sandbox spec.
+  between; so do `ProxiedKey`, the `Keys` of a sandbox spec and the
+  [credentials of services](#credentials-of-services).
 - The sandbox holds no value: not in its environment, not in its files.
   `env_name` is recorded with the secret, but no such variable is set in the
   environment of a command.
@@ -80,7 +81,8 @@ The services `sbx` knows, `github` or `openai` for instance, have credentials
 of their own, which the daemon stores (`sbx secret set`) and the proxy injects
 for the credentials the kits of a sandbox declare, when the daemon authorizes
 them. [`push_service_secret(service, value)`][fastsandbox.Sandbox.push_service_secret]
-gives one to a sandbox as `sbx secret set SERVICE --sandbox` does, and
+gives one to a sandbox as `sbx secret set SERVICE --sandbox` does, its value
+text or a `SecretStr`, and
 [`remove_service_secret(service)`][fastsandbox.Sandbox.remove_service_secret]
 takes it back as `sbx secret rm` does. The daemon records where each credential
 comes from, in [`SandboxInfo.credential_sources`][fastsandbox.models.SandboxInfo];
@@ -88,9 +90,9 @@ the sandbox keeps the fixed placeholders it was created with, `GH_TOKEN` for
 GitHub, never a value.
 
 The same by hand, with the methods of
-[`CredentialsUpdate`][fastsandbox.models.CredentialsUpdate]: a value, and the
-source the daemon records for it, an environment variable name as the CLI
-declares the credentials it stores:
+[`CredentialsUpdate`][fastsandbox.models.CredentialsUpdate]: a value, text or
+a `SecretStr`, and the source the daemon records for it, an environment
+variable name as the CLI declares the credentials it stores:
 
 ```python
 from fastsandbox.models import CredentialSource, CredentialsUpdate

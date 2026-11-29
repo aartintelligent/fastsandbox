@@ -1,6 +1,7 @@
-"""The examples of `docs_src/` that need the real daemon: interactive sessions
-and live events upgrade their connection, which the fake daemon does not, and
-the install commands of a mixin run in the sandbox only."""
+"""The examples of `docs_src/` checked against the real daemon for what the fake one cannot
+show: the input of an interactive session piped through real commands (the fake attaches them,
+but runs none and leaves their input aside), the events the creation of a sandbox publishes (the
+fake publishes none), and the install commands of a mixin, run in the sandbox only."""
 
 from __future__ import annotations
 

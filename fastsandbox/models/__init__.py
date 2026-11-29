@@ -3,9 +3,13 @@
 Each model mirrors a type of `docker-sandbox` and its serde shape, which is the
 shape of the daemon API: field names are those of the library, and the few
 fields the daemon names differently (`type`, `static`, `progressDetail`, the
-capitalized fields of an MCP server check) have an alias. Unknown fields are
-kept (`extra="allow"`), so a newer daemon does not break validation, and
-requests forward them unchanged.
+capitalized fields of an MCP server check) have an alias. A model derived from
+`Model` keeps unknown fields (`extra="allow"`), so a newer daemon does not
+break validation, and requests forward them unchanged. A few are plain Pydantic
+models instead, which drop them: the items of a creation stream
+(`CreateProgress`, `CreateResult`, `CreateFailure`, `CreateUnknown`), the output
+of an interactive session (`OutputChunk`, `AttachOutput`) and the images of a
+kit package (`PackageImage`).
 
 Request models (`ExecSpec`, `CreateRequest`, `RuleChange`, …) have the
 constructors of the library as class methods; response models have its

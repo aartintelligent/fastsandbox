@@ -123,7 +123,7 @@ by rules its audit measured on the CLI:
 |---|---|---|
 | a name without a slash: `claude`, `tools` | an agent `sbx` knows, whatever the working directory holds; any other name is refused | a directory of the working directory; refused when there is none |
 | a path written as one: `./kit`, `../kit`, `/srv/kit`, `~/kit` | a directory, which only the CLI builds | a directory, whose `spec.yaml` the forge reads; refused when it is not one |
-| a name with a slash: `ghcr.io/acme/kit:1`, or `oci://…` | a published image, which the forge rebuilds | an image, which only the CLI resolves |
+| a name with a slash: `ghcr.io/acme/kit:1`, or `oci://…` | a published image, which the forge rebuilds | an image, which only the CLI resolves, unless a name without `oci://` is a path that exists in the working directory, `kits/tools` for instance, which it then names |
 | `git+https://…`, `git+ssh://…` | a Git repository, which only the CLI builds | a Git repository, which only the CLI resolves |
 
 A mixin may also be [written in Python](#mixins-written-in-python). The forge

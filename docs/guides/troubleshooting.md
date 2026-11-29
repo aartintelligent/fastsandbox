@@ -2,7 +2,9 @@
 
 What usually goes wrong when an agent sandbox is set up, and what to do about
 it. Every error of fastsandbox derives from
-[`SandboxError`][fastsandbox.exceptions.SandboxError], and the command line
+[`SandboxError`][fastsandbox.exceptions.SandboxError], but for the misuse of
+the API (see [Outside the hierarchy](../client/errors.md#outside-the-hierarchy)),
+and the command line
 prints it as `fastsandbox: <message>`; the [Errors](../client/errors.md) page
 lists them all.
 
@@ -11,11 +13,11 @@ lists them all.
 | Symptom | Cause | What to do |
 |---|---|---|
 | [`DaemonUnavailableError`][fastsandbox.exceptions.DaemonUnavailableError] | Docker Sandboxes is not installed, its daemon does not run for this user, or its socket is elsewhere. | [Install Docker Sandboxes](../get-started/installation.md#install-docker-sandboxes), and check that `sbx version` answers, as the same user. `fastsandbox info` prints the socket it tried; `DOCKER_SANDBOXES_API` names another one. |
-| [`UnsupportedVersionError`][fastsandbox.exceptions.UnsupportedVersionError] | The daemon runs an API version this release was not checked against. | Upgrade fastsandbox. To go on at your own risk, connect with `connect(version_policy="warn")` and give the client to the application, `FastSandbox(client=...)`. |
+| [`UnsupportedVersionError`][fastsandbox.exceptions.UnsupportedVersionError] | The daemon runs an API version this release was not checked against: `connect()` and every task raise it. `fastsandbox info` connects anyway, warns `sandboxd speaks API …, which this release of fastsandbox was not audited on (supported >=…, <…)` on standard error and exits 0: its `api` line shows the version beside the range, maximum excluded. | Upgrade fastsandbox, or `sbx`. To go on at your own risk, connect with `connect(version_policy="warn")`, which logs that warning on the `fastsandbox` logger, and give the client to the application, `FastSandbox(client=...)`. |
 | A warning `the deletion of sandbox …` or `the removal of sandbox … failed`, on the `fastsandbox` logger or that of a task | The daemon could not remove the sandbox at the end of its block or of its run: it may stay. The error of the block, if any, went on, the failure noted on it. | Remove the sandbox the warning names: `sbx rm NAME`, or `await client.sandbox(NAME).delete(force=True)`; `sbx ls` lists the sandboxes left. |
-| The first run waits for minutes | The daemon pulls the image of the base kit, once; or a cache given the `sbx` CLI compiles the kit with it. | Wait for the pull, which later runs skip; compile a kit only the CLI resolves ahead of time: `fastsandbox kits compile ./kits/my-local-kit`. |
-| `KitForgeError` | The base kit is one only the `sbx` CLI builds (a directory, a Git repository), or the kit policy of the daemon forbids forging it. | Give the cache the CLI, `KitCache(sbx="sbx")`, or take a published kit. |
-| `InvalidKitError` | A kit is not named as `sbx create` names one (a name without a slash that is not an agent, a mixin that names no directory), a mixin is one only the CLI resolves (an image, a Git repository), or the forge refuses a kit argument, its value, or a mixin descriptor; a `Mixin` written in Python, `Mixin.mcp()` included, is checked, and refused, as it is made. | Read `kit` and `reason`: how the CLI names kits, the values and the pattern the kit declares, or what the mixin may not declare. A mixin only the CLI resolves needs a cache given the CLI; a mixin forges once its `spec.yaml` is written in the JSON subset of YAML, or written in Python (`Mixin`). |
+| The first run waits for minutes | The daemon pulls the image of the base kit, once; or a cache given the `sbx` CLI compiles the kit with it. | Wait for the pull, which later runs skip; compile a kit only the CLI resolves ahead of time, `fastsandbox kits compile ./kits/my-local-kit`, for an application whose cache compiles with the CLI, `FastSandbox(kits=KitCache(sbx="sbx"))`, which then takes the package from the cache on disk. |
+| [`KitForgeError`][fastsandbox.exceptions.KitForgeError] | The base kit is one only the `sbx` CLI builds (a directory, a ZIP file, a Git repository), or the kit policy of the daemon forbids forging it. The default cache forges: it raises this for such a base kit, even one compiled ahead of time. | Give the cache the CLI, `KitCache(sbx="sbx")` (`FastSandbox(kits=KitCache(sbx="sbx"))` for an application), or take a published kit. |
+| [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError] | A kit is not named as `sbx create` names one (a name without a slash that is not an agent, a mixin that names no directory), a mixin is one only the CLI resolves (an image, a Git repository), or the forge refuses a kit argument, its value, or a mixin descriptor; a `Mixin` written in Python, `Mixin.mcp()` included, is checked, and refused, as it is made. | Read `kit` and `reason`: how the CLI names kits, the values and the pattern the kit declares, or what the mixin may not declare. A mixin only the CLI resolves needs a cache given the CLI; a mixin forges once its `spec.yaml` is written in the JSON subset of YAML, or written in Python (`Mixin`). |
 | A kit fails to compile | The `sbx` CLI is not on `PATH`, for a cache that compiles with it. | Install it with Docker Sandboxes; the cache needs it once per kit and `sbx` version. |
 | A kit made from a registry or a Git repository is out of date | The cache keeps a package while it suits the daemon, and does not see a base kit that moved since. | Make it again with [`KitCache.refresh(client, kit)`][fastsandbox.KitCache.refresh], or empty the directory of the cache. |
 
@@ -32,7 +34,7 @@ lists them all.
 | [`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError] | A network rule of the task names a host in a form the `sbx` CLI refuses (a URL, a host with a path, a bare `*` or IPv6 address), a refusal covers the host of a key or of an MCP server, or a variable is set twice. Nothing was created. | Write the host as the CLI takes it, `api.example.com` or `api.example.com:443`; narrow an HTTP rule to a path with `path=` (see [The hosts a rule names](../client/network.md#the-hosts-a-rule-names)). With the client, the same host raises [`InvalidRequestError`][fastsandbox.exceptions.InvalidRequestError]. |
 | [`LaunchError`][fastsandbox.exceptions.LaunchError] | The sandbox was created, then failed to start (its startup commands included), to take its HTTP rules, or its keys: `step` says which. | Its `__cause__` is the error of the daemon. The sandbox is removed, unless `kept` says it stays: with `keep=True`, look inside it. |
 | The agent does not get the tools of a server of the host | The server, given in `mcp=[McpServer.host(name, port)]`, does not serve streamable HTTP at `/mcp` on that port of the loopback, or refuses the token of the run. | Serve on `127.0.0.1:<port>/mcp`, and have the server accept the token [`ctx.mcp_token(name)`][fastsandbox.Context.mcp_token] gives, drawn for that run; inside the sandbox, the configuration of the agent shows what was registered, `~/.claude.json` for `claude`. |
-| [`SandboxTimeoutError`][fastsandbox.exceptions.SandboxTimeoutError] | The run went over the `timeout` of the task, or of `prompt(timeout=...)`. | Raise the deadline, or [stream the events](../agents/follow.md) of the agent to see where the time goes. |
+| [`SandboxTimeoutError`][fastsandbox.exceptions.SandboxTimeoutError] | The run went over the `timeout` of the task, or a command or the agent over its own, `exec(timeout=...)` or `prompt(timeout=...)`: `after` is the deadline that expired. | Raise that deadline, or [stream the events](../agents/follow.md) of the agent to see where the time goes. |
 | [`CommandFailedError`][fastsandbox.exceptions.CommandFailedError] | A command run with `check=True` exited with a non-zero code. | Its `exit_code`, `stdout` and `stderr` say why. |
 | `pydantic.ValidationError` | The inputs do not match the signature of the task, or the result its return annotation. | The message names the field. |
 
@@ -48,7 +50,7 @@ lists them all.
 
 | Symptom | Cause | What to do |
 |---|---|---|
-| A test against the fake daemon gets HTTP 501 | SSH tunnels upgrade the connection to an SSH server, which the fake daemon does not fake. | Test the code that opens the tunnel against the real daemon (see [Testing](testing.md#routes-and-limits)). |
+| A test against the fake daemon gets HTTP 501 | SSH tunnels upgrade the connection to an SSH server, which the fake daemon does not fake. | Add the route of the tunnel to the fake, with the bytes it gives, or test an SSH session against the real daemon (see [Testing](testing.md#routes-and-limits)). |
 
 ## Looking inside
 

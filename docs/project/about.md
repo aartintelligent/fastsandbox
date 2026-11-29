@@ -44,8 +44,9 @@ Questions about Docker Sandboxes itself belong to the
 - **Typed, end to end.** Every payload is a Pydantic model, every public item
   is annotated and checked by mypy in strict mode, every error is a class.
 - **Documented and tested.** Every public name is in the
-  [reference](../reference/index.md), every snippet of this site is run by the
-  test suite, and the coverage threshold only goes up.
+  [reference](../reference/index.md), every snippet of this site is tested
+  against the fake daemon, and against the real one too for what only it
+  shows, and the coverage threshold only goes up.
 - **Open by default.** MIT or Apache-2.0, developed in public, with a
   [contributing guide](contributing.md) you can follow.
 

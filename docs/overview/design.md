@@ -19,8 +19,13 @@ The package is laid out by the crate it binds: `fastsandbox.client` binds
 `docker-sandbox`, the client of the socket; `fastsandbox.kits` binds
 `docker-sandbox-kit`, the kits and the agents `sbx` knows;
 `fastsandbox.blueprint` binds `docker-sandbox-blueprint`, the sandbox specs;
-`fastsandbox.framework`, FastSandbox, is Python alone. Every public name is
-imported from `fastsandbox` itself. The framework is written on the public API
+`fastsandbox.framework`, FastSandbox, is Python alone. The names a program
+uses most are imported from `fastsandbox` itself; the others from the
+subpackage that holds them: the payloads from `fastsandbox.models`
+(`HostPattern`), the errors from `fastsandbox.exceptions` (`KitForgeError`),
+the fake daemon from `fastsandbox.testing` (`FakeDaemon`), and the
+capabilities of a mixin written in Python from `fastsandbox.kits`
+(`NetworkCapability`). The framework is written on the public API
 of the other three: each run is launched from a sandbox spec. They validate
 every payload with the models of `fastsandbox.models` and raise the errors of
 `fastsandbox.exceptions`; the native extension only bridges the Rust

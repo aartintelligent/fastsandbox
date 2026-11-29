@@ -1,6 +1,6 @@
 """The exceptions of fastsandbox.
 
-Every error of the daemon, of the library and of the framework derives from
+Every failure of the daemon, of the library and of the framework derives from
 `SandboxError`. The native extension builds them by class name with the message
 of `docker-sandbox` and its details as keyword arguments, so they carry typed
 attributes and can be caught without importing the extension.
@@ -8,6 +8,13 @@ attributes and can be caught without importing the extension.
 Some classes also derive from the matching built-in exception
 (`ConnectionError`, `TimeoutError`, `ValueError`, `OSError`), so that generic
 handlers keep working.
+
+A misuse of the API raises a built-in exception, not a `SandboxError`:
+`RuntimeError` for the standard input of an interactive session, a tunnel or a
+lease used once it is closed, shut down or detached; `ValueError` for an
+argument that is not one (a duration, a mixin form, an MCP server description);
+`IndexError` for an image a kit package does not have
+(`KitPackage.image_archive`).
 """
 
 from __future__ import annotations
@@ -143,7 +150,11 @@ class InvalidRequestError(SandboxError, ValueError):
 
 
 class InvalidHostPatternError(SandboxError, ValueError):
-    """A text names no host a network rule can name (`HostPattern`).
+    """A text given to `HostPattern(...)` names no host a network rule can name.
+
+    Raised by `HostPattern` and `HostPattern.parse()` alone. The same text in a rule elsewhere
+    raises another class: `InvalidRequestError` from the client (`client.policy.apply()`,
+    `Sandbox.allow_hosts()`, …), `InvalidSpecError` from a sandbox spec or a task.
 
     Attributes:
         pattern: The text that was given.
@@ -227,10 +238,12 @@ class KitForgeError(SandboxError):
 class InvalidSpecError(SandboxError, ValueError):
     """A sandbox spec breaks a rule of a launch, which the message names with its field.
 
-    Raised by `SandboxSpec.check()`, `check_keys()` and `launch()` before anything is created:
-    no base kit or two, a host that is not a host pattern, a refusal that covers the host of a
-    key or of an MCP server, a variable set twice, a relative path, a key without a value, a
-    value no key reads, or a form that is not one of a spec.
+    Raised by `SandboxSpec.from_json()` and `with_key()` for a form that is not one of a spec or
+    of a key, and by `check()`, `check_keys()`, `launch()` and `launch_package()` before
+    anything is created: no base kit or two, a host that is not a host pattern, a refusal that
+    covers the host of a key or of an MCP server, a variable set twice, a relative path, mounts
+    without a workspace, a key without a value, or a value no key reads. A task whose spec
+    breaks a rule fails its run with it.
     """
 
 

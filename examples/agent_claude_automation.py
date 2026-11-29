@@ -24,9 +24,11 @@ the kit itself:
 `stream-json` reports every step (it needs `--verbose`): the example prints a
 summary of each event as it comes.
 
-Credentials, required since nobody can log in: `ANTHROPIC_API_KEY`. The key
-reaches the agent through the proxy of the sandbox alone, as a placeholder. A
-secret stored with `sbx secret set` serves as well.
+Credentials, required since nobody can log in: `ANTHROPIC_API_KEY`, or the
+credential the daemon holds for the kit. The key reaches the agent through the
+proxy of the sandbox alone, as a placeholder. Without it, a Claude
+subscription signed in under `sbx` (`sbx run claude`, then `/login`), or a
+secret stored with `sbx secret set`, serves as well.
 
 It needs no `sbx` CLI: the kit is forged through the socket. The sandbox is removed when the
 example ends; the project stays on the host, under `examples/target/automation/<run>/calc`, as

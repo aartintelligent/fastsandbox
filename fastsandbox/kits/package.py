@@ -216,7 +216,8 @@ class KitPackage:
     async def create_with(self, client: Client, request: CreateRequest) -> Created:
         """Loads the images and creates a sandbox from an adjusted request.
 
-        The request comes from `request`, adjusted by the caller.
+        `request` is the one `request(name)` gives, adjusted by the caller: a workspace,
+        variables or ports added, for instance.
         """
         return Created.model_validate(await self._native.create_with(client.native, wire(request)))
 

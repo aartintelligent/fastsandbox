@@ -126,9 +126,10 @@ class CredentialsUpdate(Model):
         """The update, removing every custom secret of the sandbox."""
         return self.model_copy(update={"custom_secrets": []})
 
-    def with_service_credential(self, service: str, value: str) -> CredentialsUpdate:
-        """The update, with the credential of `service`."""
-        credential = ServiceCredential(service=service, value=SecretStr(value))
+    def with_service_credential(self, service: str, value: str | SecretStr) -> CredentialsUpdate:
+        """The update, with the credential of `service`, given as text or as a `SecretStr`."""
+        secret = value if isinstance(value, SecretStr) else SecretStr(value)
+        credential = ServiceCredential(service=service, value=secret)
         return self.model_copy(update={"credential_values": [*self.credential_values, credential]})
 
     def with_credential_source(self, service: str, source: CredentialSource) -> CredentialsUpdate:

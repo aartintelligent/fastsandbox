@@ -16,7 +16,9 @@ __all__ = ["Stream"]
 
 
 class Stream[T]:
-    """A stream of the daemon: daemon events, prompts, creation or pull progress.
+    """A stream of the daemon: daemon events, prompts, creation or pull progress, export chunks.
+
+    The chunks of an image export (`client.images.export_stream`) are a `Stream[bytes]`.
 
     Iterate it with `async for`; leave early with `aclose()` or by using it as
     an async context manager, which closes its connection to the daemon.

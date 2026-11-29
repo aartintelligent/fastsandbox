@@ -19,8 +19,8 @@ from fastsandbox.testing import (
     Request,
     Response,
     fake_package,
-    repository,
 )
+from fastsandbox.testing.kits import repository
 
 
 async def test_routes_can_be_replaced(

@@ -48,10 +48,16 @@ Then check that the package reaches the daemon:
 fastsandbox info
 ```
 
-It prints the socket it found, the version of `sbx`, and the API versions this
-release supports. An error here means Docker Sandboxes is not installed, its
-daemon is not running for your user, or it runs a version fastsandbox was not
-checked against: see [Troubleshooting](../guides/troubleshooting.md).
+It prints the socket it found, the version of `sbx`, and the API version of
+the daemon beside the range this release supports, its maximum excluded, as
+in `(supported >=0.52.0, <0.53.0)`. An error here means Docker
+Sandboxes is not installed or its daemon is not running for your user. A
+daemon whose API version fastsandbox was not checked against still exits 0,
+with a warning on standard error, `sandboxd speaks API …, which this release
+of fastsandbox was not audited on`: check that `api` is in the range, since
+outside it `connect()` and every task raise
+[`UnsupportedVersionError`][fastsandbox.exceptions.UnsupportedVersionError].
+See [Troubleshooting](../guides/troubleshooting.md).
 
 ## 3. Write the agent task
 
@@ -163,7 +169,7 @@ The agents and the keys each one reads are listed on the
 
     ---
 
-    Two agents on the same issue, side by side, and the patch that passes the
+    Two agents on the same issue, side by side, and which patch passes the
     tests.
 
     [:lucide-arrow-right: Run several agents](../agents/several.md)

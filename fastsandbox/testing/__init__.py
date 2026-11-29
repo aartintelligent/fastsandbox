@@ -27,7 +27,5 @@ from .daemon import Request as Request
 from .daemon import Response as Response
 from .kits import PublishedKit as PublishedKit
 from .kits import fake_package as fake_package
-from .kits import published_kits as published_kits
-from .kits import repository as repository
 
 __all__ = ["FakeDaemon", "PublishedKit", "Request", "Response", "fake_package"]

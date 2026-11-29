@@ -25,12 +25,15 @@ PACKAGE = ROOT / "fastsandbox"
 
 
 def reexports(init: Path, package: str) -> list[tuple[str, str]]:
-    """The public names `init` re-exports (`from .x import Y as Y`), with their module."""
+    """The public names `init` re-exports (`from .x import Y as Y`) or defines, and their module."""
     names = []
     for node in ast.parse(init.read_text()).body:
         if isinstance(node, ast.ImportFrom) and node.level == 1:
             module = f"{package}.{node.module}" if node.module else package
             names += [(alias.name, module) for alias in node.names if alias.asname == alias.name]
+        # A constant given a docstring where it is exported (`NAME: type = value`).
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names.append((node.target.id, package))
     return [(name, module) for name, module in names if not name.startswith("__")]
 
 
@@ -74,6 +77,25 @@ def test_model_in_reference(name: str, module: str) -> None:
     assert f"fastsandbox.models.{name}" in documented(), (
         f"no `::: fastsandbox.models.{name}` in docs/reference/models.md"
     )
+
+
+SUBPACKAGES = ("blueprint", "client", "framework", "kits", "testing")
+"""The subpackages whose `__init__.py` re-exports a public API of its own (`models` above)."""
+
+
+@pytest.mark.parametrize(
+    ("name", "module"),
+    [
+        (name, module)
+        for package in SUBPACKAGES
+        for name, module in reexports(PACKAGE / package / "__init__.py", f"fastsandbox.{package}")
+    ],
+    ids=lambda value: value,
+)
+def test_subpackage_name_in_reference(name: str, module: str) -> None:
+    package = ".".join(module.split(".")[:2])
+    candidates = {f"fastsandbox.{name}", f"{package}.{name}", f"{module}.{name}"}
+    assert candidates & documented(), f"no `::: {package}.{name}` in docs/reference/"
 
 
 def test_every_page_in_nav() -> None:

@@ -153,8 +153,8 @@ holds the value of a key or of a token:
   `/kits/docker-sandbox-network` for its host rules and
   `/kits/docker-sandbox-mcp-<agent>` for its MCP servers;
 - `network`: its rules, with a `warning` when the global policy of the daemon
-  allows every host, as it does by default, so that the allowances of the spec
-  restrict nothing;
+  allows every host, as the default policy of `sbx` may, depending on how it
+  was set up, so that the allowances of the spec restrict nothing;
 - `keys`, where each key goes, and `keys_left_out`, with the reason;
 - `mcp`, the servers registered in the agent;
 - `withheld`, the services whose credential the daemon withholds.

@@ -46,9 +46,12 @@ A refused host is answered by the proxy of the sandbox in place of the host:
 ## What the rules change
 
 The rules of a task add to the policy of the daemon, and a refusal wins over
-any allowance. The default policy of `sbx` allows every host: until the global
-policy refuses something, an allowance restricts nothing, and a refusal is what
-keeps a sandbox from a host. For an unattended task, and above all for an
+any allowance. The default policy of `sbx` may allow every host, depending on
+how it was set up: an allowance then restricts nothing, and a refusal is what
+keeps a sandbox from a host. `GITHUB_GET` above allows `GET` requests to the
+GitHub API, and refuses no other method: that takes
+`Network.deny_http("api.github.com", methods=[...])`, naming the methods to
+refuse. For an unattended task, and above all for an
 agent, refuse what it must not reach, and read what it reached afterwards with
 the activity log of the policy (see [Network and policy](../client/network.md)).
 

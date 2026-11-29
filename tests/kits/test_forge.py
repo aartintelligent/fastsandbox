@@ -232,3 +232,6 @@ async def test_mixins_are_forged_over_the_base_kit_of_a_package_alone(
     assert package.kit_refs == [compiled.kit_refs[0], "/kits/tools"]
     saved = await KitForge(client).forge_over_base(compiled, [tools], tmp_path / "forged")
     assert saved.dir == tmp_path / "forged"
+    # It needs a mixin too: a package without mixins to add is launched as it is.
+    with pytest.raises(KitForgeError, match="no mixin to forge"):
+        await KitForge(client).forge_over_base(compiled)

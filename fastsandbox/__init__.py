@@ -5,8 +5,7 @@ built on the Rust library `docker-sandbox`, and FastSandbox, a declarative
 framework for tasks and AI agents that run in throw-away sandboxes.
 """
 
-from ._native import SOCKET_ENV as SOCKET_ENV
-from ._native import SUPPORTED_API as SUPPORTED_API
+from . import _native
 from ._native import __version__ as __version__
 from ._native import default_socket_path as default_socket_path
 from .blueprint import Keys as Keys
@@ -77,3 +76,17 @@ from .models import PortBinding as PortBinding
 from .models import RuleChange as RuleChange
 from .models import Workspace as Workspace
 from .utils import unique_name as unique_name
+
+SOCKET_ENV: str = _native.SOCKET_ENV
+"""The environment variable that names the socket of the daemon, `DOCKER_SANDBOXES_API`.
+
+`connect` and `default_socket_path` read it first, before the state directory of `sbx`.
+"""
+
+SUPPORTED_API: tuple[str, str] = _native.SUPPORTED_API
+"""The API versions of the daemon this release supports: the minimum, included, and the maximum,
+excluded.
+
+`("0.52.0", "0.53.0")` is `>=0.52.0, <0.53.0`: `connect` refuses a daemon outside it, unless its
+`version_policy` says otherwise.
+"""

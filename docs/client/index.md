@@ -71,11 +71,19 @@ outside it:
 | `version_policy` | Outside the supported range |
 |---|---|
 | `"strict"` (default) | raises [`UnsupportedVersionError`][fastsandbox.exceptions.UnsupportedVersionError], with `found` and `supported` |
-| `"warn"` | logs a warning and connects |
+| `"warn"` | logs a warning on the `fastsandbox` logger and connects |
 | `"ignore"` | connects |
 
+The warning names the version and the range: `sandboxd speaks API 0.99.0,
+which this release of fastsandbox was not audited on (supported >=0.52.0,
+<0.53.0)`. Python prints it on standard error when the program configures no
+logging.
+
 `fastsandbox info` connects with `"warn"`, so that it reports a daemon the
-library does not support instead of failing.
+library does not support instead of failing: it prints that warning, then its
+report, and exits with status 0. Its `api` line says whether the version is in
+the range; outside it, `connect()` with its default policy, and so every task,
+raises `UnsupportedVersionError`.
 
 ## The handles
 

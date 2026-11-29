@@ -26,7 +26,7 @@ sandbox must run. The server greets first, with a line starting with
 |---|---|
 | [`read(size=65536)`][fastsandbox.SshTunnel.read] | reads at most `size` bytes; `b""` is the end of the stream |
 | [`write(data)`][fastsandbox.SshTunnel.write] | writes bytes |
-| [`close()`][fastsandbox.SshTunnel.close] | closes the tunnel, as leaving its `async with` block does |
+| [`close()`][fastsandbox.SshTunnel.close] | closes the tunnel, as leaving its `async with` block does, without masking the error of the block (see [Leaving a block whose cleanup fails](errors.md#leaving-a-block-whose-cleanup-fails)) |
 | [`proxy_stdio()`][fastsandbox.SshTunnel.proxy_stdio] | relays the tunnel to the standard input and output of the process |
 
 ## The SSH client of the system
@@ -54,6 +54,8 @@ name it knows. `sbx setup ssh` writes a `ProxyCommand` of the `sbx` CLI into
 the SSH configuration of the user; `fastsandbox ssh-proxy` writes nothing.
 
 !!! info "Testing"
-    The SSH tunnel upgrades the connection to the daemon, which the fake daemon
-    of [`fastsandbox.testing`](../guides/testing.md) does not do: code that uses it is
-    tested against the real daemon.
+    The fake daemon of [`fastsandbox.testing`](../guides/testing.md) runs no
+    SSH server: it answers a tunnel with `501`, unless a test adds the route
+    and gives the bytes the tunnel reads (see
+    [Routes and limits](../guides/testing.md#routes-and-limits)). An SSH session
+    with a real server is tested against the real daemon.

@@ -92,7 +92,7 @@ release wheel of the platform into `dist/`.
 ```text
 socket       /home/me/.local/state/sandboxes/sandboxes/sandboxd/sandboxd.sock
 sbx          v0.54.1 (healthy)
-api          0.52.0 (supported 0.52.0 to 0.53.0)
+api          0.52.0 (supported >=0.52.0, <0.53.0)
 sandboxes    0
 kit cache    memory, kits forged without the sbx CLI
 ```
@@ -102,9 +102,14 @@ kit cache    memory, kits forged without the sbx CLI
   ([`default_socket_path()`][fastsandbox.default_socket_path]).
 - **sbx** and **api**: the version of the daemon and of its API, and the range
   of API versions this release of fastsandbox has been audited on
-  ([`SUPPORTED_API`][fastsandbox.SUPPORTED_API]). `connect()` refuses a daemon
-  outside that range unless told otherwise; see
-  [Connecting](../client/index.md).
+  ([`SUPPORTED_API`][fastsandbox.SUPPORTED_API]), its minimum included and its
+  maximum excluded. `connect()`, and so every task, refuses a daemon outside
+  that range with
+  [`UnsupportedVersionError`][fastsandbox.exceptions.UnsupportedVersionError]
+  unless told otherwise. `fastsandbox info` reports it all the same: it warns
+  `sandboxd speaks API …, which this release of fastsandbox was not audited
+  on` on standard error, then prints its report and exits 0, so check that
+  `api` is in the range. See [The API version](../client/index.md#the-api-version).
 - **kit cache**: where kit packages are kept: the memory of the process by
   default, or the directory `$FASTSANDBOX_KIT_CACHE` names.
 
@@ -114,14 +119,21 @@ The first sandbox of a kit forges it: the daemon pulls the published image of
 the base kit, once, then the forge rebuilds the kit from it in a few seconds.
 The package is kept for the next sandboxes of the same composition, for as
 long as it suits the daemon. A kit that only the `sbx` CLI builds or resolves
-(a directory or a Git repository as the base kit; an image, a ZIP file or a
-Git repository as a mixin) is compiled by the CLI when asked, which can take a
-few minutes for an agent kit; `fastsandbox kits compile` does it ahead of a
-run:
+(a directory, a ZIP file or a Git repository as the base kit; an image, a ZIP
+file or a Git repository as a mixin) is compiled by the CLI when asked, which
+can take a few minutes for an agent kit; `fastsandbox kits compile` does it
+ahead of a run, into the kit cache on disk:
 
 ```sh
 fastsandbox kits compile ./kits/my-local-kit
 ```
+
+The package it compiles serves an application whose cache compiles with the
+CLI, `FastSandbox(kits=KitCache(sbx="sbx"))`, which takes it from that cache
+(see [Command line](../framework/cli.md#compiling-a-kit)). The default cache
+forges, and raises
+[`KitForgeError`][fastsandbox.exceptions.KitForgeError] for a base kit only
+the CLI builds, whether it was compiled ahead or not.
 
 ## Next
 

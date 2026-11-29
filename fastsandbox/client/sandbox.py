@@ -15,7 +15,7 @@ import contextlib
 import os
 from typing import TYPE_CHECKING, Any, Self
 
-from pydantic import TypeAdapter
+from pydantic import SecretStr, TypeAdapter
 
 from ..exceptions import SandboxTimeoutError
 from ..models import (
@@ -38,6 +38,7 @@ from ..models import (
     TerminalSize,
     wire,
 )
+from ..utils import secret_value
 from .sessions import Interactive, Session
 from .ssh import SshTunnel
 
@@ -351,11 +352,27 @@ class Sandbox:
         return _RULES.validate_python(await self._native.network_rules())
 
     async def allow_hosts(self, *hosts: str) -> RuleChangeResult:
-        """Allows hosts for this sandbox only."""
+        """Allows hosts for this sandbox only.
+
+        Each host is a host pattern (`HostPattern`): a name, `*.example.com`, an address, with
+        a port or not.
+
+        Raises:
+            InvalidRequestError: When a host is not a host pattern, before anything is sent.
+            OperationFailedError: When the daemon refuses the change.
+        """
         return RuleChangeResult.model_validate(await self._native.allow_hosts(list(hosts)))
 
     async def deny_hosts(self, *hosts: str) -> RuleChangeResult:
-        """Denies hosts for this sandbox only."""
+        """Denies hosts for this sandbox only.
+
+        Each host is a host pattern (`HostPattern`): a name, `*.example.com`, an address, with
+        a port or not.
+
+        Raises:
+            InvalidRequestError: When a host is not a host pattern, before anything is sent.
+            OperationFailedError: When the daemon refuses the change.
+        """
         return RuleChangeResult.model_validate(await self._native.deny_hosts(list(hosts)))
 
     async def remove_hosts(self, *hosts: str) -> RuleChangeResult:
@@ -376,8 +393,8 @@ class Sandbox:
         """
         return CredentialsOutcome.model_validate(await self._native.push_credentials(wire(update)))
 
-    async def push_service_secret(self, service: str, value: str) -> CredentialsOutcome:
-        """Sets the secret of `service` for this sandbox.
+    async def push_service_secret(self, service: str, value: str | SecretStr) -> CredentialsOutcome:
+        """Sets the secret of `service` for this sandbox, given as text or as a `SecretStr`.
 
         The proxy adds it to requests; the sandbox never sees it.
 
@@ -386,7 +403,7 @@ class Sandbox:
             authorized its credential, and the proxy then injects nothing.
         """
         return CredentialsOutcome.model_validate(
-            await self._native.push_service_secret(service, value)
+            await self._native.push_service_secret(service, secret_value(value))
         )
 
     async def push_proxied_keys(self, *keys: ProxiedKey) -> CredentialsOutcome:

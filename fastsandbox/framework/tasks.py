@@ -31,7 +31,8 @@ class Task:
         name: The name of the task.
         fn: The function of the task.
         description: Its documentation, from the docstring by default.
-        kit: The kit of its sandbox: a composition, its name, or a package of a directory.
+        kit: The kit of its sandbox: a composition, its name, or a package, held in memory or
+            in a directory.
         network: The network rules of its sandbox.
         timeout: The deadline of a run, in seconds.
         env: Environment variables of its sandbox.

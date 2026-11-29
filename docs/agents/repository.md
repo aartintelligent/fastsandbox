@@ -32,7 +32,10 @@ The markers, and what they do with paths, are detailed on
 ## Let the tests decide
 
 What an agent reports about its work is not a result. Run the checks of the
-project in the sandbox after it, and return what they say:
+project in the sandbox after it, and return what they say. This task works on
+the workspace, `WorkspaceDir()`, so that the fix the tests passed is the one
+left in your directory: on a clone, it would go with the sandbox, and comes
+back only as a patch, as the next section shows.
 
 ```python title="docs_src/agents/fix_bug.py" hl_lines="24 26 27"
 --8<-- "docs_src/agents/fix_bug.py"

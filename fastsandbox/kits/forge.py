@@ -11,7 +11,7 @@ import os
 from typing import TYPE_CHECKING
 
 from .. import _native
-from .kit import Kit, mixin_args
+from .kit import Kit, KitRef, mixin_args
 from .package import KitPackage
 
 if TYPE_CHECKING:
@@ -37,7 +37,7 @@ class KitForge:
         self._client = client
 
     async def forge(
-        self, kit: Kit | str, output: str | os.PathLike[str] | None = None
+        self, kit: Kit | KitRef | str, output: str | os.PathLike[str] | None = None
     ) -> KitPackage:
         """Forges `kit`: in memory, or into the package directory `output` when given.
 
@@ -55,7 +55,7 @@ class KitForge:
             return KitPackage(await forge.build())
         return KitPackage(await forge.forge(os.fspath(output)))
 
-    async def check(self, kit: Kit | str) -> None:
+    async def check(self, kit: Kit | KitRef | str) -> None:
         """Checks `kit` before forging it, without pulling or writing anything.
 
         The base kit, the arguments that name it and the kit policy of the daemon are checked;
@@ -81,8 +81,8 @@ class KitForge:
         their images, and `mixins` come after them, given as text (a directory) or written in
         Python. A kit only the CLI resolves (a mixin given by image or Git, a local base kit),
         compiled once (`KitCompiler`, a `KitCache` that compiles), takes mixins forged in code
-        all the same. A spec composes its own mixins over a package this way. Without a mixin
-        there is nothing to forge: the package is used as it is.
+        all the same. A spec composes its own mixins over a package this way; a spec without
+        mixins launches the package as it is, while this method needs at least one mixin.
 
         Raises:
             InvalidKitError: When a mixin names no directory, is one only the CLI resolves, or
@@ -114,7 +114,8 @@ class KitForge:
         Raises:
             InvalidKitError: When a mixin names no directory, is one only the CLI resolves, or
                 the forge refuses its descriptor.
-            KitForgeError: When the kit policy of the daemon forbids forging it.
+            KitForgeError: When `mixins` is empty, or the kit policy of the daemon forbids
+                forging it.
             HostFileError: When a mixin directory or its `spec.yaml` cannot be read.
         """
         native = _native.KitForge.over_base_package(

@@ -58,7 +58,7 @@ modules live in the subpackages `fastsandbox.client`, `fastsandbox.kits`,
 - **The host stays safe by default only if you choose so.** Prefer
   `WorkspaceDir(clone=True)` or `Uploaded(...)` to a read-write
   `WorkspaceDir()`; give unattended code `Network` rules, refusals above all,
-  since the default policy of `sbx` allows every host and an allowance then
+  since the default policy of `sbx` may allow every host, and an allowance then
   restricts nothing; read `client.policy.log()` after a run.
 - **Results are checked, not trusted.** Run the project's tests in the sandbox
   after an agent; return a validated model, a patch or a file.

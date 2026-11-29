@@ -37,6 +37,17 @@ class WorkspaceDir:
 class Mounted:
     """Marks a path parameter as a further host directory or file mounted into the sandbox.
 
+    `Mounted("/data")` mounts it at `/data`, `Mounted()` at its own host path. The daemon mounts
+    further paths only beside a workspace: a task with a `Mounted` input takes a `WorkspaceDir`
+    one too, or its run fails with `InvalidSpecError` (`further mounts need a workspace`) before
+    anything is created.
+
+    Example:
+        >>> async def report(
+        ...     data: Annotated[Path, Mounted("/data", read_only=True)],
+        ...     out: Annotated[Path, WorkspaceDir()],
+        ... ) -> None: ...
+
     Attributes:
         target: Absolute path inside the sandbox; the host path when unset.
         read_only: Whether the sandbox can only read it.

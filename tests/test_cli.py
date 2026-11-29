@@ -30,7 +30,9 @@ class Result(BaseModel):
     times: int
 
 @app.task
-async def echo(ctx: Context, text: str, times: int = 1, loud: bool = False) -> Result:
+async def echo(
+    ctx: Context, text: str, times: int = 1, loud: bool = False, tags: list[str] | None = None
+) -> Result:
     \"\"\"Echoes text in a sandbox.\"\"\"
     out = await ctx.sandbox.exec(["echo", text])
     value = out.stdout.strip() * times
@@ -76,6 +78,8 @@ def test_tasks_lists_the_inputs(app_file: Path, capsys: pytest.CaptureFixture[st
     assert "Echoes text in a sandbox." in out
     assert "--text  str, required" in out
     assert "--times  int, default 1" in out
+    # An annotation that is not a class reads as written, on every version of Python.
+    assert "--tags  list[str] | None, default None" in out
 
 
 def test_run_prints_the_result(
@@ -104,8 +108,24 @@ def test_info_describes_the_daemon(
     assert main(["info"]) == 0
     out = capsys.readouterr().out
     assert f"socket       {threaded_daemon.socket_path}" in out
+    assert "api          0.52.0 (supported >=0.52.0, <0.53.0)" in out
     assert "sandboxes    0" in out
     assert "kit cache    memory, kits forged without the sbx CLI" in out
+
+
+def test_info_warns_of_a_daemon_outside_the_supported_range(
+    threaded_daemon: FakeDaemon,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    threaded_daemon.api_version = "0.99.0"
+    monkeypatch.setenv(SOCKET_ENV, str(threaded_daemon.socket_path))
+    assert main(["info"]) == 0
+    assert "api          0.99.0 (supported >=0.52.0, <0.53.0)" in capsys.readouterr().out
+    [warning] = [record for record in caplog.records if record.name == "fastsandbox"]
+    assert warning.levelname == "WARNING"
+    assert "sandboxd speaks API 0.99.0" in warning.getMessage()
 
 
 def test_kits_compile_compiles_with_the_cli_into_the_cache(

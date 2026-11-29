@@ -14,6 +14,8 @@
 
 ::: fastsandbox.KitCache
 
+::: fastsandbox.kits.default_cache_dir
+
 ## Mixins written in Python
 
 ::: fastsandbox.Mixin
@@ -31,6 +33,14 @@
 ::: fastsandbox.kits.NetworkConfig
 
 ::: fastsandbox.kits.NetworkRules
+
+::: fastsandbox.kits.Capability
+
+::: fastsandbox.kits.LIFECYCLE
+
+::: fastsandbox.kits.NETWORK
+
+::: fastsandbox.kits.GATEWAY_ENV
 
 ## The MCP servers of an agent
 

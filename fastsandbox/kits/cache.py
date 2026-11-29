@@ -42,6 +42,10 @@ class KitCache:
     compiled by the CLI for the `sbx` version it runs, one forged by this version of the crates
     for the API it speaks. The packages the CLI compiles are kept apart from those forged. Each
     composition is made by one caller at a time, whatever their event loops.
+
+    Attributes:
+        directory: The directory the packages are kept in, `None` for a cache that keeps them
+            in the memory of the process alone.
     """
 
     def __init__(

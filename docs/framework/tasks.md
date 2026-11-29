@@ -83,6 +83,10 @@ any other error.
 
 Commands have deadlines of their own: `ctx.sandbox.exec(..., timeout=30)`
 bounds one command, and `ctx.agent.prompt(..., timeout="15m")` one agent run.
+Only the deadline of the task becomes the `SandboxTimeoutError` of the task: a
+timeout inside it, the `SandboxTimeoutError` of such a command or agent run,
+whose `after` is its own deadline, or any other `TimeoutError` the function
+raises, goes on as it is.
 
 ## Synchronous tasks
 
