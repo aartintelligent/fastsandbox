@@ -131,7 +131,7 @@ impl ExecSession {
     fn write<'py>(&self, py: Python<'py>, data: &[u8]) -> PyResult<Bound<'py, PyAny>> {
         let parts = self.parts()?;
         let data = payload(data);
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             let mut input = parts.input.lock().await;
             let input = input
                 .as_mut()
@@ -145,7 +145,7 @@ impl ExecSession {
     /// Closes the standard input: the command reads end of file.
     fn close_stdin<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let parts = self.parts()?;
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             let input = parts.input.lock().await.take();
             if let Some(mut input) = input {
                 input.shutdown().await?;
@@ -162,7 +162,7 @@ impl ExecSession {
     /// The next output chunk; `StopAsyncIteration` when the output ends.
     fn __anext__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let parts = self.parts()?;
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             let mut output = parts.output.lock().await;
             let Some(stream) = output.as_mut() else {
                 return Err(PyStopAsyncIteration::new_err(()));

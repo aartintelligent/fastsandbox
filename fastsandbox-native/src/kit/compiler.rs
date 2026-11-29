@@ -89,7 +89,7 @@ impl KitCompiler {
     fn compile<'py>(&self, py: Python<'py>, job: &CompileJob) -> PyResult<Bound<'py, PyAny>> {
         let inner = self.inner.clone();
         let job = job.inner.clone();
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             inner
                 .compile(&job)
                 .await

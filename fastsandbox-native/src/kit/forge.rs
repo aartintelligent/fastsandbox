@@ -108,15 +108,13 @@ impl KitForge {
     /// kit policy of the daemon.
     fn check<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let inner = self.inner.clone();
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
-            inner.check().await.map_err(kit_to_py)
-        })
+        crate::runtime::future_into_py(py, async move { inner.check().await.map_err(kit_to_py) })
     }
 
     /// Forges the package in memory.
     fn build<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let inner = self.inner.clone();
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             inner
                 .build()
                 .await
@@ -129,7 +127,7 @@ impl KitForge {
     /// already there.
     fn forge<'py>(&self, py: Python<'py>, output: PathBuf) -> PyResult<Bound<'py, PyAny>> {
         let inner = self.inner.clone();
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             inner
                 .forge(output)
                 .await

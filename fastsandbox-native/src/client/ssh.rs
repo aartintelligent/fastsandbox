@@ -48,7 +48,7 @@ impl SshTunnel {
     #[pyo3(signature = (size=65536))]
     fn read<'py>(&self, py: Python<'py>, size: usize) -> PyResult<Bound<'py, PyAny>> {
         let reader = Arc::clone(&self.reader);
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             let mut reader = reader.lock().await;
             let reader = reader.as_mut().ok_or_else(|| error::closed("tunnel"))?;
             let mut buffer = vec![0; size.max(1)];
@@ -62,7 +62,7 @@ impl SshTunnel {
     fn write<'py>(&self, py: Python<'py>, data: &[u8]) -> PyResult<Bound<'py, PyAny>> {
         let writer = Arc::clone(&self.writer);
         let data = payload(data);
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             let mut writer = writer.lock().await;
             let writer = writer.as_mut().ok_or_else(|| error::closed("tunnel"))?;
             writer.write_all(&data).await?;
@@ -75,7 +75,7 @@ impl SshTunnel {
     fn close<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let reader = Arc::clone(&self.reader);
         let writer = Arc::clone(&self.writer);
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             if let Some(mut writer) = writer.lock().await.take() {
                 writer.shutdown().await?;
             }
@@ -89,7 +89,7 @@ impl SshTunnel {
     fn proxy_stdio<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let reader = Arc::clone(&self.reader);
         let writer = Arc::clone(&self.writer);
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             let mut reader = reader
                 .lock()
                 .await
