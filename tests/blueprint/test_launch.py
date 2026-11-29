@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 import fastsandbox
-from fastsandbox import Agent, Keys, KeySpec, KitCache, McpServer, SandboxSpec
+from fastsandbox import Agent, Keys, KeySpec, KitCache, KitCompiler, McpServer, SandboxSpec
 from fastsandbox.exceptions import LaunchError, NotFoundError
 from fastsandbox.models import LeftOutReason
 from fastsandbox.testing import FakeDaemon, Request, Response, fake_package
+
+if TYPE_CHECKING:
+    from tests.conftest import FakeSbx
 
 PULL = ("POST", "/docker/images/create")
 CLAUDE_KEY = KeySpec.for_service("ANTHROPIC_API_KEY", "anthropic")
@@ -79,6 +83,19 @@ async def test_the_sandboxes_of_a_job_forge_their_kit_once(
         lease = await spec.launch(client, job, cache=cache)
         await lease.shutdown()
     assert len(daemon.requests_to(*PULL)) == 1
+    assert daemon.sandboxes == {}
+
+
+async def test_the_rules_of_a_spec_come_after_the_mixins_of_its_package(
+    client: fastsandbox.Client, daemon: FakeDaemon, fake_sbx: FakeSbx, tmp_path: Path
+) -> None:
+    # A package the CLI compiled with a mixin of its own, as for a kit only the CLI resolves.
+    package = await KitCompiler(client, sbx=fake_sbx.path).compile(
+        "shell", tmp_path / "out", mixins=["./kits/other"]
+    )
+    spec = SandboxSpec.package(package.dir or "").with_network_deny("ads.example.com")
+    async with spec.launch(client, "job-1") as lease:
+        assert lease.report.kits == [*package.kit_refs, "/kits/docker-sandbox-network"]
     assert daemon.sandboxes == {}
 
 
