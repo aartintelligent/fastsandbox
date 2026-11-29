@@ -59,27 +59,27 @@ An application declared as it is used in production, `FastSandbox("ci")` with
 the kits of `sbx`, runs against the fake daemon when the environment points it
 there:
 
-```python title="docs_src/testing/test_environment.py" hl_lines="21-24"
+```python title="docs_src/testing/test_environment.py" hl_lines="21 22"
 --8<-- "docs_src/testing/test_environment.py"
 ```
 
 - `DOCKER_SANDBOXES_API` ([`fastsandbox.SOCKET_ENV`][fastsandbox.SOCKET_ENV])
   names the socket [`connect()`][fastsandbox.connect] uses when it is given
   none.
-- `FASTSANDBOX_KIT_CACHE` gives the kit cache a directory; a package written
-  there under the cache key of a kit, `Kit(base="shell").cache_key`, is the
-  package of that kit. `fake_package` writes one compiled with the `sbx` version
-  the fake daemon reports, so that the cache uses it as it is.
+- The kits are forged against the fake daemon, as against the daemon: it
+  serves the published kits `shell` and `claude`
+  ([`FakeDaemon.kits`][fastsandbox.testing.FakeDaemon], a
+  [`PublishedKit`][fastsandbox.testing.PublishedKit] each), which a test extends
+  with a kit of its own. `FASTSANDBOX_KIT_CACHE` gives the kit cache of the
+  process a directory of the test, so that the packages of one test are not
+  those of another.
 
-Without one, the kits are forged against the fake daemon, as against the
-daemon: it serves the published kits `shell` and `claude`
-([`FakeDaemon.kits`][fastsandbox.testing.FakeDaemon], a
-[`PublishedKit`][fastsandbox.testing.PublishedKit] each), which a test extends
-with a kit of its own.
+A package written by `fake_package` is given to the application or the task
+itself (`kit=fake_package(tmp_path / "kit")`): the cache makes its packages and
+names their directories itself.
 
-The tests of this repository make that a fixture, `fake_environment`, with
-packages of the `shell` and `claude` kits: every snippet of this documentation
-is tested that way.
+The tests of this repository make that a fixture, `fake_environment`: every
+snippet of this documentation is tested that way.
 
 ## Agents
 

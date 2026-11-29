@@ -1,23 +1,29 @@
-"""Kit packages, made on first use and kept for the next sandboxes."""
+"""Kit packages, made on first use and kept for the next sandboxes.
+
+`docker-sandbox-kit` keeps them: one package per composition, its base kit, its arguments and its
+mixins, the text of their descriptors included, reused while it suits the daemon and made again
+otherwise. This module chooses where they are kept, and whether they are forged or compiled.
+"""
 
 from __future__ import annotations
 
-import asyncio
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .compiler import KitCompiler
-from .forge import KitForge
+from .. import _native
+from .compiler import compile_job, native_compiler
+from .forge import composition
 from .kit import Kit
 from .package import KitPackage
 
 if TYPE_CHECKING:
-    from collections.abc import Hashable
-
     from ..client import Client
 
 __all__ = ["KitCache", "default_cache_dir"]
+
+CACHE_ENV = "FASTSANDBOX_KIT_CACHE"
+"""Environment variable overriding the directory of the kit cache."""
 
 
 class KitCache:
@@ -26,13 +32,16 @@ class KitCache:
     By default kits are forged without the `sbx` CLI (`KitForge`) and kept in memory for the
     process: nothing is written on the host, and a later process forges them again, in a few
     seconds once the daemon holds the image of the base kit. Given a directory, the cache keeps
-    its packages there, for later processes too. Given the `sbx` CLI, it compiles kits with it
-    (`KitCompiler`), which can take a few minutes for an agent kit, into its directory.
+    its packages there too, one directory per composition, for later processes. Given the `sbx`
+    CLI, it compiles kits with it (`KitCompiler`), which can take a few minutes for an agent
+    kit, into its directory.
 
-    A package is used again while it suits the daemon: one compiled by the CLI for the `sbx`
-    version it runs, one forged for the API it speaks. A cache that compiles with the CLI only
-    takes the packages the CLI compiled, so that a package forged into its directory is
-    compiled again.
+    A composition is its base kit, its arguments and its mixins, the text of the `spec.yaml` of a
+    mixin directory and the descriptor of a mixin written in Python included: a mixin changed is
+    made again. A package is used again while it suits the daemon (`KitPackage.suits`): one
+    compiled by the CLI for the `sbx` version it runs, one forged by this version of the crates
+    for the API it speaks. The packages the CLI compiles are kept apart from those forged. Each
+    composition is made by one caller at a time, whatever their event loops.
     """
 
     def __init__(
@@ -57,10 +66,9 @@ class KitCache:
         if directory is None and sbx is not None:
             directory = default_cache_dir()
         self.directory = Path(directory) if directory is not None else None
-        self._sbx = sbx
+        self._sbx = os.fspath(sbx) if sbx is not None else None
         self._timeout = timeout
-        self._locks: dict[Hashable, tuple[asyncio.AbstractEventLoop, asyncio.Lock]] = {}
-        self._packages: dict[tuple[str, str], KitPackage] = {}
+        self._native = _native.KitCache(self.directory)
 
     @classmethod
     def default(cls) -> KitCache:
@@ -71,60 +79,50 @@ class KitCache:
         return _SHARED.setdefault(os.environ.get(CACHE_ENV) or None, cls())
 
     async def package(self, client: Client, kit: Kit | str) -> KitPackage:
-        """The package of `kit` for the daemon of `client`, made now unless already kept.
+        """The package of `kit` for the daemon of `client`, made now unless one kept suits it.
 
         Raises:
-            KitForgeError: When the kit is one only the `sbx` CLI resolves, for a cache
-                that forges.
-            InvalidKitError: When the forge refuses a descriptor or a kit argument.
-            HostFileError: When a path of the kit is no directory the forge can read, for a
-                cache that forges.
+            InvalidKitError: When a kit is not named as the CLI names one, or the forge refuses
+                a mixin, a descriptor or a kit argument.
+            KitForgeError: When the kit is one only the `sbx` CLI builds, for a cache that
+                forges.
+            HostFileError: When a mixin directory cannot be read, for a cache that forges.
             KitCompileError: When the `sbx` CLI cannot compile the kit, for a cache that
                 compiles.
         """
-        if isinstance(kit, str):
-            kit = Kit(base=kit)
-        key = (str(client.socket_path), kit.cache_key)
-        output = self.directory / kit.cache_key if self.directory is not None else None
-        compiled = self._sbx is not None
-        # One package directory is written by one call at a time, whatever the daemon.
-        async with self._lock(output if output is not None else key):
-            held = self._packages.get(key)
-            if held is not None and suits(held, client, compiled=compiled):
-                return held
-            if output is not None:
-                try:
-                    package: KitPackage | None = KitPackage.open(output)
-                except Exception:
-                    package = None
-                if package is not None and suits(package, client, compiled=compiled):
-                    self._packages[key] = package
-                    return package
-                output.parent.mkdir(parents=True, exist_ok=True)
-            if self._sbx is not None and output is not None:
-                compiler = KitCompiler(client, sbx=self._sbx, timeout=self._timeout)
-                made = await compiler.compile(kit.base, output, mixins=kit.mixins, args=kit.args)
-            else:
-                made = await KitForge(client).forge(kit, output)
-            self._packages[key] = made
-            return made
+        return await self._take(client, Kit.of(kit), again=False)
 
-    def _lock(self, key: Hashable) -> asyncio.Lock:
-        """The lock of `key` in the running event loop.
+    async def refresh(self, client: Client, kit: Kit | str) -> KitPackage:
+        """The package of `kit`, made again in place of the one kept.
 
-        An asyncio lock belongs to the loop it first waits in, and a cache outlives the loops
-        of `asyncio.run`, the cache of the process above all: each loop gets its own lock.
+        For a base kit of a registry or a Git repository that moved since it was made, which the
+        cache does not see by itself.
+
+        Raises:
+            InvalidKitError: As `package` does.
+            KitForgeError: As `package` does.
+            HostFileError: As `package` does.
+            KitCompileError: As `package` does.
         """
-        loop = asyncio.get_running_loop()
-        held = self._locks.get(key)
-        if held is None or held[0] is not loop:
-            held = (loop, asyncio.Lock())
-            self._locks[key] = held
-        return held[1]
+        return await self._take(client, Kit.of(kit), again=True)
+
+    async def _take(self, client: Client, kit: Kit, *, again: bool) -> KitPackage:
+        """The package of `kit`, reused unless `again`, else made, then kept."""
+        if self._sbx is None:
+            forge = composition(client, kit)
+            made = self._native.refresh(forge) if again else self._native.package(forge)
+            return KitPackage(await made)
+        # A cache that compiles has a directory, where the crate writes the package of the
+        # composition in place of the output of the job.
+        job = compile_job(kit, self.directory or default_cache_dir())
+        with native_compiler(client, self._sbx, None, self._timeout) as compiler:
+            if again:
+                return KitPackage(await self._native.recompile(compiler, job))
+            return KitPackage(await self._native.compiled(compiler, job))
 
     def __repr__(self) -> str:
         where = str(self.directory) if self.directory is not None else "memory"
-        how = f"sbx={os.fspath(self._sbx)!r}" if self._sbx is not None else "forged"
+        how = f"sbx={self._sbx!r}" if self._sbx is not None else "forged"
         return f"KitCache({where!r}, {how})"
 
 
@@ -138,21 +136,6 @@ def default_cache_dir() -> Path:
         return Path(override)
     base = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
     return Path(base) / "fastsandbox" / "kits"
-
-
-CACHE_ENV = "FASTSANDBOX_KIT_CACHE"
-"""Environment variable overriding the directory of the kit cache."""
-
-
-def suits(package: KitPackage, client: Client, *, compiled: bool = False) -> bool:
-    """Whether `package` suits the daemon of `client`.
-
-    A package compiled by the CLI suits the `sbx` version it was compiled with, a forged one
-    the API it was forged for, unless `compiled` asks for a package the CLI compiled.
-    """
-    if package.compiled_with is not None:
-        return package.compiled_with == client.health.version
-    return not compiled and package.compiled_api == client.health.api_version
 
 
 _SHARED: dict[str | None, KitCache] = {}

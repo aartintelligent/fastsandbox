@@ -25,8 +25,8 @@ Full documentation: https://aartintelligent.github.io/fastsandbox/guides/trouble
 | `DaemonUnavailableError` (a `ConnectionError`, `path` = the socket tried) | Docker Sandboxes is not installed, its daemon does not run for this user, or the socket is elsewhere | Install Docker Sandboxes (https://aartintelligent.github.io/fastsandbox/get-started/installation/), check `sbx version` as the same user; `DOCKER_SANDBOXES_API` names another socket |
 | `UnsupportedVersionError` (`found`, `supported`) | the daemon runs an API version this release was not checked against | upgrade fastsandbox; to go on at your own risk, `client = await fastsandbox.connect(version_policy="warn")` and `FastSandbox(client=client)` |
 | the first run of a kit waits for minutes | the daemon pulls the image of the base kit, once; or a cache given the `sbx` CLI compiles the kit | wait for the pull, which later runs skip; compile a kit only the CLI resolves ahead of time, `fastsandbox kits compile <kit>` |
-| `KitForgeError` | the kit is one only the `sbx` CLI resolves (a local base kit, a mixin given by reference), or the kit policy of the daemon forbids forging | give the cache the CLI, `KitCache(sbx="sbx")`; a mixin forges once its `spec.yaml` is in the JSON subset of YAML, or written in Python (`Mixin`) |
-| `InvalidKitError` (`kit`, `reason`) | the forge refuses a kit argument, its value, or a mixin descriptor; a `Mixin` written in Python, `Mixin.mcp()` included, is checked as it is made | read `reason`: the values and pattern the kit declares, or what a mixin may not declare |
+| `KitForgeError` | the base kit is one only the `sbx` CLI builds (a directory, a Git repository), or the kit policy of the daemon forbids forging | give the cache the CLI, `KitCache(sbx="sbx")`, or take a published kit |
+| `InvalidKitError` (`kit`, `reason`) | a kit not named as `sbx create` names one (a name without a slash that is not an agent, a mixin naming no directory), a mixin only the CLI resolves (an image, a Git repository), or the forge refuses a kit argument, its value, or a mixin descriptor; a `Mixin` written in Python, `Mixin.mcp()` included, is checked as it is made | read `reason`: how the CLI names kits, the values and pattern the kit declares, or what a mixin may not declare; a mixin only the CLI resolves needs `KitCache(sbx="sbx")`, a mixin forges once its `spec.yaml` is in the JSON subset of YAML, or written in Python (`Mixin`) |
 | `KitCompileError` | the `sbx` CLI, given to the cache, could not compile the kit, or is not on `PATH` | install the `sbx` CLI with Docker Sandboxes; run the compile by hand to see its output |
 | `KitPackageError` (`path`) | a kit package directory is missing or invalid | delete it from the kit cache (`fastsandbox info` prints where) and make it again |
 
@@ -68,7 +68,7 @@ Full documentation: https://aartintelligent.github.io/fastsandbox/guides/trouble
 | Symptom | Cause | Fix |
 |---|---|---|
 | HTTP 501 from the fake daemon | attach, agent runs and SSH upgrade the connection, which `FakeDaemon` does not do | test declarations and commands against the fake, agent runs against the real daemon (see the `testing` skill) |
-| a test cannot forge a kit (`pull access denied`) | the fake daemon serves only the published `shell` and `claude` kits | add the kit to `daemon.kits` as a `PublishedKit`, write a package with `fake_package(cache / Kit(base="shell").cache_key)` and set `FASTSANDBOX_KIT_CACHE`, or pass `kit=fake_package(...)` |
+| a test cannot forge a kit (`pull access denied`) | the fake daemon serves only the published `shell` and `claude` kits | add the kit to `daemon.kits` as a `PublishedKit`, or pass the package itself, `kit=fake_package(...)` |
 | `NotFoundError` (404) in a test | a route the fake does not serve | add it with `@daemon.route(method, pattern)` returning a `Response` |
 
 ## Looking inside a sandbox

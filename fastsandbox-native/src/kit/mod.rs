@@ -5,17 +5,21 @@
 //! the socket alone (`package.rs`). The forge writes it without the `sbx` CLI,
 //! the base kit rebuilt from its published image, in memory or into a
 //! directory (`forge.rs`); the compiler captures it once from the CLI, run
-//! behind a capturing proxy (`compiler.rs`). The mixins written in Python, and
-//! those the crate builds for MCP servers, cross the boundary in `mixin.rs`.
+//! behind a capturing proxy (`compiler.rs`); the cache keeps the package of a
+//! composition while it suits the daemon (`cache.rs`). The mixins written in
+//! Python, and those the crate builds for MCP servers, cross the boundary in
+//! `mixin.rs`.
 
+mod cache;
 mod compiler;
 mod forge;
 mod mixin;
 mod package;
 
-pub(crate) use self::compiler::KitCompiler;
+pub(crate) use self::cache::KitCache;
+pub(crate) use self::compiler::{CompileJob, KitCompiler};
 pub(crate) use self::forge::KitForge;
 pub(crate) use self::mixin::{
-    check_mixin, mcp_host_server, mcp_mixin, parse_descriptor, read_mixin,
+    check_mixin, mcp_host_server, mcp_mixin, parse_descriptor, read_mixin, save_mixin,
 };
 pub(crate) use self::package::{KitAgent, KitPackage};

@@ -9,7 +9,7 @@ mixin that gives the agent of a sandbox its `McpServer`s.
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -27,8 +27,9 @@ class Mixin(BaseModel):
 
     The crate checks it when it is made, as the forge checks the mixins it reads from their
     directories: the hosts of its rules, its commands, the fields it names. `Kit.mixins` takes
-    it as it takes a directory; the forge sends it to the daemon as it is, and a kit cache
-    given the `sbx` CLI writes it into a directory for the CLI.
+    it as it takes a directory; the forge sends it to the daemon as it is, and the compiler
+    writes it into a directory of its own for the CLI. `save()` writes it into a directory of
+    one's choice, as the CLI reads a local kit.
 
     Attributes:
         reference: A path, as the CLI lists a local kit, whose last part names the mixin,
@@ -48,7 +49,7 @@ class Mixin(BaseModel):
     @model_validator(mode="after")
     def _forgeable(self) -> Mixin:
         """Checks the mixin as the forge checks it."""
-        _native.check_mixin(self.reference, self.descriptor.model_dump_json())
+        _native.check_mixin(self.to_json())
         return self
 
     @property
@@ -66,8 +67,23 @@ class Mixin(BaseModel):
             InvalidKitError: When the forge would refuse its descriptor.
             HostFileError: When the directory or its `spec.yaml` cannot be read.
         """
-        reference, descriptor = _native.read_mixin(os.fspath(directory))
-        return cls(reference=reference, descriptor=KitDescriptor.model_validate_json(descriptor))
+        return cls.model_validate(_native.read_mixin(os.fspath(directory)))
+
+    def save(self, directory: str | os.PathLike[str]) -> Mixin:
+        """Writes the mixin into `directory`, created if needed, as the CLI reads a local kit.
+
+        Its `spec.yaml` holds the descriptor in JSON behind its `# syntax=` line. Returns the
+        mixin of that directory, named after it and listed under its canonical path, as the CLI
+        lists the kit in the packages it compiles.
+
+        Raises:
+            HostFileError: When the directory or its `spec.yaml` cannot be written.
+        """
+        return type(self).model_validate(_native.save_mixin(self.to_json(), os.fspath(directory)))
+
+    def to_json(self) -> dict[str, Any]:
+        """The mixin as JSON, its reference and its descriptor, the form the crate reads."""
+        return {"reference": self.reference, "descriptor": self.descriptor.to_json()}
 
     @classmethod
     def mcp(cls, agent: str, *servers: McpServer) -> Mixin:
@@ -86,7 +102,7 @@ class Mixin(BaseModel):
                 variable that is not one, or a URL that is not an http or https one or holds a
                 character a shell command cannot carry.
         """
-        reference, descriptor = _native.mcp_mixin(
+        form = _native.mcp_mixin(
             agent, [(server.name, server.url, server.token_env) for server in servers]
         )
-        return cls(reference=reference, descriptor=KitDescriptor.model_validate_json(descriptor))
+        return cls.model_validate(form)

@@ -50,6 +50,22 @@ impl KitPackage {
         self.inner.compiled_with().map(str::to_owned)
     }
 
+    /// Whether the package suits the daemon of `client`: compiled by the
+    /// `sbx` version it runs, or forged by this version of the crates for the
+    /// API it speaks.
+    fn suits(&self, client: &Client) -> bool {
+        self.inner.suits(client.inner.health())
+    }
+
+    /// Writes the package into the directory `dir`, replacing a package
+    /// already there, and returns the package of that directory.
+    fn save(&self, dir: PathBuf) -> PyResult<Self> {
+        self.inner
+            .save(dir)
+            .map(|inner| Self { inner })
+            .map_err(crate::error::to_py)
+    }
+
     /// The kit references of the package.
     #[getter]
     fn kit_refs(&self) -> Vec<String> {

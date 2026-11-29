@@ -8,6 +8,7 @@ directory it was written into.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -15,8 +16,6 @@ from .. import _native
 from ..models import Created, CreateRequest, PackageImage, SwapOutcome, wire
 
 if TYPE_CHECKING:
-    import os
-
     from ..client import Client, Sandbox
 
 __all__ = ["KitAgent", "KitPackage"]
@@ -104,6 +103,27 @@ class KitPackage:
     def compiled_api(self) -> str | None:
         """The daemon API version the package was forged or compiled for."""
         return self._native.compiled_api
+
+    def suits(self, client: Client) -> bool:
+        """Whether the package suits the daemon of `client`, which can create sandboxes from it.
+
+        A package compiled by the `sbx` CLI suits the daemon of the `sbx` version it was
+        compiled with; a forged one, the daemon of the API it was forged for, forged by this
+        version of the crates, which write their packages as they do. A package that records
+        neither suits no daemon.
+        """
+        return self._native.suits(client.native)
+
+    def save(self, dir: str | os.PathLike[str]) -> KitPackage:
+        """Writes the package into `dir`, replacing a package already there.
+
+        A package forged in memory is kept that way for later processes, or given to whatever
+        takes a package by its directory. Returns the package of `dir`.
+
+        Raises:
+            KitPackageError: When the package cannot be written.
+        """
+        return KitPackage(self._native.save(os.fspath(dir)))
 
     @property
     def kit_refs(self) -> list[str]:

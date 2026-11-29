@@ -18,10 +18,10 @@ async def test_agent_command(
     monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-anthropic-key")
     app = load_example("agents/agent_command.py").app
     command = await app.run("show_command", prompt="Explain this project")
-    # The program and the run options come from the kit package.
+    # The program and the run options come from the kit, forged from the published kit of the fake.
     assert command == [
         "claude",
-        "--yolo",
+        "--dangerously-skip-permissions",
         "-p",
         "Explain this project",
         "--output-format",
@@ -31,5 +31,5 @@ async def test_agent_command(
     pushed = fake_environment.requests_to("POST", "/sandbox/{name}/credentials")[-1].json()
     assert pushed["credential_values"] == [{"service": "anthropic", "value": "dummy-anthropic-key"}]
     allowed = {rule["resources"][0] for rule in fake_environment.rules}
-    assert allowed == {"api.anthropic.com", "statsig.anthropic.com", "pypi.org"}
+    assert allowed == {"api.anthropic.com", "pypi.org"}
     assert fake_environment.sandboxes == {}

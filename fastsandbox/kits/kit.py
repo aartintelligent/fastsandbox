@@ -1,15 +1,25 @@
-"""The composition of a kit: a base kit, the mixins composed on it, and its arguments."""
+"""The composition of a kit: a base kit, the mixins composed on it, and its arguments.
+
+A composition names its kits as `sbx create` does, and `docker-sandbox-kit` reads them as the CLI
+reads them, by rules its audit measured on the CLI: the base kit is an agent (`claude`, `shell`),
+an image (`ghcr.io/acme/kit:1`, `oci://…`), a directory written as a path (`./kit`, `/…`, `~/…`)
+or a Git repository (`git+https://…`); a mixin is a directory, a mixin written in Python, or, for
+the CLI alone, an image, a ZIP file or a Git repository.
+"""
 
 from __future__ import annotations
 
-import hashlib
-import json
-import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict
 
 from .mixins import Mixin
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from .. import _native
 
 __all__ = ["Kit"]
 
@@ -18,14 +28,18 @@ class Kit(BaseModel):
     """A kit to create sandboxes from: a base kit, mixins and kit arguments.
 
     Attributes:
-        base: The base kit: an agent or `shell`, a kit reference, or the
-            directory of a local kit, given as a path (`./my-kit`). A bare name
-            is always the published kit of that name.
-        mixins: Mixin kits composed on top of the base, in order: directories,
-            mixins written in Python (`Mixin`), or, for the CLI only, references.
-        args: Kit arguments, as `sbx create --kit-arg` takes them: the forge
-            gives them to the base kit, and an argument may name its kit, as
-            `claude.model` for the base kit `claude`; a mixin declares none.
+        base: The base kit, as `sbx create <kit>` takes it: an agent `sbx` knows (`shell`,
+            `claude`…), an image (a name with a slash, `ghcr.io/acme/kit:1`, or `oci://…`), a
+            directory written as a path (`./my-kit`, `/…`, `~/…`), or a Git repository
+            (`git+https://…`). A name without a slash is an agent, whatever the working
+            directory holds; only the `sbx` CLI builds a directory or a Git repository.
+        mixins: Mixin kits composed on top of the base, in order: directories, mixins written
+            in Python (`Mixin`), or, for the CLI alone, images, ZIP files and Git repositories,
+            as `sbx create --kit` takes them. A text without a slash names a directory of the
+            working directory.
+        args: Kit arguments, as `sbx create --kit-arg` takes them: the forge gives them to the
+            base kit, and an argument may name its kit, as `claude.model` for the base kit
+            `claude`; a mixin declares none.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -33,6 +47,11 @@ class Kit(BaseModel):
     base: str = "shell"
     mixins: tuple[str | Mixin, ...] = ()
     args: dict[str, str] = {}
+
+    @classmethod
+    def of(cls, kit: Kit | str) -> Kit:
+        """`kit` as a composition: itself, or the base kit it names, without mixins."""
+        return kit if isinstance(kit, Kit) else cls(base=kit)
 
     @property
     def label(self) -> str:
@@ -44,13 +63,7 @@ class Kit(BaseModel):
             label += "@" + ",".join(f"{k}={v}" for k, v in sorted(self.args.items()))
         return label
 
-    @property
-    def cache_key(self) -> str:
-        """The directory name of the composition in a kit cache."""
-        digest = hashlib.sha256(
-            json.dumps(self.model_dump(mode="json"), sort_keys=True).encode()
-        ).hexdigest()[:12]
-        # No dot: the package is written beside its directory, under the name of the
-        # directory with the extension `.staging` in place of whatever follows its last dot.
-        slug = re.sub(r"[^A-Za-z0-9_-]+", "-", Path(self.base).name).strip("-") or "kit"
-        return f"{slug}-{digest}"
+
+def mixin_args(mixins: Iterable[str | Mixin]) -> list[_native.MixinArg]:
+    """`mixins` as the extension takes them: their text, or the JSON form of a `Mixin`."""
+    return [mixin.to_json() if isinstance(mixin, Mixin) else mixin for mixin in mixins]

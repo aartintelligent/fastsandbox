@@ -98,7 +98,7 @@ arguments (`sbx create --kit-arg`), or with `mixins=(...)`: directories, or
 `Mixin`s written in Python (see the client skill). The `claude` kit
 declares `model` and `reasoningEffort`, whose values the forge checks as the
 CLI does (`InvalidKitError`). Each composition is forged once and kept apart
-from the plain kit.
+from the plain kit; a mixin changed is forged again.
 
 ## Example
 

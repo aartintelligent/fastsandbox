@@ -184,9 +184,11 @@ class KitCompileError(SandboxError):
 class InvalidKitError(SandboxError):
     """A kit the forge refuses, before anything is sent to the daemon.
 
-    A descriptor it cannot take (a `spec.yaml` that is not in the JSON subset of YAML, a
-    capability a mixin may not declare), or a kit argument the kit does not declare or
-    whose value it refuses.
+    A kit not named as `sbx create` names one (a name without a slash that is not an agent, a
+    mixin that names no directory), a mixin only the CLI resolves (an image, a ZIP file, a Git
+    repository), a descriptor the forge cannot take (a `spec.yaml` that is not in the JSON
+    subset of YAML, a capability a mixin may not declare), or a kit argument the kit does not
+    declare or whose value it refuses.
 
     Attributes:
         kit: The kit refused, e.g. `docker.io/sbx/claude:latest` or a mixin.
@@ -201,9 +203,9 @@ class KitForgeError(SandboxError):
     """A kit could not be forged without the `sbx` CLI.
 
     The kit policy of the daemon forbids it (signed kits required, local kits forbidden, a
-    source not allowed), or the kit is one only the CLI resolves: the directory of a local
-    base kit, or a mixin given by reference. Give the kit cache the CLI
-    (`KitCache(sbx="sbx")`) to compile such a kit.
+    source not allowed), or the base kit is one only the CLI builds: a directory, a ZIP file
+    or a Git repository. Give the kit cache the CLI (`KitCache(sbx="sbx")`) to compile such a
+    kit.
     """
 
 

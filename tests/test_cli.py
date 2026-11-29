@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import threading
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -13,6 +14,9 @@ from fastsandbox import SOCKET_ENV, Kit
 from fastsandbox.cli import main
 from fastsandbox.models import ExecOutput
 from fastsandbox.testing import FakeDaemon, fake_package
+
+if TYPE_CHECKING:
+    from tests.conftest import FakeSbx
 
 APP = """
 from pathlib import Path
@@ -106,15 +110,20 @@ def test_info_describes_the_daemon(
 
 def test_kits_compile_compiles_with_the_cli_into_the_cache(
     threaded_daemon: FakeDaemon,
-    compiled: list[dict[str, Any]],
+    fake_sbx: FakeSbx,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.setenv(SOCKET_ENV, str(threaded_daemon.socket_path))
-    monkeypatch.setenv("FASTSANDBOX_KIT_CACHE", str(tmp_path))
+    monkeypatch.setenv("FASTSANDBOX_KIT_CACHE", str(tmp_path / "kits"))
+    # The `sbx` of the `PATH` is the fake.
+    monkeypatch.setenv("PATH", f"{fake_sbx.path.parent}{os.pathsep}{os.environ['PATH']}")
     command = ["kits", "compile", "shell", "--mixin", "./kits/tools", "--arg", "model=fast"]
     assert main(command) == 0
     kit = Kit(base="shell", mixins=("./kits/tools",), args={"model": "fast"})
-    assert capsys.readouterr().out == f"{kit.label}: {tmp_path / kit.cache_key}\n"
-    assert [(call["sbx"], call["args"]) for call in compiled] == [("sbx", {"model": "fast"})]
+    label, written = capsys.readouterr().out.strip().split(": ")
+    assert label == kit.label
+    assert Path(written).parent == tmp_path / "kits"
+    [run] = fake_sbx.runs
+    assert (run["base"], run["mixins"], run["args"]) == ("shell", ["./kits/tools"], kit.args)

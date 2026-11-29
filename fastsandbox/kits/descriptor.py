@@ -243,7 +243,7 @@ class KitDescriptor(_Spec):
         Raises:
             InvalidKitError: When the rest is not JSON, or not a v3 mixin the forge takes.
         """
-        return cls.model_validate_json(_native.parse_descriptor(text))
+        return cls.model_validate(_native.parse_descriptor(text))
 
     @classmethod
     def read(cls, path: str | os.PathLike[str]) -> KitDescriptor:

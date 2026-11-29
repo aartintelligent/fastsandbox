@@ -13,15 +13,21 @@ image; it compiles them with the CLI only when asked.
 
 ### `Kit` (frozen Pydantic model)
 
-`Kit(base: str = "shell", mixins: tuple[str, ...] = (), args: dict[str, str] = {})`:
-`base` is an agent (`claude`, `codex`…), `shell`, a published kit reference
-(`docker.io/sbx/claude:latest`), or, for the CLI only, a local kit directory
-given as a path (`./kits/my-kit`): a bare name is always the published kit;
-`mixins`, composed in order, are directories, whose `spec.yaml` the forge reads
-in the JSON subset of YAML, or `Mixin`s written in Python; `args` are kit
-arguments, as `sbx create --kit-arg` takes them, given by the forge to the base
-kit (`kit.name=value`, for one kit of the composition, is for the CLI only). A
-path to no directory raises `HostFileError`. `label` is a readable name, `cache_key` the cache directory name.
+`Kit(base: str = "shell", mixins: tuple[str | Mixin, ...] = (), args: dict[str, str] = {})`,
+its kits named as `sbx create` names them and read by `docker-sandbox-kit` as
+the CLI reads them. `base`: a name without a slash is an agent `sbx` knows
+(`shell`, `claude`, `codex`…, any other name is `InvalidKitError`, whatever the
+working directory holds), a name with a slash or `oci://…` a published image
+the forge rebuilds, a path written as one (`./kit`, `/…`, `~/…`) or
+`git+https://…` a kit only the CLI builds (`KitForgeError` for the forge).
+`mixins`, composed in order: a directory (a path, or a name of the working
+directory), whose `spec.yaml` the forge reads in the JSON subset of YAML, a
+`Mixin` written in Python, or, for the CLI only, an image or a Git repository
+(`InvalidKitError` for the forge). `args`: kit arguments, as
+`sbx create --kit-arg` takes them, given by the forge to the base kit, which an
+argument may name (`claude.model`). A mixin directory that cannot be read
+raises `HostFileError`. `label` is a readable name; `Kit.of(kit)` takes a
+composition or the name of its base kit.
 `client.create(kit=...)` accepts a name, a `Kit` or a `KitPackage`.
 
 ### `KitCache`
@@ -33,12 +39,16 @@ composition on first use and keeps it:
 - by default it forges the kit without the CLI (`KitForge`) and keeps the
   package in memory for the process: nothing is written on the host;
 - with a `directory` (or `$FASTSANDBOX_KIT_CACHE`), it keeps the packages
-  there, for later processes too, and uses one again while the daemon speaks
-  the API it was forged for;
+  there too, one directory per composition, for later processes;
 - with `sbx="sbx"`, it compiles with the CLI (`KitCompiler`) into its
-  directory, `~/.cache/fastsandbox/kits` unless given one, and compiles again
-  when the daemon runs another `sbx` version, or when the package of its
-  directory was forged.
+  directory, `~/.cache/fastsandbox/kits` unless given one, apart from the
+  packages forged there;
+- a composition is its base kit, its arguments and its mixins, the text of
+  their descriptors included: a mixin changed is made again; a package is used
+  again while it suits the daemon (`KitPackage.suits(client)`: the API it was
+  forged for, the `sbx` version it was compiled with); a composition is made
+  once at a time, whatever the event loops; `await cache.refresh(client, kit)`
+  makes it again. `docker-sandbox-kit` keeps the packages.
 
 `KitCache.default()` is the cache of the process, shared by the clients given
 none; `client.kits` is the cache of a client; `await client.package(kit)` goes
@@ -57,7 +67,8 @@ any program reads, `to_spec()` the text of its `spec.yaml`.
 | `KitDescriptor.parse(text)`, `read(path)`, `from_json(value)` | a descriptor read and checked by the crate; `to_json()`, `to_spec()` |
 | `Mixin(reference=, descriptor=)` | a descriptor listed under a path whose last part, `name`, names the mixin (`/kits/acme-tools`); need not exist. Checked as it is made: `InvalidKitError` |
 | `Mixin.read(dir)` | the mixin of a directory, under its canonical path |
-| `Mixin.mcp(agent, *servers)` | the mixin, built by the crate, that registers `McpServer`s in the agent at creation (`claude mcp add`, as `agent`) and allows their hosts; `claude` only, reference `/kits/docker-sandbox-mcp-claude` |
+| `mixin.save(dir)` | writes the mixin into `dir` as the CLI reads a local kit; returns the mixin of that directory. `mixin.to_json()` is its JSON form |
+| `Mixin.mcp(agent, *servers)` | the mixin, built by the crate, that registers `McpServer`s in the agent at creation (`claude mcp add`, as `agent`, for claude) and allows their hosts; `claude`, `copilot` and `opencode`, reference `/kits/docker-sandbox-mcp-<agent>` |
 | `McpServer.host(name, port)` | a server of the host on a loopback port, reached at `http://host.docker.internal:<port>/mcp`; its bearer token in `token_env`, `DOCKER_SANDBOX_MCP_<NAME>_TOKEN` |
 | `McpServer.remote(name, url)` | a remote server the agent calls; `with_bearer_env(env)` sends the variable `env` as its bearer |
 | `server.env(token) -> dict[str, str]` | the variable of the creation request that gives the server its token (`ValueError` without `token_env`) |
@@ -71,18 +82,22 @@ any program reads, `to_spec()` the text of its `spec.yaml`.
 `KitForge(client)`; `await forge.forge(kit: Kit | str, output=None) -> KitPackage`
 forges in memory, or into the directory `output`, without the cache. The
 daemon pulls and exports the published image of the base kit. Raises
-`KitForgeError` for a kit only the CLI resolves (a local base kit, a mixin
-given by reference) or one the kit policy of the daemon forbids, and
-`InvalidKitError` (`kit`, `reason`) for an argument the kit does not declare,
-a value it refuses, or a mixin it cannot take.
+`KitForgeError` for a base kit only the CLI builds or one the kit policy of
+the daemon forbids, and `InvalidKitError` (`kit`, `reason`) for a kit not named
+as the CLI names one, a mixin only the CLI resolves, an argument the kit does
+not declare, a value it refuses, or a mixin it cannot take.
+`await forge.check(kit)` checks the base kit, the arguments that name it and
+the kit policy of the daemon, without pulling anything.
 
 ### `KitCompiler`
 
 `KitCompiler(client, *, sbx="sbx", work_dir=None, timeout=None)`;
 `await compiler.compile(base, output, *, mixins=(), args=None) -> KitPackage`
 compiles into the directory `output`, without the cache. It runs the `sbx`
-CLI once on a throw-away sandbox behind a capturing proxy. Raises
-`KitCompileError`.
+CLI once on a throw-away sandbox behind a capturing proxy. A mixin given as
+text goes to the CLI as it is; a `Mixin` written in Python is written into a
+directory of the compiler for the CLI, and composed after the mixins given as
+text. Raises `KitCompileError`.
 
 ### `KitPackage`
 
@@ -91,6 +106,8 @@ CLI once on a throw-away sandbox behind a capturing proxy. Raises
 | `KitPackage.open(dir)` | opens a package written to a directory; `KitPackageError` when `dir` holds none |
 | `dir: Path \| None` | its directory, `None` for a package held in memory |
 | `compiled_with`, `compiled_api` | the `sbx` version that compiled it (`None` when forged), the daemon API it was written for |
+| `suits(client) -> bool` | whether the daemon of `client` takes it: compiled by the `sbx` version it runs, or forged by this version of fastsandbox for its API |
+| `save(dir) -> KitPackage` | writes it, one held in memory included, into a directory |
 | `kit_refs`, `kit_artifacts` | the kit references (base first), what the daemon receives |
 | `images: list[PackageImage]` | its image archives (`path`, `None` in memory, and `reference`) |
 | `agent: KitAgent \| None` | the agent the base kit describes |
