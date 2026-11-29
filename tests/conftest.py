@@ -100,7 +100,7 @@ def compiled(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
             )
             return fake_package(output)
 
-    monkeypatch.setattr("fastsandbox.kits.KitCompiler", Compiler)
+    monkeypatch.setattr("fastsandbox.kits.cache.KitCompiler", Compiler)
     return calls
 
 

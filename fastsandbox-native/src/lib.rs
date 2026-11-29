@@ -14,11 +14,7 @@
 mod client;
 mod convert;
 mod error;
-mod exec;
 mod kit;
-mod sandbox;
-mod ssh;
-mod stream;
 
 use pyo3::prelude::*;
 
@@ -30,20 +26,20 @@ mod _native {
     use pyo3::prelude::*;
 
     #[pymodule_export]
-    use crate::client::{Client, Daemon, Events, Images, Mcp, Policy, Prompts, Sandboxes};
+    use crate::client::Sandbox;
     #[pymodule_export]
-    use crate::exec::{ExecSession, SessionGuard};
+    use crate::client::exec::{ExecSession, SessionGuard};
+    #[pymodule_export]
+    use crate::client::ssh::SshTunnel;
+    #[pymodule_export]
+    use crate::client::stream::ItemStream;
+    #[pymodule_export]
+    use crate::client::{Client, Daemon, Events, Images, Mcp, Policy, Prompts, Sandboxes};
     #[pymodule_export]
     use crate::kit::{
         KitAgent, KitCompiler, KitForge, KitPackage, check_mixin, mcp_host_server, mcp_mixin,
         parse_descriptor, read_mixin,
     };
-    #[pymodule_export]
-    use crate::sandbox::Sandbox;
-    #[pymodule_export]
-    use crate::ssh::SshTunnel;
-    #[pymodule_export]
-    use crate::stream::ItemStream;
 
     /// Connects to the daemon, checks its health and its API version.
     ///

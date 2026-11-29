@@ -9,7 +9,7 @@ task. It exits with an error when the tests still fail.
 
 The command comes from the documentation of the agent
 (https://code.claude.com/docs/en/headless); it is the `claude` profile of
-`fastsandbox.agents`, whose program and run options come from the kit itself:
+`fastsandbox.framework.agents`, whose program and run options come from the kit itself:
 
     claude --dangerously-skip-permissions -p <prompt> --output-format stream-json --verbose
 

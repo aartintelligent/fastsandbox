@@ -10,23 +10,33 @@ change starts, the development rules, the gates, commits and pull requests), bin
 fastsandbox: the Python package of Docker Sandboxes (`sbx`), the package at the root of the
 repository.
 
-- `fastsandbox/` — the package, at the root:
-  - the client, one module per domain of `docker-sandbox`: `client.py` (`connect`, `Client`,
-    `Creation`), `daemon.py`, `sandboxes.py`, `sandbox.py`, `sessions.py`, `ssh.py`, `images.py`,
-    `events.py`, `policy.py`, `mcp.py`, `prompts.py`, `kits.py`, `streams.py`;
-  - `models/`: Pydantic models mirroring the serde types of the crate, one module per domain
+- `fastsandbox/` — the package, at the root, one subpackage per crate of `docker-sandbox` and one
+  for the framework, which is Python alone:
+  - `client/` — `docker-sandbox`, the client: `client.py` (`connect`, `Client`, `Creation`),
+    then one module per domain of the crate: `daemon.py`, `sandboxes.py`, `sandbox.py`,
+    `sessions.py`, `ssh.py`, `images.py`, `events.py`, `policy.py`, `mcp.py`, `prompts.py`,
+    `streams.py`;
+  - `kits/` — the kits: the packages of `docker-sandbox` (`package.py`) and `docker-sandbox-kit`,
+    one module per concept: `kit.py` (the composition), `forge.py`, `compiler.py`, `cache.py`,
+    `descriptor.py` (the v3 descriptor of a mixin), `mixins.py`, `mcp.py` (the MCP servers of an
+    agent);
+  - `framework/` — FastSandbox, one module per concept: `applications.py` (`FastSandbox`,
+    `run`), `tasks.py`, `params.py` (markers), `dependencies/` (`models.py`, `utils.py`),
+    `context.py`, `network.py`, `agents.py` (profiles of the agents `sbx` knows, `AgentRunner`);
+  - `models/` — Pydantic models mirroring the serde types of the crates, one module per domain
     (field names of the crate, aliases for the daemon's own names, `extra="allow"`); `wire()`
     gives the shape the extension expects;
-  - the framework, one module per concept: `applications.py` (`FastSandbox`, `run`), `tasks.py`,
-    `params.py` (markers), `dependencies/` (`models.py`, `utils.py`), `context.py`,
-    `network.py`, `agents.py` (profiles of the agents `sbx` knows, `AgentRunner`);
-  - `exceptions.py` (built by name from Rust), `types.py`, `utils.py`, `testing.py` (the fake
-    daemon), `cli.py`, `_native.pyi` (stubs of the extension);
-  - `__init__.py` re-exports the public API only (`from .x import Y as Y`).
-- `fastsandbox-native/` — the native extension `fastsandbox._native` (Rust, PyO3), a thin bridge to the
-  crate: one frozen class per handle, every async method an awaitable on the shared tokio runtime
-  of `pyo3-async-runtimes`, payloads in their serde shape (`pythonize`), errors raised as the
-  classes of `fastsandbox.exceptions`. No logic of its own.
+  - `testing/` — the fake daemon (`daemon.py`) and the kits it serves (`kits.py`);
+  - `exceptions.py` (built by name from Rust), `types.py`, `utils.py`, `cli.py`, `_native.pyi`
+    (stubs of the extension);
+  - each `__init__.py` re-exports the public API of its subpackage only (`from .x import Y as
+    Y`), and that of the package re-exports theirs. Within a subpackage a module imports its
+    siblings; across subpackages, it imports the subpackage.
+- `fastsandbox-native/` — the native extension `fastsandbox._native` (Rust, PyO3), a thin bridge to
+  the crates, laid out as the package: `client/` (one module per domain), `kit/`, beside
+  `convert.rs` and `error.rs`. One frozen class per handle, every async method an awaitable on the
+  shared tokio runtime of `pyo3-async-runtimes`, payloads in their serde shape (`pythonize`),
+  errors raised as the classes of `fastsandbox.exceptions`. No logic of its own.
 - `docs/` — the pages of the documentation site, built with Zensical (`zensical.toml`; no
   MkDocs, no `mkdocs.yml`), one directory per section of the `nav` (`overview/`, `get-started/`,
   `agents/`, `framework/`, `client/`, `guides/`, `reference/`, `project/`): their code is included from `docs_src/`
@@ -39,7 +49,8 @@ repository.
   (`shell_exec.py` for `shell-exec`, run with `just example shell-exec`); `common/` holds what
   they share, `common/programs/` the scripts run inside sandboxes (standard library only). They
   create real sandboxes: linted and type-checked in `just ci`, run locally only.
-- `tests/` — one file per behavior against the fake daemon; `tests/live/` against the real one.
+- `tests/` — one file per behavior against the fake daemon, laid out as the package (`client/`,
+  `kits/`, `framework/`, `models/`, `testing/`); `tests/live/` against the real one.
 - `plugins/fastsandbox/` — the Claude Code plugin users install, listed by the marketplace
   `.claude-plugin/marketplace.json`: skills per domain of the library (`fastsandbox`, `client`,
   `tasks`, `agents`, `testing`, `troubleshooting`) with `reference/` files, the user-invoked

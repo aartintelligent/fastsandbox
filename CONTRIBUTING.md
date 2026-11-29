@@ -64,6 +64,12 @@ A change to a Rust file rebuilds the extension on the next `uv run`
   (mypy, strict); `from __future__ import annotations`; ruff formatting at 100
   columns. Helpers shared by modules live in `utils.py` without a leading
   underscore; private ones stay in their module, with one.
+- A module lives in the subpackage of the crate it binds, `client/`
+  (`docker-sandbox`) or `kits/` (`docker-sandbox-kit`), or in `framework/`
+  when it is Python alone; the native extension and the tests are laid out the
+  same way. A subpackage re-exports its public names from its `__init__.py`;
+  within it a module imports its siblings, across subpackages it imports the
+  subpackage.
 - Rust: a `//!` header on every file, `///` on every item (it becomes the
   docstring), full sentences; an `#[allow]` carries its `reason = "…"`.
 - TOML, YAML and the justfile open with an 80-column header comment stating

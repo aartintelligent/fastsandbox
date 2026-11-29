@@ -1,0 +1,92 @@
+"""Mixins written in Python: a descriptor, listed under a reference.
+
+A mixin adds install and startup commands and network rules to a base kit. The crate checks a
+`Mixin` when it is made, by the rules of the forge: an `InvalidKitError` is raised where the mixin
+is written, not when a sandbox is created from it. `Mixin.mcp()` builds, as the crate does, the
+mixin that gives the agent of a sandbox its `McpServer`s.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import TYPE_CHECKING
+
+from pydantic import BaseModel, ConfigDict, model_validator
+
+from .. import _native
+from .descriptor import KitDescriptor
+
+if TYPE_CHECKING:
+    from .mcp import McpServer
+
+__all__ = ["Mixin"]
+
+
+class Mixin(BaseModel):
+    """A mixin written in Python: a descriptor, listed under a reference.
+
+    The crate checks it when it is made, as the forge checks the mixins it reads from their
+    directories: the hosts of its rules, its commands, the fields it names. `Kit.mixins` takes
+    it as it takes a directory; the forge sends it to the daemon as it is, and a kit cache
+    given the `sbx` CLI writes it into a directory for the CLI.
+
+    Attributes:
+        reference: A path, as the CLI lists a local kit, whose last part names the mixin,
+            e.g. `/kits/acme-tools`. The daemon finds the mixin by its image, so the path
+            need not exist.
+        descriptor: What the mixin declares.
+
+    Raises:
+        InvalidKitError: When the forge would refuse the mixin.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    reference: str
+    descriptor: KitDescriptor
+
+    @model_validator(mode="after")
+    def _forgeable(self) -> Mixin:
+        """Checks the mixin as the forge checks it."""
+        _native.check_mixin(self.reference, self.descriptor.model_dump_json())
+        return self
+
+    @property
+    def name(self) -> str:
+        """The name of the mixin, the last part of its reference."""
+        return self.reference.rstrip("/").rsplit("/", 1)[-1]
+
+    @classmethod
+    def read(cls, directory: str | os.PathLike[str]) -> Mixin:
+        """The mixin of `directory`, described by its `spec.yaml` written in JSON.
+
+        It is listed under the canonical path of the directory.
+
+        Raises:
+            InvalidKitError: When the forge would refuse its descriptor.
+            HostFileError: When the directory or its `spec.yaml` cannot be read.
+        """
+        reference, descriptor = _native.read_mixin(os.fspath(directory))
+        return cls(reference=reference, descriptor=KitDescriptor.model_validate_json(descriptor))
+
+    @classmethod
+    def mcp(cls, agent: str, *servers: McpServer) -> Mixin:
+        """The mixin that registers `servers` in the configuration of the agent `agent`.
+
+        Built by the crate. Its install commands register the servers inside the sandbox, as
+        the kit of the agent registers its MCP gateway: `claude mcp add`, as the user `agent`,
+        for `claude`. It allows their hosts. The tokens are not part of it: they are given at
+        creation, in the variables `token_env` of the servers (`McpServer.env()`), so that one
+        package serves sandboxes with tokens of their own. Its reference is
+        `/kits/docker-sandbox-mcp-<agent>`.
+
+        Raises:
+            InvalidKitError: For an agent without an MCP adapter (all but `claude`, `copilot`
+                and `opencode` for now), no server, two servers of the same name, a name or a
+                variable that is not one, or a URL that is not an http or https one or holds a
+                character a shell command cannot carry.
+        """
+        reference, descriptor = _native.mcp_mixin(
+            agent, [(server.name, server.url, server.token_env) for server in servers]
+        )
+        return cls(reference=reference, descriptor=KitDescriptor.model_validate_json(descriptor))

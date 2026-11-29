@@ -22,12 +22,12 @@
 
 ::: fastsandbox.McpServer
 
-::: fastsandbox.mixins.LifecycleCapability
+::: fastsandbox.kits.LifecycleCapability
 
-::: fastsandbox.mixins.LifecycleConfig
+::: fastsandbox.kits.LifecycleConfig
 
-::: fastsandbox.mixins.NetworkCapability
+::: fastsandbox.kits.NetworkCapability
 
-::: fastsandbox.mixins.NetworkConfig
+::: fastsandbox.kits.NetworkConfig
 
-::: fastsandbox.mixins.NetworkRules
+::: fastsandbox.kits.NetworkRules

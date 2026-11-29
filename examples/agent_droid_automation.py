@@ -9,7 +9,7 @@ task. It exits with an error when the tests still fail.
 
 The command comes from the documentation of the agent
 (https://docs.factory.ai/cli/droid-exec/overview); it is the `droid` profile of
-`fastsandbox.agents`, whose program and run options come from the kit itself:
+`fastsandbox.framework.agents`, whose program and run options come from the kit itself:
 
     droid exec --auto high -o stream-json <prompt>
 

@@ -9,7 +9,7 @@ task. It exits with an error when the tests still fail.
 
 The command comes from the documentation of the agent
 (https://docs.docker.com/ai/docker-agent/guides/headless/); it is the
-`docker-agent` profile of `fastsandbox.agents`, whose program and run options
+`docker-agent` profile of `fastsandbox.framework.agents`, whose program and run options
 come from the kit itself:
 
     docker-agent run --yolo --exec <prompt>

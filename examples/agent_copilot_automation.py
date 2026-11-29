@@ -9,7 +9,7 @@ task. It exits with an error when the tests still fail.
 
 The command comes from the documentation of the agent
 (https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/run-cli-programmatically);
-it is the `copilot` profile of `fastsandbox.agents`, whose program and run
+it is the `copilot` profile of `fastsandbox.framework.agents`, whose program and run
 options come from the kit itself:
 
     copilot --yolo -p <prompt> --no-ask-user

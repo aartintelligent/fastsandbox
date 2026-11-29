@@ -6,7 +6,7 @@ environment, load the MCP server of the `-mcp` variant and check it from
 inside the sandbox, and plug the terminal into the agent session, opened with
 what `sbx run` passes from the host (`common.host`).
 
-What each agent can use comes from the library: `fastsandbox.agents` has a
+What each agent can use comes from the library: `fastsandbox.framework.agents` has a
 profile per agent `sbx` knows, with the services and environment variables of
 its credentials. A credential found in the environment is pushed to the
 sandbox as a sandbox-scoped service secret: the proxy of the sandbox injects
@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING
 import common
 import fastsandbox
 from common import host, kit, mcp, terminal
-from fastsandbox.agents import agent_profile
+from fastsandbox.framework.agents import agent_profile
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
