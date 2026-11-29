@@ -49,7 +49,7 @@ from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
+    from collections.abc import AsyncIterator, Awaitable, Iterator, Mapping, Sequence
     from types import TracebackType
 
     from starlette.types import ASGIApp, Receive, Scope, Send
@@ -392,8 +392,10 @@ async def registered(name: str, command: Sequence[str]) -> AsyncIterator[Registr
     registration = await Registration.add(name, command)
     try:
         yield registration
-    finally:
-        await registration.remove()
+    except BaseException as error:
+        await _undone(registration.remove(), error)
+        raise
+    await registration.remove()
 
 
 @contextlib.asynccontextmanager
@@ -408,8 +410,10 @@ async def registered_remote(
     registration = await Registration.add_remote(name, url, headers)
     try:
         yield registration
-    finally:
-        await registration.remove()
+    except BaseException as error:
+        await _undone(registration.remove(), error)
+        raise
+    await registration.remove()
 
 
 def dummy_token() -> str:
@@ -461,8 +465,10 @@ async def stored_secret(server: str, placeholder: str, value: str) -> AsyncItera
     await set_secret(server, placeholder, value)
     try:
         yield
-    finally:
-        await remove_secret(server, placeholder)
+    except BaseException as error:
+        await _undone(remove_secret(server, placeholder), error)
+        raise
+    await remove_secret(server, placeholder)
 
 
 @dataclass(frozen=True)
@@ -599,6 +605,21 @@ class SandboxClient:
             with contextlib.suppress(ValueError):
                 lines.append(json.loads(line))
         return _session(lines)
+
+
+async def _undone(cleanup: Awaitable[object], error: BaseException) -> None:
+    """Undoes what a block did, after `error` ended it, without masking `error`.
+
+    The error of the work comes first, as in the examples of `docker-sandbox`: a cleanup that
+    fails too is noted on it and printed, and `error` goes on as it is, as fastsandbox does on
+    the way out of `client.create()`.
+    """
+    try:
+        await cleanup
+    except Exception as failure:
+        message = f"undoing failed too: {type(failure).__name__}: {failure}"
+        error.add_note(message)
+        print(message, file=sys.stderr)
 
 
 def _session(lines: Sequence[Any]) -> Session:

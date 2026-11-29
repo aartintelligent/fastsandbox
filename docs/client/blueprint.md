@@ -89,7 +89,9 @@ and the key only travels over the socket, to the daemon.
 [`Launch`][fastsandbox.Launch], used as [`client.create()`](sandboxes.md) is:
 awaited, it gives the [`Lease`][fastsandbox.Lease]; as an async context
 manager, it shuts the lease down on the way out, also on an error or a
-cancellation. The steps, those of the crate:
+cancellation, without masking the error of the block, as
+[`client.create()`](sandboxes.md#creating-a-sandbox) does: a removal that
+fails too is noted on it and logged. The steps, those of the crate:
 
 1. check the spec and the values of its keys;
 2. forge its kit in memory, or take it from a [`KitCache`](kits.md#the-kit-cache)

@@ -25,6 +25,7 @@ import asyncio
 import contextlib
 import functools
 import inspect
+import logging
 import re
 import sys
 from typing import TYPE_CHECKING, Any, get_type_hints, overload
@@ -34,7 +35,7 @@ from pydantic import TypeAdapter
 from ..client import Client, connect
 from ..exceptions import SandboxTimeoutError, TaskError
 from ..kits import Agent, Kit, KitCache, KitPackage, McpServer
-from ..utils import PerLoop, as_coroutine, parse_timeout, unique_name
+from ..utils import PerLoop, as_coroutine, clean_up, parse_timeout, unique_name
 from .agents import AgentRunner, coding_agent
 from .context import Context
 from .dependencies.utils import get_input_model, get_parameters, inject
@@ -403,6 +404,7 @@ class FastSandbox:
         else:
             launch = prepared.spec.launch(client, name, prepared.keys, cache=client.kits)
         lease = await launch
+        error: BaseException | None = None
         try:
             report_withheld(task, lease.sandbox, lease.report.withheld)
             await upload(lease.sandbox, prepared.uploads)
@@ -423,13 +425,24 @@ class FastSandbox:
                 on_progress,
             )
             return await self._call(task, context, values)
+        except BaseException as raised:
+            error = raised
+            raise
         finally:
             if task.keep:
                 _, session = lease.detach()
                 session.release()
             else:
-                with contextlib.suppress(Exception):
-                    await lease.shutdown()
+                # The error of the run goes on as it is, and the result of a run that ended well
+                # is kept: a removal that fails is noted on the error and logged on the logger
+                # of the task, so that the sandbox it may leave is known.
+                await clean_up(
+                    lease.shutdown(),
+                    error,
+                    f"the removal of sandbox {lease.sandbox.name} (id {lease.created.id})",
+                    logger=logging.getLogger(f"fastsandbox.task.{task.name}"),
+                    raise_after_success=False,
+                )
 
     async def _call(self, task: Task, context: Context, values: dict[str, Any]) -> Any:
         """Resolves the injected parameters and calls the task function."""

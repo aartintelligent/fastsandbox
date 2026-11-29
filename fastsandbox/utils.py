@@ -1,8 +1,9 @@
-"""Helpers shared by the client and the framework: durations, names, awaitables, loops."""
+"""Helpers shared by the client and the framework: durations, names, awaitables, loops, cleanups."""
 
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 import secrets
 from datetime import timedelta
@@ -13,7 +14,18 @@ from pydantic import SecretStr
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-__all__ = ["PerLoop", "as_coroutine", "parse_timeout", "secret_value", "unique_name"]
+__all__ = [
+    "LOGGER",
+    "PerLoop",
+    "as_coroutine",
+    "clean_up",
+    "parse_timeout",
+    "secret_value",
+    "unique_name",
+]
+
+LOGGER = logging.getLogger("fastsandbox")
+"""The logger of the library: a cleanup that failed after an error is reported on it."""
 
 
 _DURATION = re.compile(r"(\d+(?:\.\d+)?)\s*(ms|s|m|h|d)")
@@ -87,3 +99,31 @@ def secret_value(value: str | SecretStr) -> str:
     the boundary of the extension, which keeps it and never gives it back.
     """
     return value.get_secret_value() if isinstance(value, SecretStr) else value
+
+
+async def clean_up(
+    cleanup: Awaitable[object],
+    error: BaseException | None,
+    what: str,
+    *,
+    logger: logging.Logger = LOGGER,
+    raise_after_success: bool = True,
+) -> None:
+    """Awaits `cleanup` on the way out of a block, without ever masking the error of the block.
+
+    When the block raised `error`, an error, a cancellation or Ctrl-C, a failure of the cleanup is
+    noted on it (`BaseException.add_note`) and logged as a warning on `logger`, and `error` goes
+    on as it is, its type kept for the handlers around the block. When the block ended well, the
+    failure is raised, unless `raise_after_success` is false, which logs it instead: the program
+    is to know that what the cleanup removes may stay. `what` names what the cleanup does, e.g.
+    `the deletion of sandbox job-1`. A cleanup that is itself cancelled is not caught.
+    """
+    try:
+        await cleanup
+    except Exception as failure:
+        if error is None and raise_after_success:
+            raise
+        message = f"{what} failed: {type(failure).__name__}: {failure}"
+        if error is not None:
+            error.add_note(message)
+        logger.warning("%s", message)

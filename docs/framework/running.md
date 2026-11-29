@@ -58,7 +58,11 @@ A program that runs many tasks also starts the application once, with
 ## Errors
 
 The sandbox of a run is deleted whatever happens, unless the task keeps it
-(`keep=True`). The errors a run raises are:
+(`keep=True`). A removal that fails never hides what the run did: the error of
+a run that failed goes on, the failed removal noted on it, and the result of a
+run that ended well is returned; either way the removal is logged as a warning
+on the logger of the task, `fastsandbox.task.<name>`, with the name and the
+identifier of the sandbox that may stay. The errors a run raises are:
 
 | Error | When |
 |---|---|

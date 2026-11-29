@@ -35,7 +35,9 @@ if __name__ == "__main__":
   `async with sandbox.running():`; outside a block, `ensure_running()` returns
   a `Session` to `release()`.
 - **`async with client.create(...) as sandbox:` deletes the sandbox on exit**,
-  also on an error or a cancellation. An awaited creation
+  also on an error or a cancellation, without masking the error of the block:
+  a deletion that fails too is noted on it (`__notes__`) and logged on the
+  `fastsandbox` logger; after a block that ended well it raises. An awaited creation
   (`sandbox = await client.create(...)`) stays until the program deletes it:
   `await sandbox.force_delete()`.
 - **Commands:** a string runs with `sh -c`, a list is the argument vector. A

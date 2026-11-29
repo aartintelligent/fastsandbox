@@ -26,7 +26,7 @@ crate):
 | `with_env(key, value)`, `with_cpus(n)`, `with_memory("4g")`, `keep_on_failure()` | variables in clear, resources, keep a failed sandbox |
 | `await check(client)` | the rules of a launch and the kit policy of the daemon, nothing pulled: `InvalidSpecError` names the rule and the field (mounts without a workspace among them); `InvalidKitError` for a mixin or MCP server the forge does not take (an agent without an MCP adapter), `KitForgeError` for a kit it refuses |
 | `check_keys(keys)` | a value for every key that is not optional, none for a variable no key reads |
-| `launch(client, name=None, keys=None, *, cache=None) -> Launch` | awaited, gives the `Lease`; `async with` shuts it down on exit; a unique name by default; `cache=` a `KitCache`, so the sandboxes of a job forge the kit once |
+| `launch(client, name=None, keys=None, *, cache=None) -> Launch` | awaited, gives the `Lease`; `async with` shuts it down on exit, a failed removal noted on the error of the block and logged, never masking it; a unique name by default; `cache=` a `KitCache`, so the sandboxes of a job forge the kit once |
 | `launch_package(client, name=None, keys=None, *, package) -> Launch` | the same, on a `KitPackage` the program holds (in memory or not); the spec names no base kit, `SandboxSpec()`, else `InvalidSpecError` |
 | `to_json()`, `SandboxSpec.from_json(form)` | the JSON form of the crate, an unknown field refused |
 
