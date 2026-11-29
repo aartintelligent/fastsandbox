@@ -38,8 +38,8 @@ mod _native {
     use crate::client::stream::ItemStream;
     #[pymodule_export]
     use crate::client::{
-        Client, Daemon, Events, Images, Mcp, Policy, Prompts, ProxiedKey, Sandboxes,
-        request_for_agent,
+        Client, Daemon, Events, Images, Mcp, Policy, Prompts, ProxiedKey, Sandboxes, host_pattern,
+        parse_create_line, request_for_agent,
     };
     #[pymodule_export]
     use crate::kit::{

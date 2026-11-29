@@ -15,9 +15,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from .. import _native
+from ..utils import secret_value
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+
+    from pydantic import SecretStr
 
     from ..kits import KitPackage
 
@@ -32,18 +35,21 @@ class ProxiedKey:
     does with a key. Its value is never read back.
     """
 
-    def __init__(self, env: str, hosts: Iterable[str], value: str) -> None:
+    def __init__(self, env: str, hosts: Iterable[str], value: str | SecretStr) -> None:
         """The key `value`, read by the agent from the variable `env`, for `hosts`.
 
-        Its placeholder is generated, the prefix of the placeholders of the crate.
+        Its placeholder is generated, the prefix of the placeholders of the crate. `value` may be
+        a `pydantic.SecretStr`, passed on without being exposed in between.
 
         Raises:
             InvalidRequestError: For a variable that is not one, or no host.
         """
-        self._native = _native.ProxiedKey(env, list(hosts), value)
+        self._native = _native.ProxiedKey(env, list(hosts), secret_value(value))
 
     @classmethod
-    def for_service(cls, package: KitPackage, service: str, env: str, value: str) -> ProxiedKey:
+    def for_service(
+        cls, package: KitPackage, service: str, env: str, value: str | SecretStr
+    ) -> ProxiedKey:
         """The key of the service `service`, for the hosts the kits of `package` inject it into.
 
         For `anthropic` and the `claude` kit, `api.anthropic.com`.
@@ -53,7 +59,9 @@ class ProxiedKey:
                 variable that is not one.
         """
         key = cls.__new__(cls)
-        key._native = _native.ProxiedKey.for_service(package.native, service, env, value)
+        key._native = _native.ProxiedKey.for_service(
+            package.native, service, env, secret_value(value)
+        )
         return key
 
     @property

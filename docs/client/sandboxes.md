@@ -145,7 +145,12 @@ and streams what the daemon does. Each item is a
 ([`CreateProgress`][fastsandbox.models.CreateProgress]), then the result
 ([`CreateResult`][fastsandbox.models.CreateResult]) or the failure
 ([`CreateFailure`][fastsandbox.models.CreateFailure]). A failure is an item of
-the stream, not an exception: the daemon answers it with HTTP 200.
+the stream, not an exception: the daemon answers it with HTTP 200. A program
+that relays the stream of the daemon itself reads its lines with
+[`parse_create_event(line)`][fastsandbox.models.parse_create_event], as the
+collection does: `None` for a blank line,
+[`ProtocolError`][fastsandbox.exceptions.ProtocolError] for a line that is not
+JSON.
 
 ```python title="docs_src/client/create_stream.py" hl_lines="9 10 12"
 --8<-- "docs_src/client/create_stream.py"

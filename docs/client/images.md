@@ -42,7 +42,10 @@ An image moves between daemons as an archive, in the `docker save` format:
 
 - [`export(reference)`][fastsandbox.Images.export] gives the archive as bytes
   ([`NotFoundError`][fastsandbox.exceptions.NotFoundError] for an unknown
-  image);
+  image), held in memory whole, and
+  [`export_stream(reference)`][fastsandbox.Images.export_stream] by chunks, as
+  the daemon sends them, for an archive of hundreds of megabytes that a
+  program writes to a file as it comes;
 - [`load(archive)`][fastsandbox.Images.load] loads one from bytes, and
   [`load_file(path)`][fastsandbox.Images.load_file] from a file of the host;
 - [`remove(reference)`][fastsandbox.Images.remove] removes an image.
@@ -51,8 +54,9 @@ A template saved from a sandbox (see [Templates](sandboxes.md#templates))
 goes to another host this way:
 
 ```python
-archive = await client.images.export("my-snapshot:v1")
-Path("my-snapshot.tar").write_bytes(archive)
+with open("my-snapshot.tar", "wb") as file:
+    async for chunk in await client.images.export_stream("my-snapshot:v1"):
+        file.write(chunk)
 # On the other host:
 await other.images.load_file("my-snapshot.tar")
 ```

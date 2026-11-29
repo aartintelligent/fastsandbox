@@ -93,6 +93,9 @@ only), `labels`, `credential_sources`.
 from a `CreateRequest` and streams `CreateProgress(message)`, then
 `CreateResult(created)` or `CreateFailure(message)` (a failure is an item, not
 an exception), or `CreateUnknown(raw)` for a line the library does not know.
+`parse_create_event(line) -> CreateEvent | None` (`fastsandbox.models`) reads
+one raw line of that stream, for a program that relays it: `None` for a blank
+line, `ProtocolError` for one that is not JSON.
 `await client.sandboxes.create(request) -> Created` waits for the result
 instead. Both create from images already on the daemon: call
 `await package.load_images(client)` first (`client.create()` does it for you).

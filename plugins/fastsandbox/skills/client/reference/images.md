@@ -15,7 +15,8 @@ templates saved from sandboxes. `client.images` is an `Images` handle.
 | `await local_metadata(reference) -> LocalImageMetadata` | `local_snapshot`; an unknown image gives the defaults, not an error |
 | `await pull(reference)` | pulls and waits; `ApiError` when the registry refuses (e.g. 403 `registry_access_denied`), `OperationFailedError` for a failure reported during the pull |
 | `await pull_stream(reference) -> Stream[PullProgress]` | pulls, streaming `PullProgress`: `status`, layer `id`, `progress_detail` (`current`, `total`), `error` (always the last line of a failed pull) |
-| `await export(reference) -> bytes` | the image as a `docker save` archive; `NotFoundError` when unknown |
+| `await export(reference) -> bytes` | the image as a `docker save` archive, whole in memory; `NotFoundError` when unknown |
+| `await export_stream(reference) -> Stream[bytes]` | the same archive by chunks, to write to a file as they come (`async for chunk in await images.export_stream(ref)`); `aclose()` stops early |
 | `await load(archive: bytes)` | loads an archive |
 | `await load_file(path)` | loads an archive from a host file |
 | `await remove(reference)` | removes the image |

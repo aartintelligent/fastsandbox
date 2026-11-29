@@ -22,6 +22,10 @@ Creation requests, their progress and result, the state of a sandbox, mounts and
     options:
       heading_level: 3
 
+::: fastsandbox.models.parse_create_event
+    options:
+      heading_level: 3
+
 ::: fastsandbox.models.CreateProgress
     options:
       heading_level: 3
@@ -195,6 +199,10 @@ Rules, checks and the activity log of the network policy.
       heading_level: 3
 
 ::: fastsandbox.models.RuleChange
+    options:
+      heading_level: 3
+
+::: fastsandbox.models.HostPattern
     options:
       heading_level: 3
 

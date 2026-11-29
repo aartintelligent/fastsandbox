@@ -27,10 +27,10 @@ pub(crate) use self::events::Events;
 pub(crate) use self::images::Images;
 pub(crate) use self::keys::ProxiedKey;
 pub(crate) use self::mcp::Mcp;
-pub(crate) use self::policy::Policy;
+pub(crate) use self::policy::{Policy, host_pattern};
 pub(crate) use self::prompts::Prompts;
 pub(crate) use self::sandbox::Sandbox;
-pub(crate) use self::sandboxes::{Sandboxes, request_for_agent};
+pub(crate) use self::sandboxes::{Sandboxes, parse_create_line, request_for_agent};
 
 use std::path::PathBuf;
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, TypeAdapter
 
 from .. import _native
 from ._base import Model
@@ -33,6 +33,7 @@ __all__ = [
     "SwapOutcome",
     "SwapRequest",
     "Workspace",
+    "parse_create_event",
 ]
 
 
@@ -342,6 +343,28 @@ CreateEvent = Annotated[
     CreateProgress | CreateResult | CreateFailure | CreateUnknown, Field(discriminator="type")
 ]
 """An item of the progress stream of a creation."""
+
+_CREATE_EVENT: TypeAdapter[CreateEvent] = TypeAdapter(CreateEvent)
+
+
+def parse_create_event(line: str) -> CreateEvent | None:
+    """The creation event of one line of the stream of a creation, or `None` for a blank line.
+
+    The daemon streams a creation as JSON lines: progress, then the result or the failure. A
+    program that relays the stream of the daemon itself reads its lines with this function, as
+    `Sandboxes.create_stream` does; a failure is a line, the daemon answering HTTP 200.
+
+    Example:
+        >>> event = parse_create_event('{"error": "image is not cached locally"}')
+        >>> (event.type, event.message)
+        ('error', 'image is not cached locally')
+
+    Raises:
+        ProtocolError: For a line that is not JSON, or a `result` line that describes no
+            sandbox.
+    """
+    item = _native.parse_create_line(line)
+    return _CREATE_EVENT.validate_python(item) if item is not None else None
 
 
 class SavedImage(Model):

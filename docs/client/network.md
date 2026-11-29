@@ -82,6 +82,23 @@ that a rule stored otherwise can still go. The rules of a
 [task](../framework/network.md), are checked the same way, and raise
 [`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError].
 
+A program that takes hosts from its users checks them before it writes a rule,
+with the same check: [`HostPattern(text)`][fastsandbox.models.HostPattern] is
+the text itself, a `str` that goes wherever a host does, and raises
+[`InvalidHostPatternError`][fastsandbox.exceptions.InvalidHostPatternError], a
+`ValueError` whose `pattern` and `reason` say what is wrong, without the
+daemon.
+
+```python
+from fastsandbox import InvalidHostPatternError
+from fastsandbox.models import HostPattern
+
+try:
+    host = HostPattern(user_input)
+except InvalidHostPatternError as error:
+    print(f"{error.pattern}: {error.reason}")  # "https://…: a host, not a URL: leave the scheme out"
+```
+
 The daemon answers a batch of changes with HTTP 200 and reports the changes
 that failed inside it:
 [`apply(*changes)`][fastsandbox.Policy.apply] returns a result per change,

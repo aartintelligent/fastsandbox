@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from pydantic import SecretStr
 
 import fastsandbox
 from fastsandbox import KitForge, ProxiedKey
@@ -50,3 +51,21 @@ async def test_a_sandbox_is_given_the_placeholder_then_the_key(
             "a dummy key",
         )
         assert secret["targets"] == ["api.acme.example"]
+
+
+async def test_a_key_held_as_a_secret_string_is_passed_on_as_it_is(
+    client: fastsandbox.Client, daemon: FakeDaemon, package: fastsandbox.KitPackage
+) -> None:
+    held = SecretStr("a dummy key")
+    key = ProxiedKey("ACME_TOKEN", ["api.acme.example"], held)
+    request = package.request("job-1").with_proxied_key(key)
+    async with client.create(kit=package, request=request) as sandbox:
+        await sandbox.push_proxied_keys(key)
+    [secret] = daemon.requests_to("POST", "/sandbox/{name}/credentials")[-1].json()[
+        "custom_secrets"
+    ]
+    assert secret["value"] == "a dummy key"
+    claude = await KitForge(client).forge("claude")
+    assert ProxiedKey.for_service(claude, "anthropic", "ANTHROPIC_API_KEY", held).hosts == [
+        "api.anthropic.com"
+    ]

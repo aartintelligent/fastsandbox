@@ -27,6 +27,25 @@ pub(crate) fn to_py(err: Error) -> PyErr {
     Python::attach(|py| build(py, &err).unwrap_or_else(|failure| failure))
 }
 
+/// Converts a host a network rule cannot name into
+/// `InvalidHostPatternError`, with the text given and why it names no host.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the signature of the `map_err` callbacks it is used as"
+)]
+pub(crate) fn host_pattern_to_py(err: docker_sandbox::policy::InvalidHostPattern) -> PyErr {
+    Python::attach(|py| {
+        let details = PyDict::new(py);
+        let instance = details
+            .set_item("pattern", &err.pattern)
+            .and_then(|()| details.set_item("reason", err.reason))
+            .and_then(|()| py.import(ERRORS_MODULE))
+            .and_then(|module| module.getattr("InvalidHostPatternError"))
+            .and_then(|class| class.call((err.to_string(),), Some(&details)));
+        instance.map_or_else(|failure| failure, PyErr::from_value)
+    })
+}
+
 /// Converts an error of `docker-sandbox-kit` into the matching Python
 /// exception: an error of the client as [`to_py`] does, a failed compilation
 /// as `KitCompileError`, a refused kit as `InvalidKitError` and a refused

@@ -106,5 +106,8 @@ if __name__ == "__main__":
   a `SandboxSpec` (`with_network_allow`, `with_network_deny`) or a `Mixin`.
 - A host is a host pattern (`example.com`, `*.example.com`, `example.com:443`,
   a CIDR prefix): a URL or a host with a path raises `InvalidRequestError`
-  before anything is sent (`InvalidSpecError` in a spec).
+  before anything is sent (`InvalidSpecError` in a spec). To check a host
+  given by a user first, `HostPattern(text)` (`fastsandbox.models`), a `str`,
+  raises `InvalidHostPatternError` (`ValueError`, with `pattern` and `reason`)
+  without the daemon.
 - For the rules of a FastSandbox task, use `Network` (load the tasks skill).

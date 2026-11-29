@@ -6,7 +6,7 @@ Every error of the daemon, the library and the framework derives from
 `SandboxError`, in `fastsandbox.exceptions`. The most used are also exported
 by `fastsandbox`: `SandboxError`, `ApiError`, `NotFoundError`, `ConflictError`,
 `DaemonUnavailableError`, `SandboxTimeoutError`, `CommandFailedError`,
-`InvalidSpecError`, `LaunchError`, `TaskError`. The extension builds them by class name, so they are caught
+`InvalidSpecError`, `InvalidHostPatternError`, `LaunchError`, `TaskError`. The extension builds them by class name, so they are caught
 without importing it.
 
 ## API
@@ -27,6 +27,7 @@ and `transient` (whether the same call may succeed later).
 | `ProtocolError` | `SandboxError` | an answer could not be decoded | |
 | `UnsupportedVersionError` | `SandboxError` | daemon API outside `SUPPORTED_API` with `version_policy="strict"` | `found`, `supported` |
 | `InvalidRequestError` | `SandboxError`, `ValueError` | a request rejected before being sent: a host that is no host pattern, a `ProxiedKey` without a host | |
+| `InvalidHostPatternError` | `SandboxError`, `ValueError` | `HostPattern(text)` refused a text that names no host (`pattern`, `reason`) | |
 | `HostFileError` | `SandboxError`, `OSError` | a host file or directory cannot be accessed, the `spec.yaml` of a mixin directory among them | `path` |
 | `ArchiveError` | `SandboxError` | a tar archive cannot be built or extracted | |
 | `CommandFailedError` | `SandboxError` | a checked command exited non-zero | `exit_code`, `stdout`, `stderr` |

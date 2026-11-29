@@ -15,7 +15,8 @@ requests to their hosts. Inside, the sandbox only sees placeholders.
 | `await sandbox.remove_service_secret(service) -> CredentialsOutcome` | takes it back, as `sbx secret rm` |
 | `await sandbox.push_proxied_keys(*keys: ProxiedKey) -> CredentialsOutcome` | gives the proxy keys of the program's own, set as placeholders at creation (`CreateRequest.with_proxied_key(key)`); replaces the custom secrets |
 
-`ProxiedKey(env, hosts, value)` or `ProxiedKey.for_service(package, service, env, value)`
+`ProxiedKey(env, hosts, value)` or `ProxiedKey.for_service(package, service, env, value)`,
+`value` text or a `SecretStr` (as for the `Keys` of a spec)
 (the hosts the kits of `package` declare for `service`; `InvalidRequestError` when none
 does): its `placeholder`, `sbx-cs-…`, goes in the variable `env`; its value never comes
 back to Python. Unlike a service credential, it does not depend on the daemon authorizing
@@ -27,10 +28,11 @@ names the services whose credential no kit of the sandbox is authorized, for whi
 the proxy injects nothing, a value just pushed included. `Created.withheld`, from the
 creation, says the same for the credentials the kits declare.
 
-`CustomSecret.new(targets: list[str], sentinel: str, value: str,
+`CustomSecret.new(targets: list[str], sentinel: str, value: str | SecretStr,
 env_name: str | None = None)`: the proxy replaces the placeholder `sentinel`
 with `value` in requests to `targets` only. `value` is a Pydantic
-`SecretStr`: masked in logs, `repr()` and JSON dumps.
+`SecretStr`, kept as it is when given one: masked in logs, `repr()` and JSON
+dumps.
 
 `CredentialsUpdate` (immutable builders, each returns a new update):
 

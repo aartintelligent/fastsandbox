@@ -21,6 +21,7 @@ __all__ = [
     "ConflictError",
     "DaemonUnavailableError",
     "HostFileError",
+    "InvalidHostPatternError",
     "InvalidInputError",
     "InvalidKitError",
     "InvalidRequestError",
@@ -139,6 +140,18 @@ class UnsupportedVersionError(SandboxError):
 
 class InvalidRequestError(SandboxError, ValueError):
     """A request was rejected before being sent."""
+
+
+class InvalidHostPatternError(SandboxError, ValueError):
+    """A text names no host a network rule can name (`HostPattern`).
+
+    Attributes:
+        pattern: The text that was given.
+        reason: Why it names no host, e.g. `a host, not a URL: leave the scheme out`.
+    """
+
+    pattern: str | None = None
+    reason: str | None = None
 
 
 class HostFileError(SandboxError, OSError):

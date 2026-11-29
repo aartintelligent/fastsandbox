@@ -34,6 +34,7 @@ from .exceptions import ApiError as ApiError
 from .exceptions import CommandFailedError as CommandFailedError
 from .exceptions import ConflictError as ConflictError
 from .exceptions import DaemonUnavailableError as DaemonUnavailableError
+from .exceptions import InvalidHostPatternError as InvalidHostPatternError
 from .exceptions import InvalidSpecError as InvalidSpecError
 from .exceptions import LaunchError as LaunchError
 from .exceptions import NotFoundError as NotFoundError
