@@ -134,7 +134,9 @@ async def test_a_task_mounts_host_paths_only_beside_a_workspace(
         return (await sandbox.inspect()).workspace
 
     real = str(await asyncio.to_thread(tmp_path.resolve))
-    with pytest.raises(TaskError, match="without a WorkspaceDir"):
+    # The spec of the run is refused before anything is forged or created, as the daemon
+    # would refuse the creation.
+    with pytest.raises(InvalidSpecError, match="further mounts need a workspace"):
         await app.run("read", data=tmp_path)
-    assert not daemon.sandboxes
+    assert daemon.requests_to("POST", "/sandbox") == []
     assert await app.run("report", data=tmp_path, out=tmp_path) == real

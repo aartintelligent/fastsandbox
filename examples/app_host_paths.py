@@ -300,8 +300,9 @@ async def mount_read_only(run: Path) -> None:
     # reads it as it is on the host, without a copy, and cannot change it. Without `target`, a
     # mount sits at its own absolute path; without `read_only=True`, its changes reach the host.
     # The daemon mounts further directories only beside a workspace: a task with a `Mounted`
-    # input and no `WorkspaceDir` is refused with a `TaskError` before any sandbox exists, so
-    # this one takes a workspace too, where it writes its summary.
+    # input and no `WorkspaceDir` is refused with an `InvalidSpecError` (the `mounts` rule of
+    # the spec of its sandbox) before any sandbox exists, so this one takes a workspace too,
+    # where it writes its summary.
     report = run / "report"
     summary: DataSummary = await app.run("summarize_data", data=run / "data", report=report)
     print(f"step 3: the data has {summary.rows} rows, of mean {summary.total / summary.rows:g}")

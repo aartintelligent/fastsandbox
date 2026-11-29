@@ -176,6 +176,17 @@ impl SandboxSpec {
         self.with(docker_sandbox_blueprint::SandboxSpec::with_agent_keys)
     }
 
+    /// Gives the sandbox every API key `agent` takes, as its profile says,
+    /// each optional, whatever the base kit of the spec.
+    ///
+    /// # Errors
+    ///
+    /// Raises `InvalidKitError` for an agent `sbx` does not know.
+    fn with_keys_of(&self, agent: &str) -> PyResult<Self> {
+        let agent: Agent = agent.parse().map_err(kit_to_py)?;
+        Ok(self.with(|spec| spec.with_keys_of(agent)))
+    }
+
     /// Registers in the agent the MCP server `description`.
     ///
     /// # Errors

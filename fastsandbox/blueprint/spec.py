@@ -178,9 +178,21 @@ class SandboxSpec:
         An optional key of its service for each variable the agent reads it from, so that
         whichever the program has goes to the proxy and the others are left out;
         `Keys.from_env()` then reads their values. Nothing for a published base kit or a
-        package, whose agent is known once its kit is forged.
+        package, whose agent is known once its kit is forged: give it to `with_keys_of`.
         """
         return SandboxSpec(self._native.with_agent_keys())
+
+    def with_keys_of(self, agent: Agent | str) -> SandboxSpec:
+        """Gives the sandbox every API key `agent` takes, as its profile says (`Agent.keys`).
+
+        As `with_agent_keys`, whatever the base kit of the spec: a published kit or a package
+        the program knows to be of that agent. A variable the spec already gives a key keeps
+        it. The variables the agent reads in clear (`Agent.forwarded_env`) stay out.
+
+        Raises:
+            InvalidKitError: For an agent `sbx` does not know.
+        """
+        return SandboxSpec(self._native.with_keys_of(str(agent)))
 
     def with_mcp(self, server: McpServer) -> SandboxSpec:
         """Registers the MCP server `server` in the agent, for claude, copilot or opencode.

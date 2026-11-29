@@ -21,7 +21,7 @@ crate):
 | `with_workspace(dir)`, `with_cloned_workspace(repo)`, `with_mount(Workspace(...))` | host paths, absolute; mounts only beside a workspace |
 | `with_network_allow(*hosts)`, `with_network_deny(*hosts)` | host patterns, in a generated mixin, from the creation |
 | `with_http_allow(hosts, methods, path="/**")`, `with_http_deny(...)` | HTTP rules, applied once the sandbox runs |
-| `with_key(KeySpec)`, `with_agent_keys()` | API keys written by the proxy; the keys of the agent's profile, each optional |
+| `with_key(KeySpec)`, `with_agent_keys()`, `with_keys_of(agent)` | API keys written by the proxy; the keys of the agent's profile, each optional (`with_keys_of` for a base kit or a package whose agent the spec does not name) |
 | `with_mcp(McpServer)` | an MCP server of claude, copilot or opencode; a token drawn per launch |
 | `with_env(key, value)`, `with_cpus(n)`, `with_memory("4g")`, `keep_on_failure()` | variables in clear, resources, keep a failed sandbox |
 | `await check(client)` | the rules of a launch and the kit policy of the daemon, nothing pulled: `InvalidSpecError` names the rule and the field (mounts without a workspace among them); `InvalidKitError` for a mixin or MCP server the forge does not take (an agent without an MCP adapter), `KitForgeError` for a kit it refuses |

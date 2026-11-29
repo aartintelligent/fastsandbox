@@ -17,7 +17,7 @@ directory; the marker says what happens to it.
 - At most one `WorkspaceDir` per task: a run with two raises `TaskError`.
 - **`Mounted` needs a `WorkspaceDir` beside it**: the daemon mounts further
   directories only beside a workspace, so a run with a `Mounted` input and no
-  workspace raises `TaskError` before any sandbox exists. Give the task a
+  workspace raises `InvalidSpecError` (`mounts`) before any sandbox exists. Give the task a
   workspace for its output, or copy the data in with `Uploaded`.
 - Paths are expanded (`~`) and resolved to absolute host paths before they are
   mounted or copied; the parameter keeps the value the caller gave.

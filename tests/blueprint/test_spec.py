@@ -94,6 +94,20 @@ def test_the_keys_of_an_agent_are_those_of_its_profile() -> None:
     assert "keys" not in SandboxSpec.base("docker.io/acme/kit:1").with_agent_keys().to_json()
 
 
+def test_the_keys_of_an_agent_whatever_the_base_kit() -> None:
+    claude = {"env": "ANTHROPIC_API_KEY", "service": "anthropic", "optional": True}
+    # A published base kit or a package names no agent: the program gives it.
+    assert "keys" not in SandboxSpec.package("/srv/kits/claude").with_agent_keys().to_json()
+    spec = SandboxSpec.package("/srv/kits/claude").with_keys_of(Agent.CLAUDE)
+    assert spec.to_json()["keys"] == [claude]
+    # A variable the spec already gives a key keeps it.
+    mine = KeySpec.for_service("ANTHROPIC_API_KEY", "anthropic")
+    spec = SandboxSpec.base("docker.io/sbx/claude:latest").with_key(mine).with_keys_of("claude")
+    assert spec.to_json()["keys"] == [mine.to_json()]
+    with pytest.raises(InvalidKitError, match="not an agent sbx knows"):
+        SandboxSpec.base("docker.io/sbx/shell:latest").with_keys_of("acme")
+
+
 def test_a_key_has_the_json_form_of_the_crate() -> None:
     key = KeySpec.for_hosts("ACME_TOKEN", ["api.acme.example"]).optional()
     assert key.to_json() == {"env": "ACME_TOKEN", "hosts": ["api.acme.example"], "optional": True}
