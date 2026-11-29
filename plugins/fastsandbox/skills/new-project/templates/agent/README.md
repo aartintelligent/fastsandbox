@@ -8,9 +8,10 @@ Coding agents at work in throw-away sandboxes of
 
 - Docker Sandboxes, installed and running for your user: `sbx version` answers.
 - Python 3.12 or newer and [uv](https://docs.astral.sh/uv/).
-- The API key of the agent in the environment: `ANTHROPIC_API_KEY` for Claude
-  Code. It goes to the proxy of the sandbox of each run only; the sandbox holds
-  a placeholder.
+- A credential for the agent. For Claude Code, a Claude subscription signed in
+  under `sbx` (`sbx run claude`, then `/login`) needs no key; otherwise
+  `ANTHROPIC_API_KEY` in the environment. A key goes to the proxy of the
+  sandbox of each run only; the sandbox holds a placeholder.
 
 ## Run
 
