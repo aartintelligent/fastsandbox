@@ -34,8 +34,9 @@ user, creates the sandboxes it needs and deletes them when it ends: run them
 as the user owning the daemon. Kits come from the
 [kit cache](../client/kits.md#the-kit-cache) of the client
 (`client.package`), which forges them without the `sbx` CLI. The CLI is
-needed by `shell-kits`, `kit-cache --compile`, the MCP examples and the `-mcp`
-variants, which register MCP servers with it; a terminal by
+needed by `shell-kits`, `kit-cache --compile`, `agent-kit-args`, which
+compiles its kit with it, the MCP examples and the `-mcp` variants, which
+register MCP servers with it; a terminal by
 `shell-interactive` and the interactive agents; a credential by the agents run
 unattended. What an example writes on the host stays under
 `examples/target/`, which Git ignores. The

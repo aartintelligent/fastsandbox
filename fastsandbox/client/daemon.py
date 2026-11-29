@@ -27,7 +27,7 @@ class Daemon:
         return Health.model_validate(await self._native.health())
 
     async def info(self) -> DaemonInfo:
-        """Version and build information."""
+        """The path of the API socket the daemon serves; its version is in `health()`."""
         return DaemonInfo.model_validate(await self._native.info())
 
     async def settings(self) -> list[Setting]:

@@ -3,8 +3,10 @@
 Every error of the daemon, of the library and of the framework derives from
 [`SandboxError`][fastsandbox.exceptions.SandboxError], with one class per kind
 of failure and typed attributes, so that a program tells them apart without
-reading messages. This page covers the hierarchy, the attributes, and which
-errors are worth a retry.
+reading messages; a misuse of the API raises a built-in exception instead (see
+[Outside the hierarchy](#outside-the-hierarchy)). This page covers the
+hierarchy, the attributes, which errors are worth a retry, and the errors of a
+block whose cleanup fails.
 
 ```python title="docs_src/client/errors.py" hl_lines="9 15"
 --8<-- "docs_src/client/errors.py"
@@ -32,11 +34,11 @@ working.
 | [`NotFoundError`][fastsandbox.exceptions.NotFoundError] | 404: the sandbox, image, rule or execution does not exist | as `ApiError` |
 | [`ConflictError`][fastsandbox.exceptions.ConflictError] | 409: the request conflicts with the current state, a name in use or a stopped sandbox | as `ApiError` |
 | [`InvalidInputError`][fastsandbox.exceptions.InvalidInputError] | 400: the daemon rejected the request as invalid | as `ApiError` |
-| [`OperationFailedError`][fastsandbox.exceptions.OperationFailedError] | the daemon reported a failure inside a successful answer: a rule change, an image pull | |
+| [`OperationFailedError`][fastsandbox.exceptions.OperationFailedError] | the daemon reported a failure inside a successful answer: a rule change, an image pull, a creation (an `error` line, such as `image is not cached locally` with `PullPolicy.NEVER`) | |
 | [`ProtocolError`][fastsandbox.exceptions.ProtocolError] | an answer of the daemon could not be decoded | |
 | [`UnsupportedVersionError`][fastsandbox.exceptions.UnsupportedVersionError] | the API version of the daemon is outside the supported range (see [The API version](index.md#the-api-version)) | `found`, `supported` |
 | [`InvalidRequestError`][fastsandbox.exceptions.InvalidRequestError] (`ValueError`) | a request was rejected before being sent: a host a network rule cannot name (see [The hosts a rule names](network.md#the-hosts-a-rule-names)), or a [proxied key](credentials.md#proxied-keys) without a host, for instance | |
-| [`InvalidHostPatternError`][fastsandbox.exceptions.InvalidHostPatternError] (`ValueError`) | [`HostPattern(text)`][fastsandbox.models.HostPattern] refused a text that names no host a rule can name; `pattern` and `reason` say why | |
+| [`InvalidHostPatternError`][fastsandbox.exceptions.InvalidHostPatternError] (`ValueError`) | [`HostPattern(text)`][fastsandbox.models.HostPattern] refused a text that names no host a rule can name | `pattern`, `reason` |
 | [`HostFileError`][fastsandbox.exceptions.HostFileError] (`OSError`) | a file or directory of the host could not be accessed, the `spec.yaml` of a mixin directory among them | `path` |
 | [`ArchiveError`][fastsandbox.exceptions.ArchiveError] | a tar archive could not be built or extracted | |
 | [`CommandFailedError`][fastsandbox.exceptions.CommandFailedError] | a checked command exited with a non-zero code (see [Commands](commands.md)) | `exit_code`, `stdout`, `stderr` |
@@ -66,8 +68,36 @@ The daemon also answers a few invalid inputs with a server error, which a
 retry does not fix: an upload into a directory that does not exist, an image
 archive it cannot load.
 
+## Leaving a block whose cleanup fails
+
+Four `async with` blocks clean up on the way out:
+
+| Block | Its cleanup |
+|---|---|
+| `async with client.create(...) as sandbox` | the deletion of the sandbox |
+| `async with spec.launch(...) as lease`, or `launch_package` | the removal of the lease and its sandbox |
+| `async with stream`, a [`Stream`][fastsandbox.Stream] | the closing of the stream |
+| `async with await sandbox.ssh_tunnel() as tunnel` | the closing of the SSH tunnel |
+
+The cleanup never masks the error of the block. When the block raised, an
+error, a cancellation or Ctrl-C, and the cleanup fails too, the error of the
+block goes on as it is, its type kept for the handlers around the block: the
+failed cleanup is noted on it (`__notes__`, shown in its traceback), such as
+`the deletion of sandbox job-1 (id …) failed: ConflictError: …`, and logged as
+a warning on the `fastsandbox` logger. When the block ended well, the error of
+the cleanup is raised, so that the program knows what may stay. A cleanup that
+is itself cancelled is not caught.
+
+The run of a task holds a lease the same way, with one difference: a removal
+that fails after a run that ended well is logged on the logger of the task,
+and the result is returned (see [Running tasks](../framework/running.md#errors)).
+
 ## Outside the hierarchy
 
-A stream or an interactive session used after it was closed raises a
-`RuntimeError`; `client.create()` with neither a kit nor a request raises a
-`ValueError`.
+A misuse of the API raises a built-in exception, not a `SandboxError`. A
+stream, an interactive session, a tunnel or a lease used after it was closed,
+shut down or detached raises a `RuntimeError`; an argument that is not one, a
+duration, a mixin form or an MCP server description, a `ValueError`, as does
+`client.create()` with neither a kit nor a request; an image a kit package
+does not have ([`KitPackage.image_archive`][fastsandbox.KitPackage.image_archive])
+an `IndexError`.

@@ -71,7 +71,7 @@ identifier of the sandbox that may stay. The errors a run raises are:
 | [`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError] | The spec of the sandbox breaks a rule, before anything is created: a host that is no host pattern, a refusal that covers the host of a key of the agent, a variable set twice. |
 | [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError], [`KitForgeError`][fastsandbox.exceptions.KitForgeError] | The kit is not named as the `sbx` CLI names one, or the forge refuses it: a kit only the CLI builds needs a cache that compiles (see [Kits](../client/kits.md)). |
 | [`LaunchError`][fastsandbox.exceptions.LaunchError] | The sandbox, once created, failed to start, to take its HTTP rules or its keys (`step`); it is removed, unless the task keeps it (`kept`). |
-| [`SandboxTimeoutError`][fastsandbox.exceptions.SandboxTimeoutError] | The task went over its [timeout](tasks.md#timeouts); `after` is the timeout in seconds. |
+| [`SandboxTimeoutError`][fastsandbox.exceptions.SandboxTimeoutError] | The task went over its [timeout](tasks.md#timeouts), and `after` is that timeout in seconds; or a command or an agent run of the task went over its own (`exec(timeout=)`, `prompt(timeout=)`), and its error goes on as it is, `after` being its deadline. |
 | [`CommandFailedError`][fastsandbox.exceptions.CommandFailedError] | A command run with `check=True` exited with a non-zero code; `exit_code`, `stdout` and `stderr` tell how. |
 | Another [`SandboxError`][fastsandbox.exceptions.SandboxError] | The daemon refused or failed an operation: see [Errors](../client/errors.md). |
 | Any other exception | Raised by the function of the task, passed on as it is. |

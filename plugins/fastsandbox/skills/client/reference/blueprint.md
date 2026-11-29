@@ -83,7 +83,8 @@ if __name__ == "__main__":
 - A launch cancelled on the way still removes its sandbox: the crate finishes it
   in a task of its own.
 - An allowance restricts nothing while the global policy allows every host (the
-  default): the report warns; a refusal is what keeps a sandbox from a host.
+  default policy of `sbx` may, depending on how it was set up): the report
+  warns; a refusal is what keeps a sandbox from a host.
 - HTTP rules apply after the start: the install commands run without them.
 - MCP servers need the agent named by `SandboxSpec.agent`, or declared by the
   package; not for a published base kit.

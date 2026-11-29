@@ -2,9 +2,13 @@
 
 The payloads of the daemon API, as Pydantic models: field names are those of
 `docker-sandbox`, unknown fields of a newer daemon are kept (`extra="allow"`),
-and request models have the constructors of the library as class methods.
-Every model is imported from `fastsandbox.models`; the most used are also
-exported by `fastsandbox` itself.
+and request models have the constructors of the library as class methods. A
+few models keep only their own fields: the items of a creation stream
+(`CreateProgress`, `CreateResult`, `CreateFailure`, `CreateUnknown`, which
+holds an unknown line whole), the output of an interactive session
+(`OutputChunk`, `AttachOutput`) and the images of a kit package
+(`PackageImage`). Every model is imported from `fastsandbox.models`; the most
+used are also exported by `fastsandbox` itself.
 
 ## Sandboxes
 

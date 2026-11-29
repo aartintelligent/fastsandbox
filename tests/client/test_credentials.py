@@ -53,6 +53,23 @@ async def test_credential_updates_report_the_services_the_daemon_withholds(
     assert (await sandbox.remove_service_secret("openai")).message == "Credentials updated"
 
 
+async def test_a_service_credential_given_as_a_secret_str_keeps_its_value(
+    client: fastsandbox.Client, daemon: FakeDaemon, package: fastsandbox.KitPackage
+) -> None:
+    sandbox = await client.create("job-1", kit=package)
+    await sandbox.push_service_secret("openai", SecretStr("dummy-secret"))
+    await sandbox.push_credentials(
+        CredentialsUpdate().with_service_credential("github", SecretStr("dummy-token"))
+    )
+    pushes = daemon.requests_to("POST", "/sandbox/job-1/credentials")
+    bodies = [request.json() for request in pushes]
+    values = [credential for body in bodies for credential in body["credential_values"]]
+    assert values == [
+        {"service": "openai", "value": "dummy-secret"},
+        {"service": "github", "value": "dummy-token"},
+    ]
+
+
 async def test_credential_updates_withhold_nothing_by_default(
     client: fastsandbox.Client, package: fastsandbox.KitPackage
 ) -> None:

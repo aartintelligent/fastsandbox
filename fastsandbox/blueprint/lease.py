@@ -114,6 +114,10 @@ class Launch:
 
     Await it for its `Lease`, or use it as an async context manager that shuts the lease down on
     exit, unless it was detached.
+
+    Attributes:
+        spec: The spec the sandbox is launched from.
+        name: The name of the sandbox: the one given to the launch, or a unique one.
     """
 
     def __init__(

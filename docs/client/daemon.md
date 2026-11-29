@@ -23,7 +23,7 @@ build information, the path of the API socket among them.
 
 | Call | What it does |
 |---|---|
-| [`settings()`][fastsandbox.Daemon.settings] | every [`Setting`][fastsandbox.models.Setting]: its `key`, `value`, `default`, `source` (`default`, `override`…), type and description |
+| [`settings()`][fastsandbox.Daemon.settings] | every [`Setting`][fastsandbox.models.Setting]: its `key`, `value`, `default`, `source` (`default`, `override`…), `value_type` (the `type` of the daemon) and `description` |
 | [`setting(key)`][fastsandbox.Daemon.setting] | one setting |
 | [`set_setting(key, value)`][fastsandbox.Daemon.set_setting] | overrides it with any JSON value, and returns the setting |
 | [`unset_setting(key)`][fastsandbox.Daemon.unset_setting] | removes the override: the default applies again |

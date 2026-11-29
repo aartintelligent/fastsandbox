@@ -34,8 +34,9 @@ the current user (`sbx version` answers), or every run raises
   `Uploaded(target)` (a copy). A mount is live: what the sandbox changes
   changes the host. Name a mounted directory inside the sandbox with
   `str(path.resolve())`.
-- **Network rules add to the policy of the daemon**, which allows every host by
-  default. `Network.allow(...)` does not block the other hosts;
+- **Network rules add to the policy of the daemon**, which may allow every host,
+  depending on how `sbx` was set up. `Network.allow(...)` does not block the
+  other hosts;
   `Network.deny(...)` blocks its hosts. Host rules apply from the creation of
   the sandbox (install commands included); `allow_http`/`deny_http` need
   `methods=` and apply once it runs. The rules are scoped to the sandbox of

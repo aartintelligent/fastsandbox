@@ -28,8 +28,9 @@ caller passed.
 
 !!! note "Path inputs"
     A `Path` input is the path as the caller gave it. When it is marked with
-    `WorkspaceDir` or `Mounted`, the host directory is mounted at its absolute
-    path: use `path.resolve()` to name it inside the sandbox (see
+    `WorkspaceDir`, or with `Mounted` without a target, the host directory is
+    mounted at its absolute path: use `path.resolve()` to name it inside the
+    sandbox. `Mounted(target)` mounts it at `target` instead (see
     [Host paths](host-paths.md)).
 
 Parameters cannot be `*args` or `**kwargs`: declaring such a task raises

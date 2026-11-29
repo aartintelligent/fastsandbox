@@ -2,8 +2,8 @@
 
 Each run of a task has its own sandbox, so agents run side by side without
 seeing each other's files, network rules or credentials. This page gives the
-same issue to two agents, each on its own clone, and keeps the patch that
-passes the tests.
+same issue to two agents, each on its own clone, and tells which one passes
+the tests, its patch in hand.
 
 ```python title="docs_src/agents/several_agents.py" linenums="1" hl_lines="11 22-32 35 43 52-56"
 --8<-- "docs_src/agents/several_agents.py"
@@ -21,7 +21,10 @@ passes the tests.
   the runs share one client; `asyncio.gather` runs both tasks at once, and
   returns their results in order.
 
-Run it with the key of each agent in the environment:
+Run it with the key of each agent in the environment, or the credential the
+daemon holds for it: with a Claude subscription, Claude Code needs no
+`ANTHROPIC_API_KEY` (see the
+[quickstart](../get-started/quickstart.md#4-run-it)):
 
 ```console
 $ export ANTHROPIC_API_KEY=sk-ant-... OPENAI_API_KEY=sk-...
@@ -29,6 +32,10 @@ $ python docs_src/agents/several_agents.py . "the parser drops the last line"
 claude: passed
 codex: failed
 ```
+
+The script prints which attempt passed; each `Attempt` also holds its patch,
+for the program to keep the one that passes, or to apply it with `git am` as
+[Get a patch](repository.md#get-a-patch) does.
 
 ## Many runs of one agent
 

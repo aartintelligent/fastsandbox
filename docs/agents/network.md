@@ -10,8 +10,8 @@ read what it reached.
 
 The rules of a task **add** to the policy of the daemon: what the sandbox
 reaches without them is what that policy allows, and the default policy of
-`sbx` may allow everything. An allow rule does not block the rest; a deny rule
-does block its host.
+`sbx` may allow every host, depending on how it was set up. An allow rule does
+not block the rest; a deny rule does block its host.
 
 Before you rely on a rule, ask the policy what it decides for a host, with
 [`client.policy.check(NetworkCheck.host("example.org:443"))`][fastsandbox.Policy.check]:
@@ -25,17 +25,20 @@ the answer says whether it is allowed, and which rule decides (see
 ```
 
 - **Lines 12 to 14**: the hosts the agent needs for this task, the package
-  index and the GitHub API for `GET` requests only, named once as a
-  [`Network`][fastsandbox.Network] value that other tasks can share.
+  index and `GET` requests to the GitHub API, named once as a
+  [`Network`][fastsandbox.Network] value that other tasks can share. They are
+  allowances: the other methods on the GitHub API are not refused, which
+  takes a refusal of its own,
+  `Network.deny_http("api.github.com", methods=["POST", "PUT", "PATCH", "DELETE"])`.
 - **Line 23**: the rules of the task, combined with `|`: what it needs, and a
   host to keep out.
 - The hosts of the agent's own service, `api.anthropic.com` for Claude Code,
   are those its kit declares, allowed from the creation of the sandbox. A
   refusal of the task that covers the host a key of the agent goes to fails the
   run before anything is created: it would cut the agent off.
-- The daemon allows every host by default: the allowances restrict nothing
-  until its global policy does, and the refusal is what keeps the agent out of
-  `example.org`.
+- While the policy of the daemon allows every host, as the default policy of
+  `sbx` may, the allowances restrict nothing, and the refusal is what keeps
+  the agent out of `example.org`.
 - The rules are scoped to the sandbox of the run and go with it: two runs, or
   a run and the rest of the machine, do not see each other's rules.
 

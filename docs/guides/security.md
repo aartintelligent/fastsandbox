@@ -17,7 +17,8 @@ already the authorization.
 
 ## Network
 
-The default network policy of `sbx` may allow everything. Rules added by
+The default network policy of `sbx` may allow every host, depending on how it
+was set up. Rules added by
 fastsandbox are added to that policy, they do not replace it:
 [`Network.allow("pypi.org")`][fastsandbox.Network.allow] allows `pypi.org`, it
 does not deny the rest. To confine a sandbox, check the policy the daemon
@@ -52,7 +53,10 @@ launch before anything is created. See [Network rules](../framework/network.md).
   a task or a spec sets with `env`. A secret belongs in a key, not a variable.
 - **Tokens of MCP servers.** The token of an MCP server of the host is drawn
   for each run, the sandbox's own: the server checks it, and so tells that
-  sandbox apart from every other process of the host.
+  sandbox apart from every other process of the host. Unlike the keys the
+  proxy holds, the sandbox holds this token in clear, in the variable
+  `DOCKER_SANDBOX_MCP_<NAME>_TOKEN`, where whatever runs in it can read it; it
+  gives access to that server alone.
 - **Global secrets.** Secrets stored with `sbx secret set <service>` are
   injected into every sandbox, those of fastsandbox included; a secret pushed
   for one sandbox takes precedence there.

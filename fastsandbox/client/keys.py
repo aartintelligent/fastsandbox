@@ -38,8 +38,8 @@ class ProxiedKey:
     def __init__(self, env: str, hosts: Iterable[str], value: str | SecretStr) -> None:
         """The key `value`, read by the agent from the variable `env`, for `hosts`.
 
-        Its placeholder is generated, the prefix of the placeholders of the crate. `value` may be
-        a `pydantic.SecretStr`, passed on without being exposed in between.
+        Its placeholder is generated, under the prefix the crate gives every placeholder.
+        `value` may be a `pydantic.SecretStr`, passed on without being exposed in between.
 
         Raises:
             InvalidRequestError: For a variable that is not one, or no host.

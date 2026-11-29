@@ -35,13 +35,20 @@ class Policy:
         return NetworkRules.model_validate(await self._native.rules())
 
     async def apply(self, *changes: RuleChange) -> list[RuleChangeResult]:
-        """Applies rule changes; each result says whether it applied."""
+        """Applies rule changes; each result says whether it applied.
+
+        Raises:
+            InvalidRequestError: For a host of a rule added that is not a host pattern (a URL, a
+                path), before anything is sent.
+        """
         return _RESULTS.validate_python(await self._native.apply([wire(c) for c in changes]))
 
     async def apply_all(self, *changes: RuleChange) -> list[RuleChangeResult]:
         """Applies rule changes and fails on the first that did not apply.
 
         Raises:
+            InvalidRequestError: For a host of a rule added that is not a host pattern (a URL, a
+                path), before anything is sent.
             OperationFailedError: When a change did not apply.
         """
         return _RESULTS.validate_python(await self._native.apply_all([wire(c) for c in changes]))

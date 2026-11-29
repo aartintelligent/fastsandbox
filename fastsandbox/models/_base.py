@@ -10,9 +10,11 @@ __all__ = ["Model", "expose_secret", "wire"]
 
 
 class Model(BaseModel):
-    """Base of every payload model.
+    """Base of the payload models of the daemon.
 
-    Unknown fields are kept, and fields are settable by their name or their alias.
+    Unknown fields are kept, and fields are settable by their name or their alias. The events
+    of a creation, the chunks of an output and the images of a package are plain models, which
+    drop unknown fields.
     """
 
     model_config = ConfigDict(extra="allow", populate_by_name=True)

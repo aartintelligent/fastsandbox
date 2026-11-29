@@ -41,9 +41,11 @@ class Network:
     """The network rules of the sandbox of a task. Combine them with `|`.
 
     Every host is a host pattern: `api.example.com`, `*.example.com`, `example.com:8443` or a
-    CIDR prefix; a URL or a path is refused when the task runs. A refusal wins over any
-    allowance, and the global policy of the daemon allows every host by default, so that an
-    allowance restricts nothing until a refusal does.
+    CIDR prefix. A URL or a path fails the run with `InvalidSpecError` before anything is
+    created; an HTTP rule the daemon refuses, applied once the sandbox runs, fails it with
+    `LaunchError` (step `network`). A refusal wins over any allowance, and the global policy of
+    the daemon allows every host by default, so that an allowance restricts nothing until a
+    refusal does.
 
     Example:
         >>> Network.allow("pypi.org", "files.pythonhosted.org") | Network.deny("example.org")

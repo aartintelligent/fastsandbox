@@ -78,6 +78,16 @@ mod _native {
         docker_sandbox::default_socket_path()
     }
 
+    /// Whether `version`, an API version a daemon reports, is in the range
+    /// this release supports, as `connect` decides it: `false` for a version
+    /// that does not parse.
+    #[pyfunction]
+    fn api_supported(version: &str) -> bool {
+        version
+            .parse::<docker_sandbox::ApiVersion>()
+            .is_ok_and(|version| docker_sandbox::SUPPORTED_API.contains(version))
+    }
+
     /// Adds the constants of the module, and has the interpreter wait, as it
     /// exits, for the results under way to be handed over.
     #[pymodule_init]

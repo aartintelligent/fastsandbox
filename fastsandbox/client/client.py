@@ -16,7 +16,7 @@ from .. import _native
 from ..exceptions import NotFoundError
 from ..kits import Kit, KitCache, KitPackage
 from ..models import Created, CreateRequest, Health, PortBinding, PullPolicy, Workspace
-from ..utils import clean_up, unique_name
+from ..utils import LOGGER, clean_up, unique_name
 from .daemon import Daemon
 from .events import Events
 from .images import Images
@@ -51,7 +51,8 @@ async def connect(
         long_operation_timeout: Deadline of long operations (creation, image
             pulls), in seconds.
         version_policy: What to do with an API version this release was not
-            audited on.
+            audited on: `strict` refuses it, `warn` logs a warning on the
+            `fastsandbox` logger and connects, `ignore` connects.
 
     Raises:
         DaemonUnavailableError: When the daemon cannot be reached.
@@ -64,7 +65,18 @@ async def connect(
         long_operation_timeout,
         version_policy,
     )
-    return Client(native)
+    client = Client(native)
+    version = client.health.api_version
+    if version_policy == "warn" and not _native.api_supported(version):
+        low, high = _native.SUPPORTED_API
+        LOGGER.warning(
+            "sandboxd speaks API %s, which this release of fastsandbox was not audited on "
+            "(supported >=%s, <%s)",
+            version,
+            low,
+            high,
+        )
+    return client
 
 
 class Client:
@@ -231,6 +243,11 @@ class Creation:
     """A sandbox being created.
 
     Await it, or use it as an async context manager that deletes the sandbox on exit.
+
+    Attributes:
+        name: The name of the sandbox.
+        created: What the daemon answered once the sandbox exists (its identifier, the
+            credentials it withholds), `None` before.
     """
 
     def __init__(

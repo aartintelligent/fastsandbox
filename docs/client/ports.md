@@ -38,13 +38,21 @@ raises [`NotFoundError`][fastsandbox.exceptions.NotFoundError].
 
 A server in a sandbox runs as an [interactive session](interactive.md), which
 keeps it running until it exits or the sandbox goes; `exec()` would wait for
-its end. Wait until it says it listens, then publish its port:
+its end. Read its output until it says it listens, then publish its port:
 
 ```python
 server = await sandbox.attach(["python3", "-u", "-m", "http.server", "8000"])
+started = ""
+async for chunk in server:  # "Serving HTTP on 0.0.0.0 port 8000 ..."
+    started += chunk.text
+    if "Serving HTTP" in started:
+        break
 published = await sandbox.publish(PortBinding.tcp(8000, 48000))
 ```
 
-Right after the publication, a connection to the host port may still be
-refused or reset: retry it for a few seconds. The `shell-ports` example serves
-a page from a sandbox this way (see [Examples](../guides/examples.md)).
+The loop also ends when the server exits before it listens, and waits for as
+long as it says nothing: check `started` after it, and bound the wait with
+`asyncio.timeout()`. Right after the publication, a connection to the host
+port may still be refused or reset: retry it for a few seconds. The
+`shell-ports` example serves a page from a sandbox this way, with both checks
+(see [Examples](../guides/examples.md)).

@@ -7,8 +7,8 @@ from fastsandbox import Context, FastSandbox, Network, WorkspaceDir
 
 app = FastSandbox("upgrades")
 
-# What the agent needs besides its own service: the package index, and the
-# GitHub API for reading only.
+# What the agent needs besides its own service: the package index, and `GET`
+# requests to the GitHub API (an allowance: it refuses no other method).
 NEEDS = Network.allow("pypi.org", "files.pythonhosted.org") | Network.allow_http(
     "api.github.com", methods=["GET"]
 )

@@ -35,7 +35,9 @@ class Health(Model):
 
 
 class DaemonInfo(Model):
-    """Version and build information of the daemon.
+    """What the daemon says of itself: the path of the API socket it serves.
+
+    Its version is in its health (`Health`); a field a newer daemon adds is kept.
 
     Attributes:
         api_socket: Path of the API socket served by the daemon.

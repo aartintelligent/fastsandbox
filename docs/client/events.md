@@ -41,13 +41,17 @@ and its `data`. [`kind`][fastsandbox.models.DaemonEvent.kind] sorts it into an
 
 The event stream never ends on its own. A [`Stream`][fastsandbox.Stream] is
 read with `async for`; [`aclose()`][fastsandbox.Stream.aclose], or leaving its
-`async with` block, closes its connection to the daemon. An error while
-reading, a dropped connection for instance, is raised by the iteration, as a
-[`SandboxError`][fastsandbox.exceptions.SandboxError].
+`async with` block, closes its connection to the daemon; a closing that fails
+on the way out never masks the error of the block (see
+[Leaving a block whose cleanup fails](errors.md#leaving-a-block-whose-cleanup-fails)).
+An error while reading, a dropped connection for instance, is raised by the
+iteration, as a [`SandboxError`][fastsandbox.exceptions.SandboxError].
 
 The other streams of the daemon are read the same way: the progress of a
 creation ([`create_stream()`](sandboxes.md#following-a-creation)) and of an
-image pull ([`pull_stream()`](images.md#pulling)), and the prompts.
+image pull ([`pull_stream()`](images.md#pulling)), the chunks of an image
+export ([`client.images.export_stream()`][fastsandbox.Images.export_stream]),
+and the prompts.
 
 ## Approval prompts
 

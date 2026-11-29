@@ -120,10 +120,12 @@ and stay local.
   against the fake daemon of `fastsandbox.testing`; the `fake_environment`
   fixture points code written for the real daemon at it, kit cache included.
 - Every snippet of `docs_src/` has its test in `tests/test_docs_src/`.
-- Interactive sessions, agent runs and SSH tunnels upgrade their connection,
-  which the fake daemon answers with 501; the routes it does not serve, the
-  event streams among them, answer 404. They are tested in `tests/live/`,
-  against the real daemon.
+- Attached commands and agent sessions upgrade their connection, and the fake
+  daemon answers them with `on_exec`. SSH tunnels answer 501, and the routes it
+  does not serve, the event stream among them, 404, unless a test adds them
+  (`daemon.route`). What only the real daemon shows (input piped into an
+  attached command, the events of a real creation, SSH to a real server) is
+  tested in `tests/live/`.
 - Live tests and examples create real sandboxes on your daemon. Record its
   state before (`just state-save` in `docker-sandbox`), check it after
   (`just state-check`), and remove what a run left: sandboxes, images. Use

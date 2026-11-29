@@ -149,7 +149,7 @@ class OutputChunk(BaseModel):
 
     Attributes:
         stream: `stdout` or `stderr`; a TTY session writes everything to
-            `stdout`.
+            `stdout`. `other` for a stream a newer `docker-sandbox` adds.
         data: The bytes.
     """
 

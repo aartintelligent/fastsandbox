@@ -7,13 +7,15 @@ and add tasks. Install it, then describe what you want to build.
 
 ## Install the plugin
 
-In Claude Code:
+In Claude Code v2.1.275 or later:
 
 ```text
 /plugin install fastsandbox --marketplace aartintelligent/fastsandbox
 ```
 
-or, in two steps:
+Claude Code asks you to confirm the marketplace it adds, then opens the
+details of the plugin, where you choose its scope. On any version, in two
+steps:
 
 ```text
 /plugin marketplace add aartintelligent/fastsandbox
@@ -65,6 +67,15 @@ asks before running anything that creates real sandboxes on your daemon.
 ## Updates
 
 The plugin is released with the package and carries its version. Claude Code
-does not update plugins of other marketplaces on its own: run
-`/plugin marketplace update fastsandbox`, or turn auto-update on in
-`/plugin` › *Marketplaces*.
+does not update plugins of third-party marketplaces on its own, unless you
+turn auto-update on for the marketplace in `/plugin` › *Marketplaces*. To
+update it now:
+
+- in `/plugin` › *Marketplaces*, select `fastsandbox` and choose *Update
+  marketplace*, which refreshes its listing and updates the plugin;
+- or in `/plugin` › *Installed*, open `fastsandbox` and choose *Update now*;
+- or, from your shell, `claude plugin update fastsandbox@fastsandbox`.
+
+`/plugin marketplace update fastsandbox` refreshes the listing of the
+marketplace; the plugin itself is updated as above. The new version loads
+after `/reload-plugins`, or in your next session.

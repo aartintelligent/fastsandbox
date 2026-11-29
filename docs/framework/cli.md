@@ -50,7 +50,7 @@ count  (task, kit shell)
     Counts the lines and the words of a text, repeated.
     --text  str, required
     --repeat  int, default 1
-    --tags  Union, default None
+    --tags  list[str] | None, default None
 ```
 
 ## Running a task
@@ -91,11 +91,17 @@ with their traceback. An interruption with ++ctrl+c++ exits with status 130.
 
 `fastsandbox info` connects to the daemon and prints the socket, the version of
 `sbx` and its health, the API version of the daemon and the range this release
-supports, the number of sandboxes and the directory of the kit cache, or
+supports, its maximum excluded, as in `(supported >=0.52.0, <0.53.0)`, the
+number of sandboxes and the directory of the kit cache, or
 `memory, kits forged without the sbx CLI` when the cache keeps them in memory.
-A daemon
-whose API version is outside the supported range is reported with a warning
-instead of an error.
+
+It connects with `version_policy="warn"`: a daemon whose API version is
+outside the supported range is reported, not refused. The `fastsandbox`
+logger warns `sandboxd speaks API 0.99.0, which this release of fastsandbox
+was not audited on (supported >=0.52.0, <0.53.0)`, on standard error, and the
+command still prints its report and exits with status 0. Read the `api` line
+rather than the status: outside the range, `connect()` and every task raise
+[`UnsupportedVersionError`][fastsandbox.exceptions.UnsupportedVersionError].
 
 ## Compiling a kit
 

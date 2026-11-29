@@ -7,7 +7,8 @@ sandbox, the changes of the policy, the global rules, and how a program checks
 the policy and reads what the sandboxes reached.
 
 !!! warning "The default policy"
-    The default policy of `sbx` may allow everything. Give unattended code,
+    The default policy of `sbx` may allow every host, depending on how it was
+    set up. Give unattended code,
     agents above all, the rules it needs, and read the activity log
     afterwards.
 
@@ -33,7 +34,9 @@ rules that do are a mixin of the kit, given by a
 | [`network_rules()`][fastsandbox.Sandbox.network_rules] | the rules scoped to the sandbox, as [`NetworkRule`][fastsandbox.models.NetworkRule] |
 
 Each change returns a [`RuleChangeResult`][fastsandbox.models.RuleChangeResult],
-whose `created` list holds the identifiers of the new rules; a change the
+whose `created` list holds the new rules, as
+[`CreatedRule`][fastsandbox.models.CreatedRule]: their `rule_id`, the
+`resource` they cover and their `protocols`; a change the
 daemon refuses raises
 [`OperationFailedError`][fastsandbox.exceptions.OperationFailedError]. From
 inside the sandbox, a denied host is answered by the proxy, with HTTP 403,

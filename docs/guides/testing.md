@@ -74,14 +74,17 @@ there:
   process a directory of the test, so that the packages of one test are not
   those of another.
 
-A package written by `fake_package` is given to the application or the task
-itself (`kit=fake_package(tmp_path / "kit")`): the cache makes its packages and
-names their directories itself. A run launches its sandbox from the directory
-of the package, so a package forged in memory is saved first
-([`KitPackage.save(dir)`][fastsandbox.KitPackage.save]).
+A package written by `fake_package` is not one the cache makes: it is given to
+the application or to the task itself, `kit=fake_package(tmp_path / "kit")`,
+and each run launches its sandbox on it as it is. So does a package held in
+memory, forged with [`KitForge`][fastsandbox.KitForge] or assembled with
+[`KitPackage.in_memory`][fastsandbox.KitPackage.in_memory]: it is the kit of a
+task without being saved first.
 
-The tests of this repository make that a fixture, `fake_environment`: every
-snippet of this documentation is tested that way.
+The tests of this repository make that environment a fixture,
+`fake_environment`: every snippet of this documentation is tested against the
+fake daemon, and against the real one too for what only it shows (see
+[Routes and limits](#routes-and-limits)).
 
 ## Agents
 
@@ -121,8 +124,9 @@ and the loading of images, and what the forge asks for: the pull and the
 export of its published kits, and the kit settings of the daemon
 (`daemon.settings`: `kit.allowLocalKits` and `kit.requireSignature`, which a
 test changes to see the kit policy refuse a forge). A route it does not serve
-answers `404`: the event and prompt streams, the activity log of the policy,
-the MCP gateway and the other settings of the daemon among them. It withholds
+answers `404`, until a test adds it: the event and prompt streams, the
+activity log of the policy, the MCP gateway and the other settings of the
+daemon among them. It withholds
 no credential, at creation or on a push. As the daemon does, it deletes a
 sandbox asked by its identifier (`expected_id`) only if it is that sandbox, and
 answers `409` otherwise, which is how a lease never removes another sandbox
@@ -151,7 +155,16 @@ def withheld(request: Request) -> Response:
 A `Response` carries a status and a JSON `body`, or instead `lines`, JSON values
 sent as an NDJSON stream, or `raw` bytes with their `content_type`, a tar
 archive for instance; `hold=True` keeps a streamed body open until the client
-leaves, as the daemon does for a session.
+leaves, as the daemon does for a session. The event stream a program reads is
+answered that way, events in the shape of the daemon:
+
+```python
+@daemon.route("GET", "/events")
+def events(request: Request) -> Response:
+    synced = {"id": "sync", "type": "sync", "action": "complete"}
+    created = {"id": "e1", "type": "sandbox.lifecycle", "action": "created", "sandbox_name": "job"}
+    return Response(200, lines=[synced, created], hold=True)
+```
 
 Interactive sessions, agent runs and SSH tunnels upgrade the HTTP connection of
 the socket into a raw stream. The fake daemon does it for commands and agent
@@ -165,6 +178,18 @@ the shape of the daemon, multiplexed without a terminal and raw with one, and
 the execution has ended once it is sent: a resize then answers `409`, as the
 daemon does once a command has ended. The standard input a command is given is
 read and left aside. SSH tunnels are not faked: the fake answers `ssh_tunnel`
-with `501`, and code that uses it is tested against the real daemon. The fake
-daemon does not run commands either: what a test asserts about one is what its
-`on_exec` handler answered.
+with `501`, unless a test adds the route, whose `Response(101, raw=...)` gives
+the bytes the tunnel reads, the greeting of an SSH server for instance; no SSH
+server answers behind it.
+
+```python
+@daemon.route("POST", "/sandbox/{name}/ssh")
+def tunnel(request: Request) -> Response:
+    return Response(101, raw=b"SSH-2.0-OpenSSH_9.6\r\n")
+```
+
+The fake daemon does not run commands either: what a test asserts about one is
+what its `on_exec` handler answered. What only the real daemon shows is
+checked against it: the input piped through an attached command, the events a
+real creation publishes, an SSH session with a real server, the install
+commands of a mixin.

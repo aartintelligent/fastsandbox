@@ -78,7 +78,7 @@ async def upgrade(
   the agent sees a 403, not a connection error.
 - An HTTP rule the daemon refuses makes the run raise `LaunchError`
   (`step="network"`) before the task is called.
-- The daemon allows every host by default: an allowance restricts nothing until
-  its global policy does; a refusal is what keeps the agent from a host.
+- The default policy of `sbx` may allow every host, depending on how it was set
+  up: an allowance then restricts nothing until its global policy does; a refusal is what keeps the agent from a host.
 - Rules are scoped to the run's sandbox: never add global rules
   (`client.policy.apply` without `for_sandbox`) from a task.

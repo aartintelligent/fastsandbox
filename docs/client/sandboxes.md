@@ -67,7 +67,10 @@ A name already in use raises
 [`ConflictError`][fastsandbox.exceptions.ConflictError]; a request the daemon
 refuses, an unknown governance `profile` for instance,
 [`InvalidInputError`][fastsandbox.exceptions.InvalidInputError], before
-anything is created.
+anything is created. A failure the daemon reports while it creates the
+sandbox, an `error` line of its answer such as `image is not cached locally`
+for an image missing under `PullPolicy.NEVER`, raises
+[`OperationFailedError`][fastsandbox.exceptions.OperationFailedError].
 
 ## Sessions
 
@@ -152,8 +155,10 @@ and streams what the daemon does. Each item is a
 [`CreateEvent`][fastsandbox.models.CreateEvent]: progress lines
 ([`CreateProgress`][fastsandbox.models.CreateProgress]), then the result
 ([`CreateResult`][fastsandbox.models.CreateResult]) or the failure
-([`CreateFailure`][fastsandbox.models.CreateFailure]). A failure is an item of
-the stream, not an exception: the daemon answers it with HTTP 200. A program
+([`CreateFailure`][fastsandbox.models.CreateFailure]); a line the library does
+not know is a [`CreateUnknown`][fastsandbox.models.CreateUnknown], which keeps
+it as `raw`. A failure is an item of the stream, not an exception: the daemon
+answers it with HTTP 200. A program
 that relays the stream of the daemon itself reads its lines with
 [`parse_create_event(line)`][fastsandbox.models.parse_create_event], as the
 collection does: `None` for a blank line,

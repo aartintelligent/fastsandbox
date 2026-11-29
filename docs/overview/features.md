@@ -47,12 +47,12 @@ links to the pages of the documentation that show it in use.
 
 | Capability | Details |
 |---|---|
-| Images | List, inspect, pull with progress, load, export, remove. |
+| Images | List, inspect, pull with progress, load, export to a file or as a stream of chunks (`export_stream`), remove. |
 | Events and prompts | The event stream and the approval prompts, as typed async streams. |
 | SSH | A byte tunnel to the SSH server of a sandbox, and `fastsandbox ssh-proxy` for the SSH client of the system. |
 | MCP gateway | The gateway mode, the gateway of a sandbox, servers loaded and unloaded. |
 | Daemon | Health, settings, log levels, disk usage, diagnostics, the resources of a sandbox. |
-| Kits | Kits named as `sbx create` names them; packages forged without the `sbx` CLI, or compiled by it when asked, and kept in memory or in a directory, reused while they suit the daemon and made again when a mixin changes; mixins read from their directories or written in Python, MCP servers of three kinds for claude, copilot and opencode included, their arguments checked; kits added to a running sandbox. |
+| Kits | Kits named as `sbx create` names them; packages forged without the `sbx` CLI, or compiled by it when asked, and kept in memory or in a directory, reused while they suit the daemon and made again when a mixin changes; mixins forged over a compiled or saved package (`KitForge.forge_over`, `forge_over_base`); packages assembled by hand, a creation request and its images held in memory (`KitPackage.in_memory`); mixins read from their directories or written in Python, MCP servers of three kinds for claude, copilot and opencode included, their arguments checked; kits added to a running sandbox. |
 | Errors | One hierarchy under `SandboxError`, a class per kind of failure, typed attributes. |
 
 [:lucide-arrow-right: Images](../client/images.md) ·

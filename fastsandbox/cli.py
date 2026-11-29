@@ -28,6 +28,7 @@ import json
 import logging
 import sys
 import tomllib
+import types
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -147,7 +148,14 @@ def _tasks(app_spec: str | None) -> int:
             print("    " + task.description.splitlines()[0])
         for name, info in task.input_model.model_fields.items():
             default = "required" if info.is_required() else f"default {info.default!r}"
-            annotation = getattr(info.annotation, "__name__", str(info.annotation))
+            # A class by its name (`str`), anything else as written (`list[str] | None`), the same
+            # on every version of Python.
+            annotation = (
+                info.annotation.__name__
+                if isinstance(info.annotation, type)
+                and not isinstance(info.annotation, types.GenericAlias)
+                else str(info.annotation)
+            )
             print(f"    --{name.replace('_', '-')}  {annotation}, {default}")
     return 0
 
@@ -160,7 +168,8 @@ async def _info() -> int:
     health = client.health
     print(f"socket       {client.socket_path}")
     print(f"sbx          {health.version} ({health.status})")
-    print(f"api          {health.api_version} (supported {SUPPORTED_API[0]} to {SUPPORTED_API[1]})")
+    low, high = SUPPORTED_API
+    print(f"api          {health.api_version} (supported >={low}, <{high})")
     print(f"sandboxes    {len(await client.sandboxes.list())}")
     print(f"kit cache    {client.kits.directory or 'memory, kits forged without the sbx CLI'}")
     return 0

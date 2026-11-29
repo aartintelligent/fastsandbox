@@ -60,6 +60,12 @@ class FastSandbox:
     with `app.run_sync`, or from the command line with `fastsandbox run`. Use
     it as an async context manager to run several tasks with one client and one
     lifespan; otherwise each run opens its own.
+
+    Attributes:
+        name: The name of the application, the prefix of its sandboxes.
+        tasks: The tasks it declares, by name.
+        state: What its lifespan yielded, while the application is entered
+            (`Context.state` in its tasks); empty otherwise.
     """
 
     def __init__(
@@ -196,9 +202,12 @@ class FastSandbox:
 
         The keys of the agent are read from the environment (e.g. `ANTHROPIC_API_KEY`), as its
         profile names them (`Agent.keys`), and given to the proxy of its sandbox only: the
-        sandbox holds a placeholder. They do whatever the kit: the agent's own, composed or
-        not, an image, a package or a kit the CLI compiles; a key whose service no kit of the
-        sandbox declares is left out.
+        sandbox holds a placeholder. They are given whatever the kit: the agent's own, composed
+        or not, an image, a package or a kit the CLI compiles; a key whose service no kit of the
+        sandbox declares is left out. When none is set, the credential the daemon holds for the
+        kit applies, a Claude subscription for instance. `kiro` has no service in `sbx`: the
+        variables it reads in clear (`Agent.forwarded_env`, `KIRO_API_KEY`) are given to its
+        sandbox as they are, and visible inside it.
 
         Args:
             agent: The agent.
@@ -217,6 +226,8 @@ class FastSandbox:
             description: Its documentation; the docstring by default.
             max_concurrency: How many runs of this task may run at once.
 
+        Raises:
+            TaskError: When `agent` is not one of the agents above.
         """
         coding = coding_agent(agent)
         localns = sys._getframe(1).f_locals
@@ -362,9 +373,20 @@ class FastSandbox:
                 `Context.report_progress`.
             **arguments: The inputs of the task, validated by its signature.
 
+        An error of the task goes on as it is, the timeout of a command or of an agent run
+        included; when the removal of the sandbox fails after it, that failure is noted on it.
+
         Raises:
+            TaskError: When the application has no such task.
             pydantic.ValidationError: When the inputs or the result do not
                 match the signature of the task.
+            InvalidSpecError: When the sandbox of the run breaks a rule of a spec: a host of its
+                network rules that is not a host pattern, a mount without a workspace.
+            InvalidKitError: When its kit is not named as the `sbx` CLI names one.
+            KitForgeError: When its kit is one only the `sbx` CLI builds, and the kit cache
+                forges.
+            LaunchError: When the launch fails once the sandbox exists, a rule the daemon
+                refuses for instance; its `step` says where.
             SandboxTimeoutError: When the run goes over the timeout of the task.
         """
         task = self.get_task(task)
@@ -454,12 +476,17 @@ class FastSandbox:
                     arguments[parameter.name] = values[parameter.name]
                 else:
                     arguments[parameter.name] = await inject(parameter, context, stack, cache)
+            deadline = asyncio.timeout(task.timeout)
             try:
-                async with asyncio.timeout(task.timeout):
+                async with deadline:
                     if inspect.iscoroutinefunction(task.fn):
                         return await task.fn(**arguments)
                     return await asyncio.to_thread(functools.partial(task.fn, **arguments))
             except TimeoutError:
+                # Only the deadline of the task is reported as such: the timeout of a command or
+                # of an agent run, or any `TimeoutError` of the task itself, goes on as it is.
+                if not deadline.expired():
+                    raise
                 raise SandboxTimeoutError(
                     f"task {task.name} ran over {task.timeout}s",
                     operation="task run",

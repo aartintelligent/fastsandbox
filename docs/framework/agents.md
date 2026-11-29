@@ -31,12 +31,18 @@ an agent from a task.
 - The task then checks the work itself, with the tests of the project: what the
   agent reports is not a result.
 
-Run it as any task, here on the current directory:
+Run it as any task, here on the current directory, which the agent edits in
+place (`WorkspaceDir()`; [Give it a repository](../agents/repository.md)
+gives it a clone instead):
 
 ```sh
-export ANTHROPIC_API_KEY=...
+export ANTHROPIC_API_KEY=sk-ant-...   # not needed with a Claude subscription
 fastsandbox run docs_src/agents/fix_bug.py fix_bug --repo . --issue "the parser drops the last line"
 ```
+
+With a Claude subscription, leave `ANTHROPIC_API_KEY` unset: Claude Code uses
+the subscription Docker Sandboxes holds (see the
+[quickstart](../get-started/quickstart.md#4-run-it) and [Keys](#keys)).
 
 ## The agents
 
@@ -87,7 +93,10 @@ sandbox, and of that sandbox only:
 - When none is set, the credential the daemon holds for the kit of the agent
   applies, a subscription or a secret stored with `sbx secret set` for
   instance, as it does to every sandbox of that kit, when the daemon
-  authorizes it. One it withholds gets nothing from the proxy (see
+  authorizes it. A Claude subscription signed in under `sbx` is one: `claude`
+  needs no `ANTHROPIC_API_KEY` then (see the
+  [quickstart](../get-started/quickstart.md#4-run-it)). One it withholds gets
+  nothing from the proxy (see
   [Withheld credentials](../client/credentials.md#withheld-credentials)): the
   run logs a warning naming those it withholds, on the logger of the task,
   `fastsandbox.task.<name>`, since the agent would fail later without saying
@@ -105,9 +114,9 @@ start; its value is visible inside the sandbox.
 
 The kit of an agent declares the hosts it needs, which its sandbox is allowed
 from its creation. The rules of `network` come with them (see
-[Network rules](network.md)); the daemon allows every host by default, so a
-refusal is what keeps the agent from a host, and an allowance restricts
-nothing until the global policy of the daemon does.
+[Network rules](network.md)). The default policy of `sbx` may allow every
+host, depending on how it was set up: an allowance then restricts nothing, and
+a refusal is what keeps the agent from a host.
 
 ## Running the agent
 
@@ -115,7 +124,8 @@ The task reaches the agent through [`ctx.agent`][fastsandbox.Context.agent], an
 [`AgentRunner`][fastsandbox.AgentRunner]; a parameter annotated
 `AgentRunner` receives the same object. In a task declared with `@app.task`,
 `ctx.agent` raises `TaskError`. The runner holds the sandbox, the `Agent`
-(`agent`, whose `name` is its value, `"claude"`) and the
+(`agent`, `Agent.CLAUDE` for instance, whose value, `"claude"`, is the `name`
+of the runner) and the
 [`KitAgent`][fastsandbox.KitAgent] its kit declares (`kit_agent`): the program
 and the options its sessions start it with, which the profile builds on. A
 program that drives an agent outside a task builds one the same way,
@@ -135,14 +145,21 @@ unattended run, and returns an [`AgentRun`][fastsandbox.AgentRun]:
 
 `timeout` bounds the run of the agent and raises
 [`SandboxTimeoutError`][fastsandbox.exceptions.SandboxTimeoutError] when it is
-over; `working_dir` defaults to the working directory of the sandbox.
+over, whose `after` is that deadline; uncaught, it leaves the task as it is,
+not as the timeout of the task (see [Timeouts](tasks.md#timeouts)).
+`working_dir` defaults to the working directory of the sandbox.
 
-The command is the program and the run options the kit declares, followed by
-the arguments of the profile, as
+The command is the one the profile builds, as
 [`Agent.headless(kit_agent, prompt)`][fastsandbox.Agent.headless] gives it, a
 [`Headless`][fastsandbox.Headless] with the command and its output, `jsonl` or
-`text`. A kit that declares no program to run the agent unattended makes
-`prompt`, `stream` and `command` raise `TaskError`.
+`text`. For most agents, it is the program and the run options the kit
+declares, followed by the arguments of the profile. `codex`, `droid` and
+`opencode` start with a subcommand instead, which takes the options it needs
+in place of the run options of the kit: `codex exec …`, `droid exec …`,
+`opencode run --auto …`, the program being the one the kit declares, or else
+the name of the agent. A kit that declares no program for an agent whose
+command starts with the run options makes `prompt`, `stream` and `command`
+raise `TaskError`.
 [`command(prompt)`][fastsandbox.AgentRunner.command] returns the command
 without running it:
 
