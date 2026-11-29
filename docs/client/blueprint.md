@@ -32,7 +32,7 @@ A spec starts from its base kit, then each method returns a new spec:
 | `with_mount(Workspace(...))` | a further host directory or file, beside a workspace |
 | `with_network_allow(*hosts)`, `with_network_deny(*hosts)` | host rules, from its creation |
 | `with_http_allow(hosts, methods, path)`, `with_http_deny(...)` | HTTP rules, once it runs |
-| `with_key(KeySpec.for_service(...))`, `with_agent_keys()` | API keys the proxy writes for it |
+| `with_key(KeySpec.for_service(...))`, `with_agent_keys()`, `with_keys_of(agent)` | API keys the proxy writes for it |
 | `with_mcp(server)` | an [MCP server](../agents/tools.md) registered in its agent |
 | `with_env(key, value)` | a variable, in clear: a secret is a key |
 | `with_cpus(n)`, `with_memory("4g")` | its resources |
@@ -76,7 +76,11 @@ and the key only travels over the socket, to the daemon.
 - [`with_agent_keys()`][fastsandbox.SandboxSpec.with_agent_keys] gives the
   sandbox every key its agent takes, as its profile says
   ([`Agent.keys`][fastsandbox.Agent.keys]), each optional: whichever the
-  environment holds goes to the proxy.
+  environment holds goes to the proxy. It gives nothing for a published base
+  kit or a package, whose agent is known once its kit is forged:
+  [`with_keys_of(agent)`][fastsandbox.SandboxSpec.with_keys_of] gives the keys
+  of the agent given, whatever the base kit, for a package compiled for that
+  agent for instance.
 
 ## Launching
 

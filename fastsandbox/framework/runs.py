@@ -19,9 +19,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .. import _native
-from ..blueprint import Keys, KeySpec, SandboxSpec
+from ..blueprint import Keys, SandboxSpec
 from ..exceptions import TaskError
-from ..kits import Agent, Kit, KitPackage, Mixin
+from ..kits import Kit, KitPackage, Mixin
 from ..models import Workspace
 from .params import Mounted, Uploaded, WorkspaceDir
 
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from ..client import Client, Sandbox
     from .tasks import Task
 
-__all__ = ["RunSandbox", "agent_keys", "kit_spec", "report_withheld", "run_sandbox", "upload"]
+__all__ = ["RunSandbox", "kit_spec", "report_withheld", "run_sandbox", "upload"]
 
 
 @dataclass(frozen=True)
@@ -53,15 +53,13 @@ async def run_sandbox(client: Client, task: Task, values: dict[str, Any]) -> Run
     """The sandbox of a run of `task` on the inputs `values`.
 
     Raises:
-        TaskError: When the inputs name two workspaces, mount host paths without a workspace, or
-            the kit is a package held in memory.
+        TaskError: When the inputs name two workspaces, or the kit is a package held in memory.
         InvalidKitError: When the kit is not named as the CLI names one.
         KitForgeError: When the kit is one only the CLI builds, for a cache that forges.
     """
     spec = await kit_spec(client, task.kit)
     uploads: list[tuple[str, str]] = []
     workspace = False
-    mounted = False
     for parameter in task.parameters:
         marker = parameter.marker
         value = values.get(parameter.name)
@@ -76,16 +74,8 @@ async def run_sandbox(client: Client, task: Task, values: dict[str, Any]) -> Run
         elif isinstance(marker, Mounted):
             mount = Workspace(dir=path, read_only=marker.read_only, target=marker.target)
             spec = spec.with_mount(mount)
-            mounted = True
         elif isinstance(marker, Uploaded):
             uploads.append((path, marker.target))
-    if mounted and not workspace:
-        # The daemon mounts further directories only beside a workspace, and refuses the
-        # creation otherwise: refused here, before anything is forged or created.
-        raise TaskError(
-            f"task {task.name} mounts host paths without a WorkspaceDir: the daemon mounts"
-            " further directories only beside a workspace"
-        )
     spec = task.network.apply_to(spec)
     for key, value in task.env.items():
         spec = spec.with_env(key, value)
@@ -98,30 +88,14 @@ async def run_sandbox(client: Client, task: Task, values: dict[str, Any]) -> Run
     for server in task.mcp:
         spec = spec.with_mcp(server)
     if task.agent is not None:
-        spec = agent_keys(spec, task.agent)
+        # Every key the agent takes, whatever the kit of the task: the kit of the agent, an
+        # image, or a package of the agent, whose agent the spec cannot know before it is forged.
+        spec = spec.with_keys_of(task.agent)
         # The variables the agent reads a key from in clear go as they are.
         for name in task.agent.forwarded_env:
             if (value := os.environ.get(name)) and name not in task.env:
                 spec = spec.with_env(name, value)
     return RunSandbox(spec, Keys.from_env(spec), tuple(uploads))
-
-
-def agent_keys(spec: SandboxSpec, agent: Agent) -> SandboxSpec:
-    """`spec`, given every key `agent` takes, as its profile says (`Agent.keys`).
-
-    One optional key of its service for each variable the agent reads it from, as
-    `SandboxSpec.with_agent_keys` gives them to a spec of the agent; whatever the kit of the task
-    is, an image or a package of the agent included, whose agent the spec cannot know before it
-    is forged. A key the environment does not hold, or whose service no kit declares, is left
-    out.
-    """
-    known = {key["env"] for key in spec.to_json().get("keys", [])}
-    for key in agent.keys:
-        for env in key.env:
-            if env not in known:
-                spec = spec.with_key(KeySpec.for_service(env, key.service).optional())
-                known.add(env)
-    return spec
 
 
 async def kit_spec(client: Client, kit: Kit | KitPackage | str) -> SandboxSpec:
