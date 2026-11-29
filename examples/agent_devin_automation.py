@@ -17,9 +17,9 @@ The command comes from the documentation of the agent
 dangerous --respect-workspace-trust=false`) let it act without approval in this
 directory. It prints text, relayed as it comes.
 
-Credentials, required since nobody can log in: `DEVIN_API_KEY`, pushed as the
-`devin` service secret of the sandbox. A secret stored with `sbx secret set`
-serves as well.
+Credentials, required since nobody can log in: `DEVIN_API_KEY`. The key reaches
+the agent through the proxy of the sandbox alone, as a placeholder. A secret
+stored with `sbx secret set` serves as well.
 
 Run it with:
 

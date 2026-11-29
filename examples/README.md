@@ -140,19 +140,24 @@ just example agent-claude ~/my-project -- "explain this project"
 
 Provider keys: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` (or
 `GOOGLE_API_KEY`), `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `MISTRAL_API_KEY`,
-`NEBIUS_API_KEY`, `XAI_API_KEY`. The credentials of each agent are those of
-its profile in `fastsandbox.framework.agents`, the ones `FastSandbox.agent` uses.
+`NEBIUS_API_KEY`, `XAI_API_KEY`. The keys of each agent are those of its
+profile, `fastsandbox.Agent.keys`, as `docker-sandbox-kit` writes it, the ones
+`FastSandbox.agent` uses.
 
-A key found in the environment is given to the sandbox of the example only,
-as a sandbox-scoped service secret: the proxy of the sandbox injects it on
-outgoing requests, the agent never sees it, and it goes away with the sandbox.
+A key found in the environment is given to the sandbox of the example only, as
+a proxied key ([`common/credentials.py`](common/credentials.py)): the sandbox is
+created with a placeholder in the variable the agent reads, the proxy of the
+sandbox writes the key in its place in the requests to the hosts the kit
+declares for its service, the agent never sees it, and it goes away with the
+sandbox. A key whose service no kit of the sandbox declares is left out, with
+the reason.
 Without a key, the agent uses the credential the daemon holds for its kit, a
 Claude subscription or a secret stored with `sbx secret set <service>` for
 instance, which the proxy injects into every sandbox of that kit, those of the
 examples included; a key from the environment takes precedence for one
 sandbox. The examples never read it, and cannot tell whether there is one. A
-credential the daemon withholds instead is printed at creation, and so is a
-key it withholds when the example pushes it. Without any credential, the
+credential the daemon withholds instead is printed at creation; a proxied key
+does not depend on it. Without any credential, the
 agent offers its own login inside the session: `/login` for Claude Code, the
 device flow for Kiro; Codex can also sign in on the host beforehand with
 `sbx secret set openai --oauth`.
@@ -232,8 +237,7 @@ of each agent, linked from each example. A credential is required, since
 nobody can log in: the keys of the table above, or the credential the daemon
 holds for the kit, a Claude subscription or a secret stored with
 `sbx secret set` for instance; without any, the example warns and the agent
-fails. Kiro
-has no service secret in `sbx`, so `KIRO_API_KEY` is passed to the agent
+fails. Kiro has no service in `sbx`, so `KIRO_API_KEY` is passed to the agent
 process as is and is visible inside the sandbox.
 
 The network of the sandbox is not narrowed to the hosts of the agent: a
@@ -270,6 +274,7 @@ just example blueprint
 | [`host.py`](common/host.py) | What `sbx run` passes from the host to an agent session |
 | [`program.py`](common/program.py) | The programs of [`programs/`](common/programs/__init__.py) copied into a sandbox |
 | [`mcp.py`](common/mcp.py) | The MCP tools of the examples on standard input and output or streamable HTTP, their registration with `sbx`, the in-sandbox client |
+| [`credentials.py`](common/credentials.py) | The keys of an agent found in the environment, given to one sandbox as proxied keys (`ProxiedKey.for_service`) |
 | [`agent.py`](common/agent.py) | The flow of the agent examples, with or without the MCP server |
 | [`automation.py`](common/automation.py) | The flow of the unattended ones, on the task of [`task/`](common/task) |
 

@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING, Any, BinaryIO, Literal
 
 import common
 import fastsandbox
-from common import agent, kit
+from common import credentials, kit
 from fastsandbox import Agent, SandboxTimeoutError
 from fastsandbox.models import AttachSpec, Workspace
 
@@ -124,7 +124,7 @@ async def run(profile: Agent, prompt: str) -> None:
             task still fail after the agent.
     """
     forwarded = {name: value for name in profile.forwarded_env if (value := os.environ.get(name))}
-    if not agent.found_keys(profile) and not forwarded:
+    if not credentials.find_in_env(profile.keys) and not forwarded:
         # The credential the daemon holds for the kit, a subscription or a
         # secret stored with `sbx secret set`, applies to the sandbox, and the
         # socket does not tell whether there is one.
@@ -147,19 +147,25 @@ async def run(profile: Agent, prompt: str) -> None:
     # mounted read-only, gives the diff without the agent being able to alter
     # it.
     project, original = await asyncio.to_thread(write_project, name)
+    keys = credentials.proxied_keys(package, profile.keys)
     request = (
         package.request(name)
         .with_workspace(project)
         .with_additional_workspace(Workspace(dir=original, read_only=True))
     )
+    for key in keys:
+        request = request.with_proxied_key(key)
     print(f"task written to {project}, mounted as the workspace", file=sys.stderr)
 
     creation = client.create(kit=package, request=request)
     async with creation as sandbox, sandbox.running():
         common.report_withheld(creation.created)
-        pushed = await agent.push_credentials(sandbox, profile)
-        if pushed:
-            print(f"credentials given to the sandbox: {', '.join(pushed)}", file=sys.stderr)
+        if keys:
+            await sandbox.push_proxied_keys(*keys)
+            print(
+                f"keys given to the proxy of the sandbox: {credentials.describe(keys)}",
+                file=sys.stderr,
+            )
 
         before = await tests(sandbox, project)
         print(f"tests before the agent: exit code {before.exit_code}", file=sys.stderr)

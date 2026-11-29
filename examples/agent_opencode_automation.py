@@ -19,8 +19,8 @@ explicitly denied. It prints text, relayed as it comes.
 Credentials, required since nobody can log in: the key of any model provider:
 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` (or `GOOGLE_API_KEY`),
 `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `MISTRAL_API_KEY`, `NEBIUS_API_KEY` or
-`XAI_API_KEY`, each pushed as the service secret of its provider. A secret
-stored with `sbx secret set` serves as well.
+`XAI_API_KEY`. Each key reaches the agent through the proxy of the sandbox
+alone, as a placeholder. A secret stored with `sbx secret set` serves as well.
 
 Run it with:
 

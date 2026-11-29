@@ -1,22 +1,13 @@
 """Running a coding agent in a throw-away sandbox, with or without an MCP server.
 
-`main` is the whole flow of the `agent-*` examples: forge the kit of the
-agent without the `sbx` CLI, create a sandbox from it, give it the credentials found in the
-environment, load the MCP server of the `-mcp` variant and check it from
-inside the sandbox, and plug the terminal into the agent session, opened with
-what `sbx run` passes from the host (`common.host`).
-
-What each agent can use comes from the library: `fastsandbox.Agent` has the
-profile of each agent `sbx` knows, as `docker-sandbox-kit` writes it, with the
-services and environment variables of its keys. A key found in the environment
-is pushed to the sandbox as a sandbox-scoped service secret: the proxy of the
-sandbox injects it into outgoing requests, the agent never sees it, and it
-goes away with the sandbox. Without one, the agent uses the credential the
-daemon holds for its kit, a subscription or a secret stored with `sbx secret
-set` for instance; without either, it offers its own login inside the session.
-The daemon gives the credential a kit declares only when it authorizes it, as
-it does for the forged kits of the examples: the creation of the sandbox and
-the answer to a push name those it withholds, and the example prints them.
+`main` is the whole flow of the `agent-*` examples: forge the kit of the agent without the `sbx`
+CLI, create a sandbox from it with the placeholders of the keys found in the environment, give
+the keys to its proxy (`common.credentials`), load the MCP server of the `-mcp` variant and check
+it from inside the sandbox, and plug the terminal into the agent session, opened with what
+`sbx run` passes from the host (`common.host`). The keys each agent takes are its profile,
+`fastsandbox.Agent.keys`, as `docker-sandbox-kit` writes it. Without a key, the agent uses the
+credential the daemon holds for its kit, such as a subscription, unless the daemon withholds it
+(the creation says so); then it offers its own login inside the session, when it has one.
 """
 
 from __future__ import annotations
@@ -31,15 +22,15 @@ from typing import TYPE_CHECKING
 
 import common
 import fastsandbox
-from common import host, kit, mcp, terminal
+from common import credentials, host, kit, mcp, terminal
 from fastsandbox import Agent
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from fastsandbox import Client, KitPackage, Sandbox
+    from fastsandbox import Client, KitPackage
 
-__all__ = ["Launch", "found_keys", "main", "push_credentials", "run"]
+__all__ = ["Launch", "main", "run"]
 
 
 def main(agent: str, *, with_mcp: bool = False) -> None:
@@ -93,9 +84,12 @@ async def _session(
     """Creates the sandbox `name`, prepares it, and relays the agent session to the terminal."""
     # What `sbx run` adds from the host: the SSH agent of the sandbox, and the
     # terminal, time zone and desktop session of the agent session.
+    keys = credentials.proxied_keys(package, profile.keys)
     request = package.request(name).model_copy(
         update={"ssh_agent_socket_path": await host.ssh_agent_socket(client)}
     )
+    for key in keys:
+        request = request.with_proxied_key(key)
     if launch.workspace is not None:
         print(
             f"workspace {launch.workspace}: mounted read-write, the agent changes its files",
@@ -111,13 +105,17 @@ async def _session(
     creation = client.create(kit=package, request=request)
     async with creation as sandbox, sandbox.running():
         common.report_withheld(creation.created)
-        pushed = await push_credentials(sandbox, profile)
-        if pushed:
-            print(f"credentials given to the sandbox: {', '.join(pushed)}", file=sys.stderr)
-        elif not found_keys(profile):
+        if keys:
+            await sandbox.push_proxied_keys(*keys)
             print(
-                "no credential in the environment: the agent uses the credential the daemon "
-                "holds for its kit, or offers its own login",
+                "keys given to the proxy of the sandbox, which holds their placeholders: "
+                f"{credentials.describe(keys)}",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                "no key in the environment: the agent uses the credential the daemon holds for "
+                "its kit, or offers its own login",
                 file=sys.stderr,
             )
         if registration is not None:
@@ -129,42 +127,6 @@ async def _session(
             )
         code = await terminal.relay(await sandbox.agent_session(spec))
         print(f"agent exited with code {code}", file=sys.stderr)
-
-
-async def push_credentials(sandbox: Sandbox, profile: Agent) -> list[str]:
-    """Pushes to `sandbox` every key of the agent `profile` found in the environment.
-
-    Each one becomes a service secret of that sandbox only; the values are
-    never stored nor printed. The daemon answers each push with the services
-    it withholds: one whose credential a kit of the sandbox declares and the
-    daemon does not authorize gets nothing from the proxy, and is printed.
-
-    Returns:
-        The services the proxy injects, e.g. `["anthropic"]`.
-    """
-    pushed = []
-    for service, value in found_keys(profile):
-        outcome = await sandbox.push_service_secret(service, value)
-        if service in outcome.withheld:
-            print(
-                f"the daemon withholds the {service} credential: the proxy injects nothing for it",
-                file=sys.stderr,
-            )
-            continue
-        pushed.append(service)
-    return pushed
-
-
-def found_keys(agent: Agent) -> list[tuple[str, str]]:
-    """The keys of `agent` found in the environment, as `(service, value)`.
-
-    The value of each key is the first of its variables that is set and not empty.
-    """
-    found = []
-    for key in agent.keys:
-        if value := next((value for env in key.env if (value := os.environ.get(env))), None):
-            found.append((key.service, value))
-    return found
 
 
 @dataclass(frozen=True)
