@@ -48,11 +48,8 @@ deny                       = []
 skip                       = []
 skip-tree                  = []
 
-# Only crates.io, and the repository of `docker-sandbox`, whose crates the
-# extension takes from one commit until their release is published; no other git
-# or alternative-registry dependency.
+# Only crates.io: no git or alternative-registry dependency.
 [sources]
 unknown-registry = "deny"
 unknown-git      = "deny"
 allow-registry   = ["https://github.com/rust-lang/crates.io-index"]
-allow-git        = ["https://github.com/aartintelligent/docker-sandbox"]
