@@ -16,8 +16,9 @@ whatever happens.
 - The daemon answers a batch of rule changes with HTTP 200 and reports a
   failed change inside: `RuleChangeResult.is_applied` and `check()` tell it.
 - A host a rule cannot name is refused by the library, as the CLI refuses
-  it, before anything is sent (`InvalidRequestError`, not the
-  `InvalidInputError` of the daemon): a bare `*`, a bare IPv6 address, and
+  it, with its reason (`HostPattern`, `InvalidHostPatternError`), and so is a
+  change that names one, before anything is sent (`InvalidRequestError`, not
+  the `InvalidInputError` of the daemon): a bare `*`, a bare IPv6 address, and
   the URL and path forms the daemon would store but never apply.
 - A rule scoped to a sandbox, for a host or for an HTTP method and path, is
   removed through that sandbox: the global removal does not find it.
@@ -47,9 +48,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import fastsandbox
-from fastsandbox import NotFoundError, SandboxError
+from fastsandbox import InvalidHostPatternError, NotFoundError, SandboxError
 from fastsandbox.exceptions import InvalidInputError, InvalidRequestError, OperationFailedError
-from fastsandbox.models import NetworkCheck, Protocol, RuleChange
+from fastsandbox.models import HostPattern, NetworkCheck, Protocol, RuleChange
 
 if TYPE_CHECKING:
     from fastsandbox import Client, Policy, Sandbox
@@ -213,8 +214,23 @@ async def refused_hosts(policy: Policy) -> None:
     its rule is removed before the example fails: the global policy ends as it began.
 
     Raises:
-        SystemExit: When a host reaches the daemon, or a rule is accepted.
+        SystemExit: When a host is accepted, reaches the daemon, or a rule is accepted.
     """
+    # `HostPattern` reads a host as the CLI reads it, without the daemon: a leading `**`
+    # label stands for any number of labels, and a port narrows the rule to it. A program
+    # checks the hosts it is given this way before it writes a rule. A text that names no host
+    # raises `InvalidHostPatternError`, a `ValueError`, whose `reason` says why.
+    accepted = HostPattern("**.example.com:443")
+    print(f"host accepted: {accepted}; the CLI forms also take ?, [12], IPv4, CIDR and [IPv6]:port")
+    for host in REFUSED_HOSTS:
+        try:
+            HostPattern(host)
+        except InvalidHostPatternError as refused:
+            print(f"host refused: {refused.pattern!r}, {refused.reason}")
+        else:
+            raise SystemExit(f"error: {host} was accepted as a host")
+    # A change that names one is refused by the library the same way, not by the daemon: the
+    # daemon, which would accept the URL form and never apply it, receives nothing.
     for host in REFUSED_HOSTS:
         try:
             results = await policy.apply(RuleChange.allow(host))
@@ -227,9 +243,6 @@ async def refused_hosts(policy: Policy) -> None:
             for created in result.created:
                 await policy.remove_rule(created.rule_id)
         raise SystemExit(f"error: a rule for {host} was accepted")
-    # A leading `**` label stands for any number of labels, and a port narrows the rule to
-    # it: `**.example.com:443` is a host a rule names.
-    print("a rule names host, *.domain, **, host:port, an IPv4 address, a CIDR or [IPv6]:port")
 
 
 async def sandbox_rule(policy: Policy, sandbox: Sandbox) -> None:

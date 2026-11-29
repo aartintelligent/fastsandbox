@@ -14,7 +14,8 @@ them apart without reading messages:
 - The creation is followed as it happens (`client.sandboxes.create_stream`),
   with a port published from the start, the shared skills store turned off and
   the credential bindings file of the host recorded, as the CLI does; a failure
-  would come as an item of that stream.
+  would come as an item of that stream, and a program that relays the stream
+  reads its lines itself (`parse_create_event`).
 - A sandbox that does not exist is `NotFoundError`; a command in a stopped
   sandbox is `ConflictError`.
 - A session (`Sandbox.hold_session`) keeps the sandbox running once it is
@@ -53,6 +54,7 @@ from fastsandbox.models import (
     CreateResult,
     CreateUnknown,
     SkillsMode,
+    parse_create_event,
 )
 
 if TYPE_CHECKING:
@@ -250,6 +252,15 @@ async def streamed_creation(
         f"created {created.name} (id {created.id}), {created.status}, "
         f"after {progress} progress lines"
     )
+    # A failure comes as a line of the stream, the answer being HTTP 200: a program that
+    # relays the stream of the daemon itself reads its lines with `parse_create_event`, as
+    # `create_stream` does. This one is the shape the daemon sends for a missing kit image.
+    failure = parse_create_event(
+        '{"error": "image is not cached locally: image \\"sbx-kit-src:spec-0\\""}'
+    )
+    if not isinstance(failure, CreateFailure):
+        raise SystemExit(f"error: the line of a failed creation reads as {failure!r}")
+    print(f"a failed creation, read from its line: {failure.message}")
     return created
 
 
