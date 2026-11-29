@@ -92,15 +92,20 @@ sequenceDiagram
     participant D as sandboxd
     P->>F: app.run("run_tests", repo=".")
     F->>F: validate the inputs
-    F->>D: create a sandbox of the kit
-    F->>D: hold a session: the sandbox runs
-    F->>D: apply the network rules, push the agent credentials
+    F->>F: describe the sandbox: kit, rules, mounts, keys
+    F->>D: forge the kit, once, with the host rules as a mixin
+    F->>D: create the sandbox and hold a session: it runs
+    F->>D: apply the HTTP rules, push the keys of an agent
     F->>D: copy the uploaded directories
     F->>F: call the task with its parameters
-    F->>D: delete the sandbox
+    F->>D: remove the sandbox, its rules and its keys
     F->>F: validate the result
     F-->>P: Report
 ```
+
+The sandbox is launched from the spec its task and its inputs describe (see
+[What a run does](../framework/index.md#what-a-run-does)): the host rules of the
+task hold from its creation, its install commands included.
 
 ## Next
 

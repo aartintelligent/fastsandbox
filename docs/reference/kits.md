@@ -20,8 +20,6 @@
 
 ::: fastsandbox.LifecycleStep
 
-::: fastsandbox.McpServer
-
 ::: fastsandbox.kits.LifecycleCapability
 
 ::: fastsandbox.kits.LifecycleConfig
@@ -31,3 +29,7 @@
 ::: fastsandbox.kits.NetworkConfig
 
 ::: fastsandbox.kits.NetworkRules
+
+## The MCP servers of an agent
+
+::: fastsandbox.McpServer

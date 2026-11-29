@@ -3,8 +3,8 @@
 Full page: https://aartintelligent.github.io/fastsandbox/agents/follow/
 
 An unattended agent can run for many minutes. Four ways to see what it does:
-its events as they come, progress for the caller, the task's logs, and the
-sandbox kept after the run.
+its events as they come, progress for the caller, the task's logs and the
+report of its launch, and the sandbox kept after the run.
 
 ## API
 
@@ -23,7 +23,12 @@ sandbox kept after the run.
 - `ctx.log(message, level=logging.INFO)`: logs through the task's own logger,
   `ctx.logger`, with the task and sandbox names;
   `logging.basicConfig(level=logging.INFO)` shows it.
-- `keep=True` on the decorator: the sandbox is not deleted after the run.
+- `ctx.lease.report`: what the launch gave the sandbox (`kits`, `network`,
+  `keys` and `keys_left_out` with the reason, `mcp`, `withheld`), never a key's
+  value; the first place to look when the agent fails for want of its key. The
+  run also logs, as a warning, each credential the daemon withholds.
+- `keep=True` on the decorator: the sandbox is not deleted after the run, nor
+  after a launch that failed once it existed (`LaunchError`, `kept=True`).
   `sbx ls` lists it, `client.sandbox(name)` reaches it, and
   `ssh -o ProxyCommand="fastsandbox ssh-proxy NAME" agent@NAME` opens a shell
   in it. It stops once no session holds it and is then the user's to delete

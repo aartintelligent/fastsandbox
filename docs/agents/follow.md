@@ -2,7 +2,8 @@
 
 An unattended agent can run for many minutes. This page shows four ways to see
 what it does: its events as they come, progress reported to the caller, the
-logs of the task, and the sandbox kept after the run to look inside.
+logs of the task and the report of its launch, and the sandbox kept after the
+run to look inside.
 
 ## Stream its events
 
@@ -42,12 +43,21 @@ same way; the handler may be a plain function or a coroutine function (see
 [`ctx.log(message)`][fastsandbox.Context.log] logs through the logger of the
 task, `fastsandbox.task.<name>`, with the name of its sandbox. The standard
 `logging` module shows them: `logging.basicConfig(level=logging.INFO)` at the
-start of the program is enough.
+start of the program is enough. The run logs there too, as a warning, the
+credentials the daemon withholds from the sandbox.
+
+What the launch gave the sandbox is in
+[`ctx.lease.report`][fastsandbox.Lease.report]: its kits, its network rules,
+the keys that go to the proxy, those left out and why, and the MCP servers
+registered in the agent, never the value of a key. An agent that fails for
+want of its key shows there first (see
+[Tasks](../framework/tasks.md#the-sandbox-of-a-run)).
 
 ## Look inside after the run
 
 `keep=True` on the decorator keeps the sandbox after the run instead of
-deleting it, with what the agent left in it:
+deleting it, with what the agent left in it, and keeps it too when its launch
+fails once it exists, a startup command for instance:
 
 - `sbx ls` lists it; the task can log its name, `ctx.sandbox.name`;
 - `ssh -o ProxyCommand="fastsandbox ssh-proxy NAME" agent@NAME` opens a shell

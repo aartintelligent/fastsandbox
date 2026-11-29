@@ -1,6 +1,6 @@
 ---
 name: client
-description: The low-level async client of fastsandbox, the Python client of the Docker Sandboxes (sbx) daemon socket. Load before writing or fixing code that calls `fastsandbox.connect()` or uses `Client`, `Sandbox`, `client.create()`, `sandbox.running()`, `exec()`, `attach()`, file transfers (`write_file`, `upload_dir`, archives), ports (`PortBinding`), the network policy (`client.policy`, `RuleChange`, `allow_hosts`), credentials (`CredentialsUpdate`, `CustomSecret`), images, the event and prompt streams, SSH tunnels, the MCP gateway, daemon settings, kit packages (`Kit`, `KitCache`, `KitForge`, `KitPackage`), mixins written in Python (`Mixin`, `KitDescriptor`, `LifecycleStep`), MCP servers for the agent (`McpServer`, `Mixin.mcp`), or that catches the errors of `fastsandbox.exceptions`. For tasks declared with `FastSandbox`, load the tasks skill; for coding agents, the agents skill.
+description: The low-level async client of fastsandbox, the Python client of the Docker Sandboxes (sbx) daemon socket. Load before writing or fixing code that calls `fastsandbox.connect()` or uses `Client`, `Sandbox`, `client.create()`, `sandbox.running()`, `exec()`, `attach()`, file transfers (`write_file`, `upload_dir`, archives), ports (`PortBinding`), the network policy (`client.policy`, `RuleChange`, `allow_hosts`), credentials (`CredentialsUpdate`, `CustomSecret`, `ProxiedKey`), images, the event and prompt streams, SSH tunnels, the MCP gateway, daemon settings, kit packages (`Kit`, `KitCache`, `KitForge`, `KitPackage`), mixins written in Python (`Mixin`, `KitDescriptor`, `LifecycleStep`), MCP servers for the agent (`McpServer`, `Mixin.mcp`), a whole sandbox described as data and launched in one call (`SandboxSpec`, `KeySpec`, `Keys`, `Lease`), or that catches the errors of `fastsandbox.exceptions`. For tasks declared with `FastSandbox`, load the tasks skill; for coding agents, the agents skill.
 ---
 
 # The fastsandbox client
@@ -54,14 +54,24 @@ if __name__ == "__main__":
   directory as the base kit, an image or a Git repository as a mixin) needs
   `KitCache(sbx="sbx")`. A mixin written in Python (`Mixin`) is checked by the
   rules of the forge as it is made; `Mixin.mcp()` gives Claude Code, Copilot
-  and OpenCode MCP servers (`McpServer`) without the CLI.
+  and OpenCode MCP servers (`McpServer.host`, `remote`, `stdio`) without the
+  CLI.
+- **A whole sandbox in one call:** `SandboxSpec.agent(...)` and its `with_*`
+  methods describe the kit, workspace, network rules, keys and MCP servers;
+  `async with spec.launch(client, name, Keys.from_env(spec)) as lease:` creates
+  it, holds its session and removes it. Its host rules apply from the
+  creation, install commands included; `InvalidSpecError` before anything is
+  created, `LaunchError` once the sandbox exists.
 - **Network rules add to the daemon policy**, which may allow everything:
   `sandbox.allow_hosts()` does not block the rest, `deny_hosts()` does block.
-  Rules of a sandbox go with it; a global rule (`client.policy.apply_all()`
+  The rules of a handle apply to a sandbox that exists, after its install
+  commands ran. Rules of a sandbox go with it; a global rule (`client.policy.apply_all()`
   without `for_sandbox()`) applies to every sandbox and must be removed by its
   identifier when done.
 - **Secrets never enter the sandbox**: pushed credentials are injected by its
-  proxy. Never print or log a secret value; use dummy values in tests and
+  proxy. An API key of the program's own goes as a `ProxiedKey` (or a
+  `KeySpec` of a spec): a service secret the daemon withholds reaches nothing.
+  Never print or log a secret value; use dummy values in tests and
   examples; never read the secrets the user stored with `sbx secret set`.
 - **Files:** the target directory must exist (`exec(["mkdir", "-p", dir])`
   first); `upload_dir()` and `download_dir()` copy a directory under its own
@@ -71,9 +81,11 @@ if __name__ == "__main__":
 - **Tests:** the fake daemon of the testing module serves the life cycle,
   sessions, `exec()`, interactive sessions (`attach()`, `agent_session()`,
   answered by `on_exec` as `exec()` is), files, credentials, ports, network
-  rules and image loading. SSH tunnels answer 501; other routes (events,
-  prompts, the policy log, MCP, settings, pulls) answer 404 unless the test
-  adds them with `daemon.route()`. Load the testing skill.
+  rules and image loading, and the pulls and exports of its published kits
+  `shell` and `claude`, so that kits are forged against it. SSH tunnels answer
+  501; other routes (events, prompts, the policy log, MCP, most settings, other
+  pulls) answer 404 or fail unless the test adds them with `daemon.route()`.
+  Load the testing skill.
 - From synchronous code, `fastsandbox.run(main())` runs a coroutine.
 
 ## Map
@@ -107,7 +119,7 @@ if __name__ == "__main__":
 - [reference/files.md](reference/files.md): before moving files, directories or tar archives.
 - [reference/network.md](reference/network.md): before changing, checking or auditing network rules.
 - [reference/ports.md](reference/ports.md): before publishing a port or reaching a server in a sandbox.
-- [reference/credentials.md](reference/credentials.md): before pushing a secret or a service credential.
+- [reference/credentials.md](reference/credentials.md): before pushing a secret, a service credential or a proxied API key.
 - [reference/images.md](reference/images.md): before pulling, exporting, loading or removing images.
 - [reference/events.md](reference/events.md): before reading the event stream, the prompts, or any `Stream`.
 - [reference/ssh.md](reference/ssh.md): before opening an SSH tunnel or configuring the SSH client.

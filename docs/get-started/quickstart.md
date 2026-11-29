@@ -96,11 +96,11 @@ sequenceDiagram
     Y->>F: fastsandbox run agent.py explain --repo .
     F->>F: validate the inputs
     F->>F: forge the claude kit, without the sbx CLI
-    F->>S: create from the claude kit, with a clone of the repository
-    F->>S: push the API key, for this sandbox only
+    F->>S: create from the claude kit, with a clone of the repository and a placeholder of the key
+    F->>S: give the API key to the proxy, for this sandbox only
     F->>S: run Claude Code on the prompt
     S-->>F: EXPLAINED.md
-    F->>S: delete the sandbox, the clone and the key
+    F->>S: remove the sandbox, the clone and the key
     F-->>Y: the explanation
 ```
 

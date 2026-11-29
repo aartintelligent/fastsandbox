@@ -40,7 +40,9 @@ from fastsandbox.testing import FakeDaemon, Request, Response, fake_package
 | `daemon.route(method, pattern)` | decorator adding or replacing a route, ahead of the built-in ones: `handler(request: Request) -> Response` (plain or async); `pattern` like `/sandbox/{name}/ports` |
 | `daemon.requests_to(method, pattern)` | the recorded `Request` objects of a route |
 | `daemon.sandboxes` | sandboxes that exist, by name, in the shape of `GET /sandbox/{name}`; `sandboxes[name]["request"]` is the creation request; empty again after a task run |
-| `daemon.rules` | the network rules applied through it |
+| `daemon.rules` | the network rules applied through `POST /policy/network/rules`: those of a client (`allow_hosts`…) and the HTTP rules of a task or a spec. The host rules of a task or a spec are not there: they are a mixin of its kit, `/kits/docker-sandbox-network` in the `kits` of the creation request, its hosts in the matching `kit_artifacts` entry |
+| `daemon.kits` | the published kits it pulls and exports for the forge, by repository: `docker.io/sbx/shell` and `docker.io/sbx/claude` at first; add a `PublishedKit(descriptor, entrypoint, cmd)` for another |
+| `daemon.settings` | the daemon settings it knows: `kit.allowLocalKits`, `kit.requireSignature` (change them to see the kit policy refuse a forge) |
 | `daemon.files` | files written into sandboxes, by `(sandbox, absolute path)` |
 | `daemon.requests` | every request received, in order |
 
@@ -52,16 +54,20 @@ and `json()`.
 content_type="application/octet-stream")`: `body` is sent as JSON, `lines` as
 an NDJSON stream instead, `raw` as bytes; `hold` keeps a streamed body open.
 
-Built-in routes: daemon health; list, create, inspect, delete, start and stop
-of sandboxes; held sessions; `exec`; file upload and download; credentials;
-the ports of a sandbox; network rules (list, apply); image load and list. Any
-other route answers 404.
+Built-in routes: daemon health; list, create, inspect, delete (only the
+sandbox of `expected_id`, 409 otherwise, as the daemon does), start and stop
+of sandboxes; held sessions; `exec`; file upload and download; credentials
+(nothing withheld); the ports of a sandbox; network rules (list, apply); image
+load and list; the pull and export of its published kits and the kit settings,
+for the forge. Any other route answers 404.
 
 ## fake_package
 
 `fake_package(directory, *, agent="shell", sbx_version="v0.54.1",
-artifact=None)` writes a kit package into `directory` and returns the
-`KitPackage`. For an agent kit, `artifact` describes it:
+artifact=None)` writes a kit package into `directory`, with no image, and
+returns the `KitPackage`; a task launches its sandbox from that directory. For
+an agent kit, `artifact` describes it (it declares no service, so an agent
+task on it is given no key):
 
 ```python
 from pathlib import Path
@@ -129,25 +135,33 @@ async def test_python_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 
         commands = [r.json()["cmd"] for r in daemon.requests_to("POST", "/sandbox/{name}/exec")]
         assert ["python3", "--version"] in commands
-        assert daemon.rules  # the rule of the task was applied
-        assert daemon.sandboxes == {}  # the run deleted its sandbox
+        # The host rules of the task are a mixin of its kit, from the creation.
+        create = daemon.requests_to("POST", "/sandbox")[0].json()
+        assert "/kits/docker-sandbox-network" in create["kits"]
+        assert daemon.sandboxes == {}  # the run removed its sandbox
 ```
 
 ## Agent tasks
 
 A task declared with `@app.agent("claude")` runs against the fake daemon, its
 kit forged from the published `claude` kit the fake serves, which declares the
-service `anthropic`: set a dummy key in the environment
+service `anthropic` and its host: set a dummy key in the environment
 (`monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-key")`), and the run gives it to
-the proxy as a custom secret (`requests_to("POST",
+the proxy as a custom secret for `api.anthropic.com` (`requests_to("POST",
 "/sandbox/{name}/credentials")[-1].json()["custom_secrets"]`), the sandbox
-holding its placeholder. A `fake_package(..., agent="claude", artifact=...)`
-declares no service: its key is left out. Test:
+holding its placeholder (`requests_to("POST", "/sandbox")[0].json()["environment"]`).
+`ctx.lease.report` says what the launch did: `keys`, `keys_left_out`, `kits`,
+`mcp`. The fake serves only the `shell` and `claude` kits: another agent
+(`codex`…) needs its `PublishedKit` in `daemon.kits`. Test:
 
-- the declaration: `task = app.get_task("fix_bug")`, `task.agent` (an `Agent`),
-  `task.input_schema`, the markers of `task.parameters`, `task.timeout`;
+- the declaration: `task = app.get_task("fix_bug")`, `task.agent` (an `Agent`,
+  equal to `"claude"`), `task.mcp`, `task.network`, `task.input_schema`, the
+  markers of `task.parameters`, `task.timeout`;
 - the command a prompt would run, from inside a task:
   `agent.command("prompt")` (an `AgentRunner` parameter) does not run it;
+- the MCP servers of a task: the creation request lists
+  `/kits/docker-sandbox-mcp-claude` in its `kits`, and `ctx.mcp_token(name)`
+  gives the token of a server of the host for the run;
 - the run of the agent itself: `ctx.agent.prompt`, `stream` and `session` run
   on the fake, whose `on_exec` handler answers the command of the agent (branch
   on `cmd[0]`, its program); what a test asserts about the agent is what that

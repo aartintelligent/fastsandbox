@@ -112,10 +112,12 @@ kit cache    memory, kits forged without the sbx CLI
 
 The first sandbox of a kit forges it: the daemon pulls the published image of
 the base kit, once, then the forge rebuilds the kit from it in a few seconds.
-A kit that only the `sbx` CLI builds or resolves (a directory as the base kit,
-an image or a Git repository as a mixin) is compiled by the CLI when asked,
-which can take a few minutes for an agent kit; `fastsandbox kits compile` does
-it ahead of a run:
+The package is kept for the next sandboxes of the same composition, for as
+long as it suits the daemon. A kit that only the `sbx` CLI builds or resolves
+(a directory or a Git repository as the base kit; an image, a ZIP file or a
+Git repository as a mixin) is compiled by the CLI when asked, which can take a
+few minutes for an agent kit; `fastsandbox kits compile` does it ahead of a
+run:
 
 ```sh
 fastsandbox kits compile ./kits/my-local-kit

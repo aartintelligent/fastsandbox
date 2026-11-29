@@ -30,12 +30,11 @@ client, [`client.kits`][fastsandbox.Client.kits], a
   Python included: a mixin changed is forged again. A package is used again
   while it suits the daemon ([`KitPackage.suits()`][fastsandbox.KitPackage.suits]):
   one forged by this version of fastsandbox for the API the daemon speaks.
-- A composition is made once at a time, whatever the callers and their event
-  loops; [`refresh()`][fastsandbox.KitCache.refresh] makes it again, for a
-  base kit of a registry that moved since.
+- A composition is made by one caller at a time, whatever their event loops.
 
 `docker-sandbox-kit` keeps the packages: the cache only chooses where, and
-whether they are forged or compiled.
+whether they are forged or compiled
+([`compiles`][fastsandbox.KitCache.compiles]).
 
 ```python title="docs_src/client/kits.py" hl_lines="7 11"
 --8<-- "docs_src/client/kits.py"
@@ -43,6 +42,20 @@ whether they are forged or compiled.
 
 [`client.package(kit)`][fastsandbox.Client.package] gives the package of a
 kit, made now unless kept; given a package, it returns it as it is.
+[`KitCache.package(client, kit)`][fastsandbox.KitCache.package] does the same
+with a cache of one's choice, and
+[`refresh(client, kit)`][fastsandbox.KitCache.refresh] makes the package again
+in place of the one kept: for a base kit of a registry or a Git repository
+that moved since, which the cache does not see by itself.
+
+```python title="docs_src/client/kit_cache.py" hl_lines="11 13 16 20"
+--8<-- "docs_src/client/kit_cache.py"
+```
+
+A package held in memory has no directory: [`save(dir)`][fastsandbox.KitPackage.save]
+writes it into one, for a later process, a
+[sandbox spec](blueprint.md#writing-a-spec) or a FastSandbox task, which take
+a package by its directory.
 
 ### Compiling with the CLI
 
@@ -85,7 +98,7 @@ by rules its audit measured on the CLI:
 | Text | As the base kit | As a mixin |
 |---|---|---|
 | a name without a slash: `claude`, `tools` | an agent `sbx` knows, whatever the working directory holds; any other name is refused | a directory of the working directory; refused when there is none |
-| a path written as one: `./kit`, `../kit`, `/srv/kit`, `~/kit` | a directory, which only the CLI builds | a directory, whose `spec.yaml` the forge reads |
+| a path written as one: `./kit`, `../kit`, `/srv/kit`, `~/kit` | a directory, which only the CLI builds | a directory, whose `spec.yaml` the forge reads; refused when it is not one |
 | a name with a slash: `ghcr.io/acme/kit:1`, or `oci://…` | a published image, which the forge rebuilds | an image, which only the CLI resolves |
 | `git+https://…`, `git+ssh://…` | a Git repository, which only the CLI builds | a Git repository, which only the CLI resolves |
 
@@ -104,8 +117,8 @@ does: an argument the kit does not declare, or a value it refuses, raises
 [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError] before anything
 is created, as does a mixin it cannot take, or a kit not named as the CLI
 names one. As the CLI, an argument may name its kit, `claude.model=…` for the
-base kit `claude`; a mixin declares none. A mixin directory that cannot be read
-raises [`HostFileError`][fastsandbox.exceptions.HostFileError].
+base kit `claude`; a mixin declares none. A mixin directory whose `spec.yaml`
+cannot be read raises [`HostFileError`][fastsandbox.exceptions.HostFileError].
 [`KitForge`][fastsandbox.KitForge] forges without the cache, in memory or into
 a directory of one's choice, and [`check(kit)`][fastsandbox.KitForge.check]
 checks a kit before anything is pulled: its base kit, the arguments that name
@@ -142,7 +155,11 @@ takes it as it takes a directory:
   `spec.yaml`, which the CLI reads too.
   [`KitDescriptor.parse()`][fastsandbox.KitDescriptor.parse], `read()` and
   `from_json()` read a descriptor, [`Mixin.read(dir)`][fastsandbox.Mixin.read]
-  the mixin of a directory.
+  the mixin of a directory, and
+  [`Mixin.from_ref(text)`][fastsandbox.Mixin.from_ref] the mixin a text names,
+  as `sbx create --kit` reads it: a directory, refused otherwise.
+  [`Mixin.to_json()`][fastsandbox.Mixin.to_json] is the form the crate reads,
+  its reference and its descriptor, as a sandbox spec holds it.
 - A mixin is checked when it is made, by the rules of the forge, which
   `docker-sandbox-kit` holds: a host the CLI refuses, a URL or a path in place
   of a host, a command without a word, an install command in the background,
@@ -159,23 +176,35 @@ takes it as it takes a directory:
 ### MCP servers for the agent
 
 [`Mixin.mcp(agent, *servers)`][fastsandbox.Mixin.mcp] is a mixin the crate
-builds: it registers [`McpServer`][fastsandbox.McpServer]s in the
-configuration of the agent when the sandbox is created, `claude mcp add` for
-Claude Code, and the same for Copilot and OpenCode, and allows their hosts. A
-server of the host ([`McpServer.host(name, port)`][fastsandbox.McpServer.host])
-is reached from the sandbox at `host.docker.internal`, with a bearer token the
-creation request gives:
+builds, `/kits/docker-sandbox-mcp-<agent>`: its install commands register
+[`McpServer`][fastsandbox.McpServer]s in the configuration of the agent when
+the sandbox is created, as the user `agent` (`claude mcp add` for Claude Code,
+and the same for Copilot and OpenCode), and it allows the hosts of those
+reached at a URL. Nothing is registered with the daemon or written on the
+host. A server is one of three kinds:
 
-```python
-from fastsandbox import Kit, McpServer, Mixin
+| Server | Reached by the agent | Token |
+|---|---|---|
+| [`McpServer.host(name, port)`][fastsandbox.McpServer.host] | a process of the host, on `port` of its loopback, at `http://host.docker.internal:<port>/mcp` | in `DOCKER_SANDBOX_MCP_<NAME>_TOKEN`, which the creation sets |
+| [`McpServer.remote(name, url)`][fastsandbox.McpServer.remote] | at `url`, over the network | none, or the variable of [`with_bearer_env(env)`][fastsandbox.McpServer.with_bearer_env] |
+| [`McpServer.stdio(name, program)`][fastsandbox.McpServer.stdio] | a program it starts in the sandbox, its arguments given by [`with_args(*args)`][fastsandbox.McpServer.with_args] | none: it inherits the variables of the sandbox |
 
-tools = McpServer.host("project-tools", 47813)
-kit = Kit(base="claude", mixins=(Mixin.mcp("claude", tools),))
-sandbox = await client.create(kit=kit, env=tools.env(token))
+The tokens are not part of the mixin, so that one package serves sandboxes of
+tokens of their own: [`server.env(token)`][fastsandbox.McpServer.env] gives the
+variables of the creation request that hold one.
+
+```python title="docs_src/client/kit_mcp.py" hl_lines="7 9 16"
+--8<-- "docs_src/client/kit_mcp.py"
 ```
 
-See [Give it tools](../agents/tools.md#a-server-of-the-task) for the
-token, the remote servers and what the server of the host is to accept.
+An agent other than `claude`, `copilot` or `opencode`, two servers of the same
+name, a stdio server given a token or a server reached at a URL given
+arguments raise [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError]
+where the mixin is made. [`to_json()`][fastsandbox.McpServer.to_json] and
+[`McpServer.from_json()`][fastsandbox.McpServer.from_json] are the JSON form of
+a server, as a [sandbox spec](blueprint.md) holds it. See
+[Give it tools](../agents/tools.md#a-server-of-the-task) for what the server
+of the host is to accept.
 
 ## Packages
 

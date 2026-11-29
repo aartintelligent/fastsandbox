@@ -40,7 +40,7 @@ daemon cannot be reached, and `UnsupportedVersionError` (with `found` and
 | `events: Events`, `prompts: Prompts` | the event and prompt streams |
 | `policy: Policy` | the network policy |
 | `mcp: Mcp` | the MCP gateway settings |
-| `async package(kit) -> KitPackage` | the package of a kit, forged without the `sbx` CLI on first use |
+| `async package(kit) -> KitPackage` | the package of a kit, made on first use by `kits`: forged without the `sbx` CLI, or compiled by a cache given it; a package is returned as is |
 | `create(...) -> Creation` | a new sandbox (see [sandboxes](sandboxes.md)) |
 
 Each property access builds a new, cheap handle. A `Client` can be used as an

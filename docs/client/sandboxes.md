@@ -35,7 +35,9 @@ answered, a [`Created`][fastsandbox.models.Created]: the identifier of the
 sandbox, its agent, its state, its MCP gateway, and `withheld`, the
 credentials its kits declare that the daemon does not authorize (see
 [Withheld credentials](credentials.md#withheld-credentials)). A sandbox runs
-right after its creation.
+right after its creation. A [sandbox spec](blueprint.md) goes further in one
+call: the creation, the session, the network rules from the creation, the
+API keys and the MCP servers of the agent, and the removal.
 
 The arguments adjust the creation request of the kit:
 

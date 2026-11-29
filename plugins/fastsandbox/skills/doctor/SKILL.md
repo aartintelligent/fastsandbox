@@ -51,11 +51,12 @@ fastsandbox supports, the number of sandboxes and the kit cache. Read it:
 ## 4. The kits
 
 A kit is forged without the `sbx` CLI on its first use: the daemon pulls the
-image of its base kit once, then it takes seconds. Nothing to prepare. Only a
-kit that the CLI alone resolves (a local kit directory, a mixin given by
-reference) needs `KitCache(sbx="sbx")`; for such a kit, suggest
-`uv run fastsandbox kits compile <kit>` ahead of time, and run it only if they
-agree.
+image of its base kit once, then it takes seconds, and the package is kept
+for the next sandboxes. Nothing to prepare. Only a kit that the CLI alone
+resolves (a directory or a Git repository as the base kit; an image, a ZIP
+file or a Git repository as a mixin) needs `KitCache(sbx="sbx")`; for such a
+kit, suggest `uv run fastsandbox kits compile <kit>` ahead of time, and run it
+only if they agree.
 
 ## 5. The agent keys
 
@@ -71,9 +72,16 @@ Map them to the agents: `claude` reads `ANTHROPIC_API_KEY`; `codex`
 `OPENAI_API_KEY`, else `CODEX_API_KEY`; `copilot` `COPILOT_GITHUB_TOKEN`, else
 `GH_TOKEN`, else `GITHUB_TOKEN`; `cursor` `CURSOR_API_KEY`; `devin`
 `DEVIN_API_KEY`; `droid` `FACTORY_API_KEY`; `kiro` `KIRO_API_KEY`;
-`docker-agent` and `opencode` the keys of the model providers. A key missing
-here is not an error: a secret stored with `sbx secret set` applies when none
-is given.
+`docker-agent` and `opencode` the keys of the model providers
+(`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `GOOGLE_API_KEY`,
+`OPENROUTER_API_KEY`, `GROQ_API_KEY`, `MISTRAL_API_KEY`, `NEBIUS_API_KEY`,
+`XAI_API_KEY`). The profiles of the package say the same:
+`uv run python -c "from fastsandbox import Agent; print(Agent.CODEX.keys)"`
+prints the services and variables of an agent, never a value. Each key found
+goes to the proxy of the sandbox of a run, never into the sandbox, but
+`KIRO_API_KEY`, which `sbx` knows no service for and which is visible inside
+it. A key missing here is not an error: a secret stored with `sbx secret set`
+applies when none is given.
 
 ## 6. Report
 

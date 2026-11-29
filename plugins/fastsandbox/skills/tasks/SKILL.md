@@ -6,9 +6,10 @@ description: Declaring and running FastSandbox applications - `FastSandbox(...)`
 # Tasks
 
 A FastSandbox application declares tasks with decorators on typed functions.
-Each run of a task gets a throw-away sandbox of Docker Sandboxes: created from
-the kit of the task, given its network rules and host directories, held
-running while the function runs, then deleted. fastsandbox connects to the
+Each run of a task gets a throw-away sandbox of Docker Sandboxes, launched from
+a sandbox spec its task and inputs describe (kit, network rules, variables,
+resources, host directories, the keys of an agent), held by its lease
+(`ctx.lease`) while the function runs, then removed. fastsandbox connects to the
 socket of the daemon of Docker Sandboxes: it must be installed and running for
 the current user (`sbx version` answers), or every run raises
 `DaemonUnavailableError`.
@@ -33,24 +34,30 @@ the current user (`sbx version` answers), or every run raises
   `Uploaded(target)` (a copy). A mount is live: what the sandbox changes
   changes the host. Name a mounted directory inside the sandbox with
   `str(path.resolve())`.
-- **Network rules add to the policy of the daemon.** `Network.allow(...)` does
-  not block the other hosts; `Network.deny(...)` blocks its hosts. The rules
-  are scoped to the sandbox of the run and go with it.
-- **`timeout` bounds the function only**: the creation of the sandbox, its
-  preparation and the dependencies come before the deadline starts. Over it,
+- **Network rules add to the policy of the daemon**, which allows every host by
+  default. `Network.allow(...)` does not block the other hosts;
+  `Network.deny(...)` blocks its hosts. Host rules apply from the creation of
+  the sandbox (install commands included); `allow_http`/`deny_http` need
+  `methods=` and apply once it runs. The rules are scoped to the sandbox of
+  the run and go with it.
+- **`timeout` bounds the function only**: the launch of the sandbox, the
+  uploads and the dependencies come before the deadline starts. Over it,
   `SandboxTimeoutError` (`after` = the timeout in seconds). A command has its
   own `timeout=` on `ctx.sandbox.exec`.
 - **A synchronous `def` task runs in a worker thread**: reach the sandbox with
   `ctx.wait(ctx.sandbox.exec(...))`. A thread cannot be interrupted: after a
   timeout it keeps running until it returns.
 - **The sandbox is deleted whatever happens**, an error or a timeout included,
-  unless `keep=True`: then it is left for you to inspect and to delete.
+  unless `keep=True`: then it is left for you to inspect and to delete, also
+  when its launch fails once it exists (`LaunchError`, `kept=True`).
 - **Start the application once for many runs** with `async with app:`: one
   client and one lifespan for every run inside. Without it, each run connects
   and enters the lifespan on its own.
 - **The first run of a kit forges it** without the `sbx` CLI (seconds, once
   the daemon holds the image of its base kit) and keeps it in memory; a kit
-  only the CLI resolves needs `FastSandbox(kits=KitCache(sbx="sbx"))`.
+  only the CLI resolves needs `FastSandbox(kits=KitCache(sbx="sbx"))`. A
+  `KitPackage` given as `kit=` must have a directory: one held in memory
+  raises `TaskError` (`package.save(dir)` first).
 - **Agent tasks** (`@app.agent("claude")`, `ctx.agent`) are covered by the
   `agents` skill; the sandbox API used through `ctx.sandbox` by the `client`
   skill; tests without a daemon by the `testing` skill.
@@ -95,7 +102,7 @@ fastsandbox run app.py run_tests --repo .
 
 | Need | API | Reference |
 |---|---|---|
-| Declare a task, its kit, CPUs, memory, environment, deadline | `@app.task(...)`, `FastSandbox(...)` | [tasks.md](reference/tasks.md) |
+| Declare a task, its kit, CPUs, memory, environment, deadline; what the launch did | `@app.task(...)`, `FastSandbox(...)`, `ctx.lease.report` | [tasks.md](reference/tasks.md) |
 | Validate inputs and results, JSON schemas | the signature, `Task.input_schema`, `Task.output_schema` | [inputs-outputs.md](reference/inputs-outputs.md) |
 | Give the sandbox host directories | `WorkspaceDir`, `Mounted`, `Uploaded` | [host-paths.md](reference/host-paths.md) |
 | Allow or deny hosts | `Network` | [network.md](reference/network.md) |
@@ -106,8 +113,9 @@ fastsandbox run app.py run_tests --repo .
 
 ## References
 
-- [reference/tasks.md](reference/tasks.md): the options of a task, timeouts,
-  synchronous tasks, logging and progress, the `Task` object.
+- [reference/tasks.md](reference/tasks.md): the options of a task, the sandbox
+  of a run and its lease, timeouts, synchronous tasks, logging and progress,
+  the `Task` object.
 - [reference/inputs-outputs.md](reference/inputs-outputs.md): what the
   signature accepts and refuses, results, schemas, inputs on the command line.
 - [reference/host-paths.md](reference/host-paths.md): the three markers, clone

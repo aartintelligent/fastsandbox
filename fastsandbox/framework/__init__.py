@@ -1,8 +1,9 @@
 """FastSandbox: a declarative framework for tasks and agents that run in throw-away sandboxes.
 
 The part of fastsandbox that is Python alone: an application declares tasks with decorators, and
-each run of a task gets a sandbox of its own, created from its kit, given its network rules and
-credentials, kept running while the task runs, and deleted afterwards. The signature of a task
+each run of a task gets a sandbox of its own, launched from the sandbox spec its task and its
+inputs describe (its kit, network rules, mounts and keys), kept running while the task runs, and
+removed afterwards. The signature of a task
 drives the rest: its inputs and result are validated by Pydantic, its context and dependencies are
 injected, and markers mount or upload host directories.
 """

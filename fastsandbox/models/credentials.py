@@ -26,7 +26,9 @@ class CustomSecret(Model):
     The sandbox only sees the placeholder `sentinel`.
 
     Attributes:
-        env_name: Environment variable holding the placeholder in the sandbox.
+        env_name: Environment variable the placeholder is meant for, recorded with the
+            secret; the daemon sets no such variable in the sandbox, its creation request
+            does (`CreateRequest.with_env`, or `with_proxied_key` for a `ProxiedKey`).
         sentinel: Placeholder visible inside the sandbox.
         target: Primary target host.
         targets: Every host or pattern the real value is sent to.

@@ -24,16 +24,21 @@ does not deny the rest. To confine a sandbox, check the policy the daemon
 applies by default, deny what must stay out, and read the activity log after a
 run:
 
-- [`Network`][fastsandbox.Network] on a task, or
+- [`Network`][fastsandbox.Network] on a task, the rules of a
+  [`SandboxSpec`][fastsandbox.SandboxSpec], or
   [`allow_hosts()`][fastsandbox.Sandbox.allow_hosts] and
   [`deny_hosts()`][fastsandbox.Sandbox.deny_hosts] on a sandbox: rules scoped
-  to that sandbox, which go with it.
+  to that sandbox, which go with it. The host rules of a task or a spec are a
+  mixin of its kit, in force from the creation of the sandbox, its install
+  commands included; its HTTP rules apply once it runs, and the
+  [report](../client/blueprint.md) of the launch says when its allowances
+  restrict nothing.
 - [`client.policy`][fastsandbox.Policy]: the global rules, checks of a host
   against the policy, and the log of what sandboxes reached.
 
-An agent task with network rules also allows the hosts its agent needs (the
-hosts its kit declares), unless the task turns that off; see
-[Network rules](../framework/network.md).
+The kit of an agent declares the hosts its agent needs, and the daemon allows
+them for its sandbox; a refusal that covers the host of a key or of an MCP server fails the
+launch before anything is created. See [Network rules](../framework/network.md).
 
 ## Credentials
 
@@ -42,6 +47,12 @@ hosts its kit declares), unless the task turns that off; see
   the requests to the hosts the kit declares for their service, the sandbox
   only holds a placeholder, and they go with the sandbox. See
   [Proxied keys](../client/credentials.md#proxied-keys).
+- **Keys in clear.** A variable that `sbx` knows no service for goes into the
+  sandbox as it is, visible inside it: `KIRO_API_KEY` for `kiro`, and whatever
+  a task or a spec sets with `env`. A secret belongs in a key, not a variable.
+- **Tokens of MCP servers.** The token of an MCP server of the host is drawn
+  for each run, the sandbox's own: the server checks it, and so tells that
+  sandbox apart from every other process of the host.
 - **Global secrets.** Secrets stored with `sbx secret set <service>` are
   injected into every sandbox, those of fastsandbox included; a secret pushed
   for one sandbox takes precedence there.

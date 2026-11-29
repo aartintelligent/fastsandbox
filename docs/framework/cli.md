@@ -92,7 +92,8 @@ with their traceback. An interruption with ++ctrl+c++ exits with status 130.
 `fastsandbox info` connects to the daemon and prints the socket, the version of
 `sbx` and its health, the API version of the daemon and the range this release
 supports, the number of sandboxes and the directory of the kit cache, or
-`memory` when kits are forged and kept in memory. A daemon
+`memory, kits forged without the sbx CLI` when the cache keeps them in memory.
+A daemon
 whose API version is outside the supported range is reported with a warning
 instead of an error.
 
@@ -103,7 +104,8 @@ cache on disk, `~/.cache/fastsandbox/kits` unless `FASTSANDBOX_KIT_CACHE` names
 another directory, and prints where. Tasks forge their kits without the CLI,
 in a few seconds: compiling ahead of time is for a kit only the CLI resolves,
 given to an application whose cache compiles with the CLI
-(`FastSandbox(kits=KitCache(sbx="sbx"))`).
+(`FastSandbox(kits=KitCache(sbx="sbx"))`), which then launches its sandboxes
+from the package of that directory while it suits the daemon.
 
 ```sh
 fastsandbox kits compile claude

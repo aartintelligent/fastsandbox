@@ -35,7 +35,10 @@ Follow the rules of those skills, and in particular:
   annotation, a Pydantic model for anything structured;
 - host directories come in through a marker: `Uploaded(...)` or
   `WorkspaceDir(clone=True)` unless the task must change the host;
-- a `timeout`, and `Network` rules for anything unattended;
+- a `timeout`, and `Network` rules for anything unattended (`allow_http` and
+  `deny_http` take `methods=`);
+- tools for an agent through `mcp=[McpServer...]` and `ctx.mcp_token`, keys
+  through the environment of the caller, never through `env` or an input;
 - for an agent, the result is checked in the sandbox (tests, a build), and the
   work leaves as a patch, a file or a report;
 - a docstring: it is the description `fastsandbox tasks` shows.
@@ -50,7 +53,7 @@ Add its test next to the others (`testing` skill):
 - an agent task: run it against the fake daemon too, `on_exec` answering the
   command of the agent (branch on `cmd[0]`), and assert on what the task does
   with that answer, and on what it declares (its agent, its network rules, its
-  markers, its inputs and result schemas).
+  MCP servers, its markers, its inputs and result schemas).
 
 Run the tests (`uv run pytest`) until they pass.
 

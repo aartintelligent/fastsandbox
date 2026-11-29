@@ -3,8 +3,9 @@
 A sandbox reaches services with credentials it never holds: the program pushes
 them to the daemon through the socket, and the proxy of the sandbox writes
 them into the requests that go to their hosts. Inside, the sandbox only sees
-placeholders. This page covers custom secrets, the credentials of the services
-`sbx` knows, and their updates.
+placeholders. This page covers custom secrets, the proxied keys that give an
+agent an API key of the program's own, the credentials of the services `sbx`
+knows, and their updates.
 
 ```python title="docs_src/client/credentials.py" hl_lines="12-16 18 21"
 --8<-- "docs_src/client/credentials.py"
@@ -42,18 +43,15 @@ custom secrets replace those of the sandbox, with one exception:
 A [`ProxiedKey`][fastsandbox.ProxiedKey] is the custom secret of an API key,
 made by `docker-sandbox`, whose value never comes back to Python: the key of
 the program's own, for the hosts it names, or for those the kits of a package
-declare for a service.
+declare for a service. It is the way to give an agent its key.
 
-```python
-from fastsandbox import ProxiedKey
-
-key = ProxiedKey.for_service(package, "anthropic", "ANTHROPIC_API_KEY", api_key)
-request = package.request("job-42").with_proxied_key(key)
-async with client.create(kit=package, request=request) as sandbox:
-    await sandbox.push_proxied_keys(key)
+```python title="docs_src/client/proxied_keys.py" hl_lines="11-13 17 20"
+--8<-- "docs_src/client/proxied_keys.py"
 ```
 
-- `ProxiedKey(env, hosts, value)` writes the key for `hosts`;
+- `ProxiedKey(env, hosts, value)` writes the key for `hosts`, and raises
+  [`InvalidRequestError`][fastsandbox.exceptions.InvalidRequestError] for a
+  variable that is not one, or no host;
   [`ProxiedKey.for_service(package, service, env, value)`][fastsandbox.ProxiedKey.for_service]
   for the hosts the kits of `package` inject the key of `service` into, and
   raises [`InvalidRequestError`][fastsandbox.exceptions.InvalidRequestError]
@@ -63,17 +61,22 @@ async with client.create(kit=package, request=request) as sandbox:
   sandbox and every command run in it.
 - [`sandbox.push_proxied_keys(*keys)`][fastsandbox.Sandbox.push_proxied_keys]
   gives the proxy the keys, once the sandbox exists: they replace the custom
-  secrets of the sandbox, so one call carries every key.
+  secrets of the sandbox, so one call carries every key. The key is written
+  in the requests to its hosts only, whatever the network rules of the sandbox
+  allow.
 
 Unlike the credential of a service, a proxied key does not depend on the daemon
 authorizing the credential a kit declares (see
 [Withheld credentials](#withheld-credentials)). A
-[sandbox spec](blueprint.md#keys) gives its keys this way.
+[sandbox spec](blueprint.md#keys) gives its keys this way, and FastSandbox the
+keys of the agents it runs.
 
 ## Credentials of services
 
 The services `sbx` knows, `github` or `openai` for instance, have credentials
-of their own. [`push_service_secret(service, value)`][fastsandbox.Sandbox.push_service_secret]
+of their own, which the daemon stores (`sbx secret set`) and the proxy injects
+for the credentials the kits of a sandbox declare, when the daemon authorizes
+them. [`push_service_secret(service, value)`][fastsandbox.Sandbox.push_service_secret]
 gives one to a sandbox as `sbx secret set SERVICE --sandbox` does, and
 [`remove_service_secret(service)`][fastsandbox.Sandbox.remove_service_secret]
 takes it back as `sbx secret rm` does. The daemon records where each credential
@@ -119,7 +122,11 @@ if "openai" in outcome.withheld:
     print("the proxy gives the sandbox no openai credential")
 ```
 
+A value pushed for a withheld service reaches nothing: give the key of the
+program's own as a [proxied key](#proxied-keys) instead.
+
 !!! tip
     Push only the credentials a sandbox needs: they are scoped to it and go
-    with it. FastSandbox does this for the agents it runs, from the
-    environment of the host (see [Agents](../framework/agents.md)).
+    with it. FastSandbox gives the agents it runs the keys their profile names,
+    from the environment of the host, as proxied keys (see
+    [Agents](../framework/agents.md)).

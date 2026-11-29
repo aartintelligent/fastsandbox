@@ -39,12 +39,14 @@ An agent reaches MCP servers in one of two ways:
   `McpServer.from_json(form)` reads one.
 - `server.env(token) -> dict[str, str]`: the variable of the creation request
   that gives the server its token; `ValueError` for a server without one.
-- `Mixin.mcp(agent, *servers) -> Mixin`: the mixin, built by the crate;
-  `InvalidKitError` for an agent other than `claude`, `copilot` or `opencode`,
-  no server, two of the same name, a name, URL or variable it cannot register, a
-  stdio server given a token or a server at a URL given arguments. Compose it
-  with the kit of the agent: `kit=Kit(base="claude", mixins=(Mixin.mcp("claude",
-  tools),))`.
+- What `mcp=` does, the launch builds: the mixin `/kits/docker-sandbox-mcp-<agent>`
+  (`Mixin.mcp(agent, *servers)`, for the client), whose install commands
+  register the servers. An agent other than `claude`, `copilot` or `opencode`,
+  two servers of the same name, a name, URL or variable it cannot register, a
+  stdio server given a token or a server at a URL given arguments fail the run
+  before anything is created (`InvalidKitError` or `InvalidSpecError`). Do not
+  compose `Mixin.mcp` and draw a token by hand in a task: `mcp=` does both,
+  per run.
 - `await ctx.sandbox.load_mcp_server(server)`: loads a server registered with
   `sbx mcp add` into the gateway of the run's sandbox; raises `NotFoundError`
   when the server is not registered. Returns the loaded server.
@@ -59,35 +61,46 @@ An agent reaches MCP servers in one of two ways:
 ## Example
 
 ```python
-import secrets
+import contextlib
+from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastsandbox import Context, FastSandbox, Kit, McpServer, Mixin, WorkspaceDir
+from fastsandbox import Context, FastSandbox, McpServer, WorkspaceDir
 
-# Served by a program of the host on 127.0.0.1:47813, which checks this token.
-TOKEN = secrets.token_urlsafe(32)
+# Served by this program on 127.0.0.1:47813: it accepts the tokens of the runs, and no other.
 tools = McpServer.host("docs-tools", 47813)
 
-app = FastSandbox("docs-checks")
+
+@contextlib.asynccontextmanager
+async def lifespan(app: FastSandbox) -> AsyncIterator[dict[str, Any]]:
+    # The tokens the server of the host checks in the `Authorization` header of a request.
+    yield {"tokens": set()}
 
 
-@app.agent(
-    "claude",
-    kit=Kit(base="claude", mixins=(Mixin.mcp("claude", tools),)),
-    env=tools.env(TOKEN),
-    timeout="20m",
-)
+app = FastSandbox("docs-checks", lifespan=lifespan)
+
+
+@app.agent("claude", mcp=[tools], timeout="20m")
 async def check_docs(ctx: Context, repo: Annotated[Path, WorkspaceDir(clone=True)]) -> str:
     """Has Claude Code check a README against the docs, with the tools of an MCP server."""
-    workdir = str(repo.resolve())
-    await ctx.agent.prompt(
-        "With the tools of the docs-tools MCP server, check that README.md matches "
-        "the documentation, and write what differs to DIFFERENCES.md.",
-        working_dir=workdir,
-    )
-    return await ctx.sandbox.read_text(f"{workdir}/DIFFERENCES.md")
+    token = ctx.mcp_token("docs-tools")
+    ctx.state["tokens"].add(token)
+    try:
+        workdir = str(repo.resolve())
+        await ctx.agent.prompt(
+            "With the tools of the docs-tools MCP server, check that README.md matches "
+            "the documentation, and write what differs to DIFFERENCES.md.",
+            working_dir=workdir,
+        )
+        return await ctx.sandbox.read_text(f"{workdir}/DIFFERENCES.md")
+    finally:
+        ctx.state["tokens"].discard(token)
 ```
+
+A remote server: `mcp=[McpServer.remote("search", "https://mcp.example.com/mcp")]`
+(its host is allowed by the mixin); a program in the sandbox:
+`mcp=[McpServer.stdio("lint", "ruff-mcp").with_args("--stdio")]`.
 
 Through the gateway instead, for a server registered with
 `sbx mcp add docs-tools ...`: keep the agent's own kit and call
@@ -100,10 +113,13 @@ Through the gateway instead, for a server registered with
   SDK, guarded against DNS rebinding, accepts as it is.
 - The proxy writes no secret into requests to the host: the sandbox holds the
   token of a server of the host, and only that token tells it apart from the
-  other processes of the host. Make it random (`secrets.token_urlsafe(32)`)
-  and have the server refuse any other. Never put a real key in `env`: for a remote server
-  behind a key, give the sandbox a `CustomSecret` for its host whose `env_name`
-  is the variable of `with_bearer_env`, so that the sandbox sees a placeholder.
+  other processes of the host. The run draws it; have the server accept the
+  tokens `ctx.mcp_token` gives, while their runs last, and refuse any other.
+- Never put a real key in `env`, which is in clear in the sandbox. An agent
+  task has no key of its own beside those of its agent: a remote server behind
+  a key needs a sandbox launched with the client, whose spec gives the key
+  (`KeySpec.for_hosts(env, [host])`) for the variable of `with_bearer_env`, so
+  that the sandbox sees a placeholder.
 - The token is not part of the mixin: one forged package serves sandboxes with
   tokens of their own. A new port is a new mixin, and a new composition.
 - Name the server in the prompt so the agent reaches for its tools.

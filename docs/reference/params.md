@@ -12,3 +12,5 @@ network rules of a task.
 ::: fastsandbox.Uploaded
 
 ::: fastsandbox.Network
+
+::: fastsandbox.framework.network.HttpRule

@@ -12,7 +12,7 @@ A parameter annotated with one of these types is injected, not an input:
 
 | Annotation | Receives |
 |---|---|
-| [`Context`][fastsandbox.Context] | The context of the run: `sandbox`, `client`, `task`, `app`, `state`, `run_id`, `logger` |
+| [`Context`][fastsandbox.Context] | The context of the run: `sandbox`, `lease`, `client`, `task`, `app`, `state`, `run_id`, `logger`; for an agent task, `agent` and `mcp_token(name)` |
 | [`Sandbox`][fastsandbox.Sandbox] | The sandbox of the run, `ctx.sandbox` |
 | [`Client`][fastsandbox.Client] | The client of the daemon, `ctx.client` |
 | [`AgentRunner`][fastsandbox.AgentRunner] | The agent of the sandbox, `ctx.agent`, for an [agent task](agents.md) |

@@ -14,7 +14,11 @@ the policy and reads what the sandboxes reached.
 ## The rules of one sandbox
 
 A sandbox handle changes the rules of that sandbox only, and they go with it
-when it is deleted.
+when it is deleted. They apply from the moment they are added, to a sandbox
+that exists already, so they do not cover the install commands of its kits:
+rules that do are a mixin of the kit, given by a
+[sandbox spec](blueprint.md#network-rules) or a
+[mixin written in Python](kits.md#mixins-written-in-python).
 
 ```python title="docs_src/client/network.py" hl_lines="9 10 14-19 20"
 --8<-- "docs_src/client/network.py"
@@ -72,9 +76,11 @@ host with a path (`api.example.com/v1`, which an HTTP rule takes apart with
 `with_path()`), a bare `*`, a bare IPv6 address. The daemon would store a URL
 or a path as the resource of a rule and never apply it, leaving reachable the
 host it seems to name. The check covers every change: `apply()`,
-`apply_all()`, the rules of a sandbox handle and those of a
-[task](../framework/network.md). A removal is not checked, so that a rule
-stored otherwise can still go.
+`apply_all()` and the rules of a sandbox handle. A removal is not checked, so
+that a rule stored otherwise can still go. The rules of a
+[sandbox spec](blueprint.md#network-rules), and so those of a
+[task](../framework/network.md), are checked the same way, and raise
+[`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError].
 
 The daemon answers a batch of changes with HTTP 200 and reports the changes
 that failed inside it:
@@ -119,4 +125,6 @@ through the sandbox, with `remove_network_rule()`.
 ## In a FastSandbox task
 
 A task declares its rules with [`Network`][fastsandbox.Network], scoped to its
-sandbox and applied once it runs: see [Network rules](../framework/network.md).
+sandbox as those of a spec are: its host rules from the creation of the
+sandbox, its install commands included, and its HTTP rules once it runs. See
+[Network rules](../framework/network.md).

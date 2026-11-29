@@ -124,7 +124,9 @@ class FakeDaemon:
         version: The `sbx` version it reports.
         api_version: The API version it reports.
         sandboxes: The sandboxes, by name, in the shape of `GET /sandbox/{name}`.
-        rules: The network rules added through it.
+        rules: The network rules added through it: those of a client, and the HTTP rules of
+            a launch. The host rules of a launch are a mixin of its kit, in the creation
+            request.
         files: The files of the sandboxes, by `(sandbox, absolute path)`: what
             `PUT /sandbox/{name}/files` extracted, and what `GET` archives.
         kits: The published kits it pulls and exports, by repository, e.g.
