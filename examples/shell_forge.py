@@ -315,8 +315,12 @@ def describe(package: KitPackage, client: Client) -> None:
     # A package is a creation request and the images it needs, loaded into the daemon
     # before the request is sent.
     request = package.request("example")
+    if request.name != "example":
+        raise SystemExit(f"error: the request creates {request.name}")
     if request.kits != package.kit_refs:
         raise SystemExit("error: the request names other kits")
+    if len(request.kit_artifacts) != len(request.kits):
+        raise SystemExit("error: a kit of the request has no artifact")
     print(
         f"its creation request is one for the {request.agent} agent with these kits and their "
         f"{len(request.kit_artifacts)} artifacts"
@@ -372,14 +376,17 @@ async def kept(client: Client, forge: KitForge, kit: Kit, package: KitPackage) -
     does; it still suits the daemon while the API is the one it was forged for.
 
     Raises:
-        SystemExit: When a package is written elsewhere, its images are not files, or the
-            package opened differs or does not suit the daemon.
+        SystemExit: When a package is written elsewhere, its images are not files of its
+            directory, or the package opened differs from the one in memory or does not suit
+            the daemon.
     """
     saved = package.save(SAVED)
     if saved.dir is None or saved.dir.resolve() != SAVED:
         raise SystemExit("error: the package was saved elsewhere")
-    if not all(image.path is not None for image in saved.images):
-        raise SystemExit("error: an image of the saved package is not a file")
+    # Each image of a package kept in a directory is an archive of that directory: the package
+    # moves, or serves a later process, with the directory alone.
+    if elsewhere := images_outside(saved, SAVED):
+        raise SystemExit(f"error: images not kept in {SAVED}: {', '.join(elsewhere)}")
     print(
         f"the package, forged in memory, saved to {SAVED.relative_to(EXAMPLES)}: "
         f"its {len(saved.images)} images are now files of that directory"
@@ -387,13 +394,16 @@ async def kept(client: Client, forge: KitForge, kit: Kit, package: KitPackage) -
     reopened = KitPackage.open(SAVED)
     if reopened.kit_refs != package.kit_refs or not reopened.suits(client):
         raise SystemExit("error: the saved package opened again differs")
+    # The package kept holds what the one in memory holds: the same kits, the same images.
+    if references(reopened) != references(package):
+        raise SystemExit("error: the package kept holds other images than in memory")
     print("opened again from it: the same kits, and it suits the daemon")
 
     forged = await forge.forge(kit, output=OUTPUT)
     if forged.dir is None or forged.dir.resolve() != OUTPUT:
         raise SystemExit("error: the package was forged elsewhere")
-    if not all(image.path is not None for image in forged.images):
-        raise SystemExit("error: an image of the forged package is not a file")
+    if elsewhere := images_outside(forged, OUTPUT):
+        raise SystemExit(f"error: images not kept in {OUTPUT}: {', '.join(elsewhere)}")
     print(
         f"the same kit forged into {OUTPUT.relative_to(EXAMPLES)}: "
         f"its {len(forged.images)} images are files of that directory"
@@ -407,6 +417,22 @@ async def kept(client: Client, forge: KitForge, kit: Kit, package: KitPackage) -
         f"opened again from it, without forging: {len(opened.kit_refs)} kits, for the API "
         f"{opened.compiled_api} the daemon speaks"
     )
+
+
+def images_outside(package: KitPackage, directory: Path) -> list[str]:
+    """The images of `package` that are not files of `directory`."""
+    return [
+        image.reference or "(no reference)"
+        for image in package.images
+        if image.path is None
+        or not Path(image.path).resolve().is_relative_to(directory)
+        or not Path(image.path).is_file()
+    ]
+
+
+def references(package: KitPackage) -> list[str | None]:
+    """The references of the images of `package`, in order."""
+    return [image.reference for image in package.images]
 
 
 if __name__ == "__main__":

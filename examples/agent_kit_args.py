@@ -67,10 +67,15 @@ async def main() -> None:
     # `client.create` loads the images of the package into the daemon and creates the sandbox;
     # as an `async with` block, it deletes the sandbox when the block ends, on an error or
     # Ctrl-C too. A sandbox runs only while a session is held: `sandbox.running()` holds one
-    # for the block. Claude Code is never started, so no credential is sent.
+    # for the block. Claude Code is never started, so no credential is sent; the answer of the
+    # creation still names the credentials its kit declares that the daemon withholds, which
+    # the proxy would not add to the requests of the agent.
     name = fastsandbox.unique_name("example-kit-args")
-    async with client.create(name, kit=package) as sandbox, sandbox.running():
+    creation = client.create(name, kit=package)
+    async with creation as sandbox, sandbox.running():
         print(f"sandbox {sandbox.name} created and running", file=sys.stderr)
+        if creation.created and creation.created.withheld:
+            print(f"the daemon withholds {', '.join(creation.created.withheld)} from it")
 
         # 5. Read the arguments from the environment of the sandbox.
         # The kit sets each argument in a variable of the sandbox: `CLAUDE_MODEL` and

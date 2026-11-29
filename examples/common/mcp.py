@@ -59,6 +59,7 @@ if TYPE_CHECKING:
     from fastsandbox.models import McpGateway
 
 __all__ = [
+    "PORT",
     "SERVE_ARG",
     "CallOutcome",
     "HttpServer",
@@ -85,6 +86,11 @@ PROGRAMS = Path(__file__).parent / "programs"
 class McpError(Exception):
     """A step of the MCP plumbing of the examples that did not do what it should."""
 
+
+PORT = 47813
+"""The loopback port the examples serve their tools on when a kit registers them: the same at
+every run, so that the mixin that registers it, and the images the daemon keeps for it, are made
+once, unless the port is taken."""
 
 SERVE_ARG = "mcp-serve"
 """The argument with which `sbx` starts an example as the MCP server of the examples."""
@@ -210,17 +216,22 @@ class HttpServer:
 
     Requests that do not carry `Authorization: Bearer <token>` are answered
     `401 Unauthorized`. The token can be rotated while the server runs. Use it
-    as an async context manager: the server listens inside the block, on a
-    free port, and stops at its end.
+    as an async context manager: the server listens inside the block, on the
+    port asked for, or a free one when it is taken or none is, and stops at
+    its end. The port of a server of the host is part of the mixin that
+    registers it in an agent: a server on a free port, another at every run,
+    makes each run forge a new mixin, whose images the daemon keeps beside
+    those of the last. The examples that compose it into a kit ask for `PORT`.
 
     Example:
         >>> async with HttpServer(dummy_token()) as http:
         ...     print(http.url)
     """
 
-    def __init__(self, token: str) -> None:
-        """A server for the bearer token `token`, started by `async with`."""
+    def __init__(self, token: str, *, port: int = 0) -> None:
+        """A server for the bearer token `token` on `port`, started by `async with`."""
         self._token = token
+        self._wanted = port
         self._auth: _BearerOnly | None = None
         self._server: _EmbeddedServer | None = None
         self._task: asyncio.Task[None] | None = None
@@ -234,10 +245,15 @@ class HttpServer:
         # a sandbox does with the requests it forwards to `host.docker.internal`.
         self._auth = _BearerOnly(tools().streamable_http_app(host="127.0.0.1"), self._token)
         # The socket is bound before the server starts, so that the URL is
-        # known: port 0 takes a free port.
+        # known: the port asked for, or a free one (port 0) when it is taken.
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind(("127.0.0.1", 0))
+        try:
+            listener.bind(("127.0.0.1", self._wanted))
+        except OSError:
+            if not self._wanted:
+                raise
+            listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
         config = uvicorn.Config(
             self._auth,

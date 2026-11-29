@@ -23,7 +23,12 @@ of a server of the host, drawn for that run:
 - **Line 9**: [`McpServer.host(name, port)`][fastsandbox.McpServer.host] is a
   server that a program of the host serves on a port of its loopback, in any
   language, here this one. The sandbox reaches it at
-  `http://host.docker.internal:<port>/mcp`, over streamable HTTP.
+  `http://host.docker.internal:<port>/mcp`, over streamable HTTP. The port is
+  part of the mixin that registers the server, its token is not: one kit
+  serves the sandboxes of every run, each with a token of its own, as long as
+  the server keeps its port. A server on a free port, another at every run,
+  makes each run forge a new mixin, whose kit images the daemon keeps beside
+  those of the last: serve on the same port from one run to the next.
 - **Line 21**: the sandbox of each run is launched with the server registered
   in Claude Code (`claude mcp add`, as the user `agent`, at its creation) and
   its host allowed, by a mixin `docker-sandbox-kit` builds,
