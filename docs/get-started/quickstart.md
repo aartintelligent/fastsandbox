@@ -104,10 +104,10 @@ sequenceDiagram
     F-->>Y: the explanation
 ```
 
-The API key never enters the sandbox: it is pushed as a secret of that sandbox
-alone, and the proxy of the sandbox adds it to the requests Claude Code sends
-to Anthropic; the agent only sees a placeholder. The sandbox is deleted
-whatever happens, an error or a timeout included.
+The API key never enters the sandbox: it goes to the proxy of that sandbox
+alone, which writes it into the requests Claude Code sends to Anthropic; the
+agent only sees a placeholder. The sandbox is removed whatever happens, an
+error, a timeout or Ctrl-C included.
 
 ## Try another agent
 

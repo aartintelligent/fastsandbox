@@ -24,10 +24,9 @@ def test_fix_works_on_a_private_clone() -> None:
     assert markers == [WorkspaceDir(clone=True)]
 
 
-def test_fix_reaches_the_package_index_only() -> None:
+def test_fix_is_kept_from_paste_sites() -> None:
     task = app.get_task("fix")
     assert task.network == NEEDS
-    assert task.allow_agent_hosts
 
 
 def test_fix_inputs_and_result() -> None:

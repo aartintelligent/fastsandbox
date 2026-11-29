@@ -1,8 +1,9 @@
 """FastSandbox: a declarative framework for tasks that run in sandboxes.
 
 An application declares tasks with decorators; each call of a task runs in a
-throw-away sandbox, created from its kit, given its network rules and
-credentials, kept running while the task runs, and deleted afterwards. The
+throw-away sandbox, launched from the spec its task and its inputs describe
+(`docker-sandbox-blueprint`): its kit, network rules, keys and host paths,
+kept running while the task runs, and removed afterwards. The
 signature of the task drives the rest: parameters
 are validated by Pydantic from their type hints, a `Context` (or a `Sandbox`,
 a `Client`, an `AgentRunner`) is injected by annotation, `Depends` resolves
@@ -24,13 +25,8 @@ import asyncio
 import contextlib
 import functools
 import inspect
-import io
-import logging
-import os
 import re
 import sys
-import tarfile
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, get_type_hints, overload
 
 from pydantic import TypeAdapter
@@ -38,21 +34,18 @@ from pydantic import TypeAdapter
 from ..client import Client, connect
 from ..exceptions import SandboxTimeoutError, TaskError
 from ..kits import Agent, Kit, KitCache, KitPackage
-from ..models import Workspace
 from ..utils import as_coroutine, parse_timeout, unique_name
 from .agents import AgentRunner, coding_agent
 from .context import Context
 from .dependencies.utils import get_input_model, get_parameters, inject
 from .network import Network
-from .params import Mounted, Uploaded, WorkspaceDir
+from .runs import report_withheld, run_sandbox, upload
 from .tasks import Task
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
     from datetime import timedelta
 
-    from ..client import Sandbox
-    from ..models import Created
     from ..types import Lifespan, ProgressHandler
 
 
@@ -173,7 +166,6 @@ class FastSandbox:
                 description=description,
                 max_concurrency=max_concurrency,
                 agent=None,
-                allow_agent_hosts=False,
             )
 
         return register(fn) if fn is not None else register
@@ -185,7 +177,6 @@ class FastSandbox:
         name: str | None = None,
         kit: Kit | str | None = None,
         network: Network | None = None,
-        allow_agent_hosts: bool = True,
         timeout: float | str | timedelta | None = None,
         env: Mapping[str, str] | None = None,
         cpus: int | None = None,
@@ -199,16 +190,15 @@ class FastSandbox:
         `agent` is one of `claude`, `codex`, `copilot`, `cursor`, `devin`, `docker-agent`,
         `droid`, `kiro` or `opencode`.
 
-        The credentials of the agent are read from the environment (e.g.
-        `ANTHROPIC_API_KEY`) and pushed as secrets of its sandbox only.
+        The keys of the agent are read from the environment (e.g. `ANTHROPIC_API_KEY`), as its
+        profile names them (`Agent.keys`), and given to the proxy of its sandbox only: the
+        sandbox holds a placeholder.
 
         Args:
             agent: The agent.
             name: The name of the task; the name of the function by default.
             kit: The kit, the agent's own by default, e.g. composed with mixins.
             network: The network rules of its sandbox.
-            allow_agent_hosts: Allows the hosts the agent needs along with
-                `network`, when `network` is given.
             timeout: The deadline of a run.
             env: Environment variables of its sandbox.
             cpus: Number of virtual CPUs.
@@ -236,7 +226,6 @@ class FastSandbox:
                 description=description,
                 max_concurrency=max_concurrency,
                 agent=coding,
-                allow_agent_hosts=allow_agent_hosts,
             )
 
         return register
@@ -257,7 +246,6 @@ class FastSandbox:
         description: str | None,
         max_concurrency: int | None,
         agent: Agent | None,
-        allow_agent_hosts: bool,
     ) -> Task:
         """Builds and registers a task."""
         task_name = name or fn.__name__
@@ -284,7 +272,6 @@ class FastSandbox:
             memory=memory,
             keep=keep,
             agent=agent,
-            allow_agent_hosts=allow_agent_hosts,
             parameters=parameters,
             input_model=get_input_model(task_name, fn, parameters),
             output=output,
@@ -390,113 +377,41 @@ class FastSandbox:
         values: dict[str, Any],
         on_progress: ProgressHandler | None,
     ) -> Any:
-        """Creates the sandbox of a run, prepares it, runs the task in it."""
-        package = await client.package(task.kit)
-        workspace, clone, mounts, uploads = self._host_paths(task, values)
-        creation = client.create(
-            unique_name(_slug(f"{self.name}-{task.name}")),
-            kit=package,
-            workspace=workspace,
-            clone=clone,
-            workspaces=mounts,
-            env=task.env,
-            cpus=task.cpus,
-            memory=task.memory,
-        )
-        sandbox = await creation
-        try:
-            async with sandbox.running():
-                await self._prepare(client, task, sandbox, package, uploads, creation.created)
-                agent = None
-                if task.agent is not None:
-                    described = package.agent
-                    if described is None:
-                        raise TaskError(f"the kit of task {task.name} describes no agent")
-                    agent = AgentRunner(sandbox, task.agent, described)
-                context = Context(
-                    self,
-                    task,
-                    client,
-                    sandbox,
-                    agent,
-                    state,
-                    asyncio.get_running_loop(),
-                    on_progress,
-                )
-                return await self._call(task, context, values)
-        finally:
-            if not task.keep:
-                with contextlib.suppress(Exception):
-                    await sandbox.force_delete()
+        """Launches the sandbox of a run from its spec, runs the task in it, then removes it.
 
-    @staticmethod
-    def _host_paths(
-        task: Task, values: dict[str, Any]
-    ) -> tuple[str | None, bool, list[Workspace], list[tuple[str, str]]]:
-        """The workspace, mounts and uploads the markers of the inputs ask for."""
-        workspace: str | None = None
-        clone = False
-        mounts: list[Workspace] = []
-        uploads: list[tuple[str, str]] = []
-        for parameter in task.parameters:
-            marker = parameter.marker
-            value = values.get(parameter.name)
-            if parameter.kind != "input" or marker is None or value is None:
-                continue
-            path = str(Path(value).expanduser().resolve())
-            if isinstance(marker, WorkspaceDir):
-                if workspace is not None:
-                    raise TaskError(f"task {task.name} has more than one WorkspaceDir")
-                workspace, clone = path, marker.clone
-            elif isinstance(marker, Mounted):
-                mounts.append(Workspace(dir=path, read_only=marker.read_only, target=marker.target))
-            elif isinstance(marker, Uploaded):
-                uploads.append((path, marker.target))
-        return workspace, clone, mounts, uploads
-
-    @staticmethod
-    async def _prepare(
-        client: Client,
-        task: Task,
-        sandbox: Sandbox,
-        package: KitPackage,
-        uploads: list[tuple[str, str]],
-        created: Created | None,
-    ) -> None:
-        """Applies the network rules, pushes the agent credentials, uploads.
-
-        The credentials the daemon withholds, at the creation of the sandbox (`created`) or
-        when a credential is pushed, are logged as a warning: the proxy injects nothing for
-        them, and an agent without its credential fails later, for no reason it can give.
+        A launch cancelled on the way removes the sandbox it created; a task that keeps its
+        sandbox detaches it, and it stays.
         """
-        network = task.network
-        if task.agent is not None and task.allow_agent_hosts and network.changes:
-            described = package.agent
-            hosts = described.hosts() if described is not None else []
-            if hosts:
-                network = Network.allow(*hosts) | network
-        await network.apply(sandbox)
-        withheld = set(created.withheld) if created is not None else set()
-        pushed: set[str] = set()
-        if task.agent is not None:
-            for service, value in _found_keys(task.agent):
-                outcome = await sandbox.push_service_secret(service, value)
-                withheld.update(outcome.withheld)
-                pushed.add(service)
-        if withheld:
-            _report_withheld(task, sandbox, withheld, pushed)
-        if uploads:
-            # The target may lie where only root can create it (`/work`): make
-            # it as root, owned by the default user of the kit.
-            owner = (await sandbox.exec("echo $(id -u):$(id -g)", check=True)).stdout.strip()
-            for host_path, target in uploads:
-                await sandbox.exec(
-                    ["sh", "-c", 'mkdir -p "$1" && chown "$2" "$1"', "sh", target, owner],
-                    user="0",
-                    check=True,
-                )
-                archive = await asyncio.to_thread(_contents_archive, host_path)
-                await sandbox.upload_archive(target, archive)
+        prepared = await run_sandbox(client, task, values)
+        name = unique_name(_slug(f"{self.name}-{task.name}"))
+        lease = await prepared.spec.launch(client, name, prepared.keys, cache=client.kits)
+        try:
+            report_withheld(task, lease.sandbox, lease.report.withheld)
+            await upload(lease.sandbox, prepared.uploads)
+            agent = None
+            if task.agent is not None:
+                kit_agent = lease.agent
+                if kit_agent is None:
+                    raise TaskError(f"the kit of task {task.name} describes no agent")
+                agent = AgentRunner(lease.sandbox, task.agent, kit_agent)
+            context = Context(
+                self,
+                task,
+                client,
+                lease.sandbox,
+                agent,
+                state,
+                asyncio.get_running_loop(),
+                on_progress,
+            )
+            return await self._call(task, context, values)
+        finally:
+            if task.keep:
+                _, session = lease.detach()
+                session.release()
+            else:
+                with contextlib.suppress(Exception):
+                    await lease.shutdown()
 
     async def _call(self, task: Task, context: Context, values: dict[str, Any]) -> Any:
         """Resolves the injected parameters and calls the task function."""
@@ -524,48 +439,9 @@ class FastSandbox:
         return f"FastSandbox(name={self.name!r}, tasks={sorted(self.tasks)!r})"
 
 
-def _contents_archive(directory: str) -> bytes:
-    """A tar archive of the contents of `directory`, at the root of the archive."""
-    buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w") as archive:
-        for entry in sorted(Path(directory).iterdir()):
-            archive.add(entry, arcname=entry.name)
-    return buffer.getvalue()
-
-
-def _found_keys(agent: Agent) -> list[tuple[str, str]]:
-    """The keys of `agent` the environment holds, as `(service, value)`.
-
-    The value of each key is the first of its variables that is set and not empty.
-    """
-    found = []
-    for key in agent.keys:
-        if value := next((value for env in key.env if (value := os.environ.get(env))), None):
-            found.append((key.service, value))
-    return found
-
-
 def _slug(text: str) -> str:
     """`text` as a sandbox name prefix: lowercase letters, digits and dashes."""
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40] or "task"
-
-
-def _report_withheld(task: Task, sandbox: Sandbox, withheld: set[str], pushed: set[str]) -> None:
-    """Logs the credentials the daemon withholds from the sandbox of a run of `task`.
-
-    The warning goes to the logger of the task, `fastsandbox.task.<name>`, and names the
-    credentials pushed from the environment among them: the daemon accepted those pushes,
-    and gives their values to nobody.
-    """
-    lost = sorted(withheld & pushed)
-    logging.getLogger(f"fastsandbox.task.{task.name}").warning(
-        "%s [%s] the daemon withholds the credentials %s, which the kits of the sandbox "
-        "declare: the proxy injects nothing for them%s",
-        task.name,
-        sandbox.name,
-        ", ".join(sorted(withheld)),
-        f", the values pushed from the environment for {', '.join(lost)} included" if lost else "",
-    )
 
 
 def run[T](target: Task | Awaitable[T], /, **arguments: Any) -> Any:

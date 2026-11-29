@@ -18,40 +18,39 @@ agents are those `sbx` knows, by the name of their kit: `fastsandbox.Agent`, a
 | `devin` | Devin | `DEVIN_API_KEY` | Text |
 | `docker-agent` | Docker Agent | The model provider keys, below | Text |
 | `droid` | Droid | `FACTORY_API_KEY` | JSON lines |
-| `kiro` | Kiro | None pushed; `KIRO_API_KEY` is forwarded to the agent process | Text |
+| `kiro` | Kiro | None through the proxy; `KIRO_API_KEY` is set in the sandbox | Text |
 | `opencode` | OpenCode | The model provider keys, below | Text |
 
-Model provider keys (`docker-agent`, `opencode`), each pushed when set:
+Model provider keys (`docker-agent`, `opencode`), each given when set:
 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` (else
 `GOOGLE_API_KEY`), `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `MISTRAL_API_KEY`,
 `NEBIUS_API_KEY`, `XAI_API_KEY`.
 
-Every credential found is pushed, before the task runs, as a service secret of
-the run's sandbox only: the proxy injects it into the requests to that
-service, the agent sees a placeholder, and it goes with the sandbox. Nothing
-set: nothing pushed, and the credential the daemon holds for the kit applies,
-a subscription or a secret stored with `sbx secret set`. A credential the
-daemon withholds, at creation or on a push, gets nothing from the proxy; the
-run logs a warning naming it on the logger of the task,
-`fastsandbox.task.<name>`.
-`kiro`'s `KIRO_API_KEY` is passed as an environment variable to the agent
-process that `prompt` and `stream` start: its value is visible in the sandbox.
+The sandbox of each run is launched from a spec that names the keys of the
+agent (`SandboxSpec.with_agent_keys()`, each optional); every key found in the
+environment goes to the proxy of that sandbox only (`ProxiedKey`): the sandbox
+holds a placeholder in the variable, the proxy writes the key in the requests
+to the hosts the kit declares for its service, and it goes with the sandbox,
+whatever the daemon authorizes. A key whose service no kit declares is left
+out. Nothing set: the credential the daemon holds for the kit applies, a
+subscription or a secret stored with `sbx secret set`; one it withholds gets
+nothing from the proxy, and the run logs a warning naming it on the logger of
+the task, `fastsandbox.task.<name>`.
+`kiro`'s `KIRO_API_KEY` is set in the sandbox and given to the agent process
+that `prompt` and `stream` start: its value is visible in the sandbox.
 
 ## API
 
 ```text
 FastSandbox.agent(agent, *, name=None, kit=None, network=None,
-                  allow_agent_hosts=True, timeout=None, env=None, cpus=None,
-                  memory=None, keep=False, description=None,
-                  max_concurrency=None)
+                  timeout=None, env=None, cpus=None, memory=None, keep=False,
+                  description=None, max_concurrency=None)
 ```
 
 - `agent`: an `Agent` or the kit name of the agent; another name, or `shell`,
   raises `TaskError` at declaration.
 - `kit`: a `Kit` or a kit name; `Kit(base=agent)` by default. It must describe
   an agent, or the run raises `TaskError`.
-- `allow_agent_hosts`: when `network` is given, the hosts the kit declares for
-  the agent are allowed ahead of the task's rules.
 
 `ctx.agent` is an `AgentRunner` (a parameter annotated `AgentRunner` receives
 the same object). In a task declared with `@app.task`, `ctx.agent` raises

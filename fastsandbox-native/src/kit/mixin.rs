@@ -95,6 +95,39 @@ pub(crate) fn read_mixin(py: Python<'_>, dir: PathBuf) -> PyResult<Py<PyAny>> {
     to_py(py, &mixin)
 }
 
+/// The mixin the text `text` names, read as `sbx create --kit` reads it, in
+/// its JSON form: a directory, read from its `spec.yaml`.
+///
+/// # Errors
+///
+/// Raises `InvalidKitError` for a text that names no directory, an image, a
+/// ZIP file or a Git repository, which only the CLI resolves, and
+/// `HostFileError` when the directory cannot be read.
+#[pyfunction]
+pub(crate) fn mixin_from_ref(py: Python<'_>, text: &str) -> PyResult<Py<PyAny>> {
+    let mixin = MixinArg::Text(text.to_owned()).into_mixin()?;
+    to_py(py, &mixin)
+}
+
+/// The base kit the text `text` names, read as `sbx create <kit>` reads it:
+/// `agent` and its name, `image` and its reference, or `cli` and the text, for
+/// a directory, a ZIP file or a Git repository, which only the CLI builds.
+///
+/// # Errors
+///
+/// Raises `InvalidKitError` for a name without a slash that is not an agent
+/// `sbx` knows, and for an empty text.
+#[pyfunction]
+pub(crate) fn kit_base(text: &str) -> PyResult<(&'static str, String)> {
+    Ok(match KitRef::base(text).map_err(kit_to_py)? {
+        KitRef::Agent(agent) => ("agent", agent.name().to_owned()),
+        KitRef::Image(image) => ("image", image),
+        // A directory, a ZIP file, a Git repository, or a kind a newer crate
+        // reads: the CLI builds them.
+        _ => ("cli", text.to_owned()),
+    })
+}
+
 /// Writes the mixin of the JSON form `form` into the directory `dir`, as the
 /// CLI reads a local kit, and returns the mixin of that directory, in its JSON
 /// form.

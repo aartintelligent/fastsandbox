@@ -27,9 +27,9 @@ function under a decorator.
   the network rules, the deadline and the credentials of a sandbox next to the
   function that uses it; the signature validates the inputs and the result.
   See [FastSandbox](../framework/index.md).
-- **Credentials scoped to one sandbox.** The API key of an agent is pushed to
-  the sandbox of the run only, where the proxy injects it; the agent sees a
-  placeholder. See [Agents](../framework/agents.md#credentials).
+- **Keys scoped to one sandbox.** The API key of an agent goes to the proxy of
+  the sandbox of the run only, which writes it into the requests to its
+  service; the agent sees a placeholder. See [Agents](../framework/agents.md#keys).
 - **Tests without a daemon.** A fake daemon serves the socket API in memory, so
   the code that drives sandboxes is tested in any CI. See
   [Testing](../guides/testing.md).

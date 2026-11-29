@@ -22,8 +22,7 @@ run an agent from a task.
 
 - `@app.agent("claude", ...)` takes the agent first, then the options of
   [`@app.task`][fastsandbox.FastSandbox.task] (see [Tasks](tasks.md)), with the
-  kit of the agent as the default kit, and `allow_agent_hosts` (see
-  [The network of an agent](#the-network-of-an-agent)). It is always called:
+  kit of the agent as the default kit. It is always called:
   `@app.agent("claude")`, never bare.
 - [`ctx.agent.prompt(...)`][fastsandbox.AgentRunner.prompt] runs the agent once
   on a prompt, without a terminal, and waits for it to end.
@@ -59,44 +58,49 @@ and its unattended run ([`Agent.headless()`][fastsandbox.Agent.headless]).
 | `kiro` | None: `KIRO_API_KEY` is given to the agent process | Text |
 | `opencode` | The keys of the model providers, below | Text |
 
-The keys of the model providers, each pushed when it is set, are
+The keys of the model providers, each given when it is set, are
 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` (else
 `GOOGLE_API_KEY`), `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `MISTRAL_API_KEY`,
 `NEBIUS_API_KEY` and `XAI_API_KEY`.
 
-## Credentials
+## Keys
 
 The socket of the daemon never reads the secrets stored with `sbx secret set`:
-the credentials of a sandbox are pushed to it. Before the task runs, each
-credential of the agent found in the environment of the calling process is
-pushed as a service secret of the sandbox of the run, and of that sandbox only:
+the keys of a sandbox are given to it. The sandbox of each run is launched from
+a [sandbox spec](../client/blueprint.md#keys) that names the keys its agent
+takes, as the profile of the agent says
+([`Agent.keys`][fastsandbox.Agent.keys]); the values found in the environment
+of the calling process go to the proxy of that sandbox, and of that sandbox
+only:
 
-- The proxy of the sandbox injects the secret into the requests to its service;
-  the sandbox itself, and the agent, only see a placeholder.
-- The secret goes with the sandbox when the run ends.
-- When none is set, nothing is pushed, and the credential the daemon holds
-  for the kit of the agent applies, a subscription or a secret stored with
-  `sbx secret set` for instance, as it does to every sandbox of that kit.
-- The daemon gives the credential a kit declares only when it authorizes it,
-  as it does for the kits forged by fastsandbox or compiled by the CLI; one it
-  withholds gets nothing from the proxy, a secret just pushed included (see
-  [Withheld credentials](../client/credentials.md#withheld-credentials)). The
-  run logs a warning naming the credentials withheld, at the creation of the
-  sandbox or on a push, on the logger of the task, `fastsandbox.task.<name>`:
-  the agent would fail later without saying why.
+- The sandbox holds a placeholder in the variable the agent reads its key from;
+  the proxy writes the key in its place in the requests to the hosts the kit
+  declares for its service. The agent never sees the key, and it goes with the
+  sandbox when the run ends.
+- A key given this way does not depend on the daemon authorizing the
+  credential the kit declares: it reaches the agent all the same.
+- A key whose service no kit of the sandbox declares has nowhere to go, and is
+  left out; one that is not set is left out too.
+- When none is set, the credential the daemon holds for the kit of the agent
+  applies, a subscription or a secret stored with `sbx secret set` for
+  instance, as it does to every sandbox of that kit, when the daemon
+  authorizes it. One it withholds gets nothing from the proxy (see
+  [Withheld credentials](../client/credentials.md#withheld-credentials)): the
+  run logs a warning naming those it withholds, on the logger of the task,
+  `fastsandbox.task.<name>`, since the agent would fail later without saying
+  why.
 
-`kiro` has no service secret in `sbx`: `KIRO_API_KEY`, when set, is passed as
-an environment variable to the agent process that `prompt` and `stream` start,
-and its value is visible inside the sandbox.
+`kiro` has no service in `sbx`: `KIRO_API_KEY`, when set, is given to the
+sandbox as a variable, and to the agent process that `prompt` and `stream`
+start; its value is visible inside the sandbox.
 
 ## The network of an agent
 
-An agent needs to reach its own service. When a task gives `network`, the hosts
-its kit declares for the agent are allowed ahead of those rules, so that a
-narrow policy does not cut the agent off; `allow_agent_hosts=False` applies the
-rules of `network` alone. Without `network`, no rule is applied, and what the
-agent reaches is what the policy of the daemon allows (see
-[Network rules](network.md)).
+The kit of an agent declares the hosts it needs, which its sandbox is allowed
+from its creation. The rules of `network` come with them (see
+[Network rules](network.md)); the daemon allows every host by default, so a
+refusal is what keeps the agent from a host, and an allowance restricts
+nothing until the global policy of the daemon does.
 
 ## Running the agent
 

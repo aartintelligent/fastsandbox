@@ -65,7 +65,7 @@ its caller; what runs in the sandbox is what it asks the sandbox to run. Its
 sandbox is created before the call and deleted after it, whatever happened.
 See [What a run does](../framework/index.md#what-a-run-does).
 
-**Credentials pushed, never read.** The socket never reads the secrets stored
-with `sbx secret set`. The credentials of an agent are read from the
-environment of the host and pushed to the sandbox of the run only, where the
-proxy injects them. See [Agents](../framework/agents.md#credentials).
+**Keys given, never read.** The socket never reads the secrets stored with
+`sbx secret set`. The keys of an agent are read from the environment of the
+host and given to the proxy of the sandbox of the run only, which writes them
+in place of a placeholder. See [Agents](../framework/agents.md#keys).

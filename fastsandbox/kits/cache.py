@@ -71,6 +71,11 @@ class KitCache:
         self._native = _native.KitCache(self.directory)
 
     @property
+    def compiles(self) -> bool:
+        """Whether the cache compiles its kits with the `sbx` CLI, rather than forging them."""
+        return self._sbx is not None
+
+    @property
     def native(self) -> _native.KitCache:
         """The handle of the native extension."""
         return self._native

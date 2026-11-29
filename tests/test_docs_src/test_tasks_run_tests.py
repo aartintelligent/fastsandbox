@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
@@ -19,5 +20,9 @@ async def test_run_tests(
     assert report.summary == "cd /work && make test\n"
     upload = fake_environment.requests_to("PUT", "/sandbox/{name}/files")[0]
     assert upload.query["path"] == "/work"
-    assert [rule["resources"] for rule in fake_environment.rules] == [["pypi.org"]]
+    create = fake_environment.requests_to("POST", "/sandbox")[0].json()
+    rules = json.dumps(
+        create["kit_artifacts"][create["kits"].index("/kits/docker-sandbox-network")]
+    )
+    assert "pypi.org" in rules
     assert fake_environment.sandboxes == {}

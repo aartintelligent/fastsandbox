@@ -76,8 +76,8 @@ awaitable on the event loop of the run and returns its result.
 - `await task(**inputs)` runs it through its application, as
   `await app.run(task, **inputs)` does;
 - attributes: `app`, `name`, `fn`, `description`, `kit`, `network`, `timeout`
-  (seconds or None), `env`, `cpus`, `memory`, `keep`, `agent`,
-  `allow_agent_hosts`, `input_model`, `output`;
+  (seconds or None), `env`, `cpus`, `memory`, `keep`, `agent`, `input_model`,
+  `output`;
 - `task.input_schema`, `task.output_schema`: JSON schemas of the inputs and of
   the result (None without a return annotation);
 - `app.tasks` is a `dict` of the tasks by name; `app.get_task(name)` returns
@@ -121,8 +121,8 @@ def disk_usage(ctx: Context, path: str = "/") -> str:
   is always called (see the `agents` skill).
 - `exec` does not raise on a non-zero exit code unless `check=True`; read
   `output.ok` / `output.exit_code` otherwise.
-- `env` values are visible inside the sandbox: never put a secret there. Agent
-  credentials are pushed as secrets by `@app.agent` instead.
+- `env` values are visible inside the sandbox: never put a secret there. The
+  keys of an agent go to the proxy of its sandbox with `@app.agent` instead.
 - `keep=True`: the sandbox stops once nothing holds a session on it, and is
   yours to delete (`sbx`, or `await client.sandbox(name).delete()`). Log its
   name with `ctx.log(ctx.sandbox.name)` to find it.

@@ -73,7 +73,7 @@ Map them to the agents: `claude` reads `ANTHROPIC_API_KEY`; `codex`
 `DEVIN_API_KEY`; `droid` `FACTORY_API_KEY`; `kiro` `KIRO_API_KEY`;
 `docker-agent` and `opencode` the keys of the model providers. A key missing
 here is not an error: a secret stored with `sbx secret set` applies when none
-is pushed.
+is given.
 
 ## 6. Report
 

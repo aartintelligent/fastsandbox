@@ -188,11 +188,11 @@ asked.
 with Docker Sandboxes; containers and images outside it are the job of the
 Docker SDK.
 
-**Does my API key enter the sandbox?** No, for every agent but Kiro. The key is
-pushed as a secret of the sandbox of the run, and the proxy adds it to the
-requests the agent sends to its service. Kiro has no such secret in `sbx`, so
-its key is passed to the agent process as an environment variable, and is
-visible inside the sandbox.
+**Does my API key enter the sandbox?** No, for every agent but Kiro. The
+sandbox holds a placeholder, and its proxy writes the key in its place in the
+requests the agent sends to its service. Kiro has no service in `sbx`, so its
+key is given to the sandbox as an environment variable, and is visible inside
+it.
 
 **Is it safe to let an agent run unattended?** The isolation is that of Docker
 Sandboxes; fastsandbox decides what crosses it: which directory, which hosts,

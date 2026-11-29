@@ -24,7 +24,8 @@ and its location.
 
 - An agent task or an unattended task without `network=`: what the sandbox
   reaches is then the default policy of `sbx`, which may allow everything.
-- `allow_agent_hosts=False` without the agent's own hosts allowed by hand.
+- `Network.allow(...)` relied on to confine a sandbox: the daemon allows every
+  host by default, so only a refusal (`Network.deny`) keeps a host out.
 - Global rules (`client.policy.apply(...)` without `.for_sandbox(name)`) that
   are not removed when the program ends.
 - Nothing reads `client.policy.log()` after an unattended agent run, when the

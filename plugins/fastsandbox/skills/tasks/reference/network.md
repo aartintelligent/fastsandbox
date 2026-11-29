@@ -4,25 +4,26 @@ Full page: https://aartintelligent.github.io/fastsandbox/framework/network/
 
 ## API
 
-`Network` is a frozen value holding rule changes; the `network=` option of a
-task applies it to the sandbox of each run, once the sandbox runs and before
-the task, scoped to that sandbox.
+`Network` is a frozen value holding the network rules of the sandbox spec of
+each run (`allowed`, `denied`, `http_allowed`, `http_denied`), scoped to that
+sandbox; `network.apply_to(spec)` gives them to any `SandboxSpec`.
 
 | Constructor | Rule |
 |---|---|
-| `Network.allow(*hosts)` | allows TCP connections to the hosts or patterns |
-| `Network.deny(*hosts)` | denies TCP and UDP connections to them |
-| `Network.allow_http(*hosts, methods=(), path=None)` | allows HTTP requests, narrowed to `methods` and to the path pattern `path` when given |
-| `Network.deny_http(*hosts, methods=(), path=None)` | denies HTTP requests, likewise narrowed |
-| `a \| b` | combines two values; the rules apply in order |
+| `Network.allow(*hosts)` | allows connections to the hosts, from the creation of the sandbox |
+| `Network.deny(*hosts)` | refuses connections to them, whatever else allows them, from the creation |
+| `Network.allow_http(*hosts, methods, path="/**")` | allows the HTTP requests of `methods` to the path pattern `path`, once the sandbox runs |
+| `Network.deny_http(*hosts, methods, path="/**")` | refuses them, likewise |
+| `a \| b` | combines two values |
 | `Network()` | no rule (the default of a task) |
 
-- Hosts are names or patterns (`*.githubusercontent.com`); `path` is a pattern
-  such as `/admin/**`.
-- `network.changes` is the tuple of `RuleChange` values;
-  `await network.apply(sandbox)` applies them to any sandbox, scoped to it.
-- A rule the daemon does not apply makes the run raise
-  `OperationFailedError` before the task is called.
+- Hosts are host patterns (`*.githubusercontent.com`, `example.com:443`); a URL
+  or a path raises `InvalidSpecError` before anything is created.
+- The host rules are a generated mixin of the kit, `/kits/docker-sandbox-network`,
+  applied from the creation, install commands included; the HTTP rules come
+  once the sandbox runs, and need `methods`.
+- An HTTP rule the daemon refuses makes the run raise `LaunchError`
+  (`step="network"`) before the task is called.
 - A denied host is answered by the proxy of the sandbox, HTTP 403, in place of
   the host: a request "succeeds" with the status of the proxy.
 
@@ -68,6 +69,7 @@ async def reached_hosts(ctx: Context) -> tuple[list[str], list[str]]:
   (`from fastsandbox import NetworkCheck`).
 - Two runs, or a run and the rest of the machine, never see each other's
   rules; nothing is left behind once the sandbox is deleted.
-- For an agent task, the hosts of the agent's own service are allowed ahead of
-  these rules unless `allow_agent_hosts=False` (see the `agents` skill).
+- For an agent task, the hosts of the agent's own service are those its kit
+  declares; a refusal covering the host of a key of the agent fails the run
+  before anything is created (see the `agents` skill).
 - A `Network` is a value: name it once (`PYPI`) and share it between tasks.
