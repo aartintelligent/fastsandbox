@@ -4,7 +4,9 @@
 //! frozen Python class owning a clone of it; every async method returns an
 //! awaitable whose future runs on the shared tokio runtime of
 //! `pyo3-async-runtimes`, so that the library always finds the reactor it
-//! needs, and whose cancellation from Python drops the Rust future.
+//! needs, and whose cancellation from Python drops the Rust future. The
+//! interpreter waits, as it exits, for the results under way to be handed
+//! over (see [`runtime`]).
 //!
 //! Payloads cross the boundary in the serde shape of the library — the shape
 //! of the daemon API — as plain Python objects; the Pydantic models of
@@ -16,6 +18,7 @@ mod client;
 mod convert;
 mod error;
 mod kit;
+mod runtime;
 
 use pyo3::prelude::*;
 
@@ -75,9 +78,15 @@ mod _native {
         docker_sandbox::default_socket_path()
     }
 
-    /// Adds the constants of the module.
+    /// Adds the constants of the module, and has the interpreter wait, as it
+    /// exits, for the results under way to be handed over.
     #[pymodule_init]
     fn init(module: &Bound<'_, PyModule>) -> PyResult<()> {
+        let wait = wrap_pyfunction!(crate::runtime::wait_for_completions, module)?;
+        module
+            .py()
+            .import("atexit")?
+            .call_method1("register", (wait,))?;
         let supported = docker_sandbox::SUPPORTED_API;
         module.add("__version__", env!("CARGO_PKG_VERSION"))?;
         module.add("SOCKET_ENV", docker_sandbox::SOCKET_ENV)?;

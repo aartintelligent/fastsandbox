@@ -231,7 +231,7 @@ impl SandboxSpec {
     fn check<'py>(&self, py: Python<'py>, client: &Client) -> PyResult<Bound<'py, PyAny>> {
         let spec = self.inner.clone();
         let client = client.inner.clone();
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             spec.check(&client).await.map_err(blueprint_to_py)
         })
     }
@@ -262,7 +262,7 @@ impl SandboxSpec {
         let client = client.inner.clone();
         let keys = keys.inner.clone();
         let cache = cache.map(|cache| cache.inner.clone());
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             let lease = match &cache {
                 Some(cache) => spec.launch_with(&client, name, &keys, cache).await,
                 None => spec.launch(&client, name, &keys).await,
@@ -291,7 +291,7 @@ impl SandboxSpec {
         let client = client.inner.clone();
         let keys = keys.inner.clone();
         let package = package.inner.clone();
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             spec.launch_package(&client, name, &keys, &package)
                 .await
                 .map(Lease::new)

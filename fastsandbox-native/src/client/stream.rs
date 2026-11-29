@@ -69,7 +69,7 @@ impl ItemStream {
     /// The next item; `StopAsyncIteration` at the end of the stream.
     fn __anext__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let inner = Arc::clone(&self.inner);
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             let mut guard = inner.lock().await;
             let Some(stream) = guard.as_mut() else {
                 return Err(PyStopAsyncIteration::new_err(()));
@@ -87,7 +87,7 @@ impl ItemStream {
     /// at once.
     fn aclose<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let inner = Arc::clone(&self.inner);
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             inner.lock().await.take();
             Ok(())
         })

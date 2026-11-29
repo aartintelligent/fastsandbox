@@ -51,7 +51,7 @@ impl KitCache {
     fn package<'py>(&self, py: Python<'py>, forge: &KitForge) -> PyResult<Bound<'py, PyAny>> {
         let inner = self.inner.clone();
         let forge = forge.inner.clone();
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             inner
                 .package(&forge)
                 .await
@@ -64,7 +64,7 @@ impl KitCache {
     fn refresh<'py>(&self, py: Python<'py>, forge: &KitForge) -> PyResult<Bound<'py, PyAny>> {
         let inner = self.inner.clone();
         let forge = forge.inner.clone();
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             inner
                 .refresh(&forge)
                 .await
@@ -86,7 +86,7 @@ impl KitCache {
         let inner = self.inner.clone();
         let compiler = compiler.inner.clone();
         let job = job.inner.clone();
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             inner
                 .compiled(&compiler, &job)
                 .await
@@ -105,7 +105,7 @@ impl KitCache {
         let inner = self.inner.clone();
         let compiler = compiler.inner.clone();
         let job = job.inner.clone();
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             inner
                 .recompile(&compiler, &job)
                 .await

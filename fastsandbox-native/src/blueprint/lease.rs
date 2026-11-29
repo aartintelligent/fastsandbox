@@ -119,7 +119,7 @@ impl Lease {
     /// keys with it: the one the launch created, never another of its name.
     fn shutdown<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let lease = self.take()?;
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+        crate::runtime::future_into_py(py, async move {
             lease.shutdown().await.map_err(blueprint_to_py)
         })
     }

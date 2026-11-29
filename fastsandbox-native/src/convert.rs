@@ -61,7 +61,7 @@ where
     F: Future<Output = docker_sandbox::Result<T>> + Send + 'static,
     T: Serialize + Send + 'static,
 {
-    pyo3_async_runtimes::tokio::future_into_py(py, async move {
+    crate::runtime::future_into_py(py, async move {
         let value = fut.await.map_err(error::to_py)?;
         Python::attach(|py| to_py(py, &value))
     })
@@ -72,7 +72,7 @@ pub(crate) fn unit_future<F>(py: Python<'_>, fut: F) -> PyResult<Bound<'_, PyAny
 where
     F: Future<Output = docker_sandbox::Result<()>> + Send + 'static,
 {
-    pyo3_async_runtimes::tokio::future_into_py(py, async move {
+    crate::runtime::future_into_py(py, async move {
         fut.await.map_err(error::to_py)?;
         Ok(())
     })
@@ -90,7 +90,7 @@ where
     T: Send + 'static,
     C: FnOnce(Python<'_>, T) -> PyResult<Py<PyAny>> + Send + 'static,
 {
-    pyo3_async_runtimes::tokio::future_into_py(py, async move {
+    crate::runtime::future_into_py(py, async move {
         let value = fut.await.map_err(error::to_py)?;
         Python::attach(|py| convert(py, value))
     })
@@ -103,5 +103,5 @@ where
     F: Future<Output = docker_sandbox::Result<T>> + Send + 'static,
     T: for<'a> IntoPyObject<'a> + Send + 'static,
 {
-    pyo3_async_runtimes::tokio::future_into_py(py, async move { fut.await.map_err(error::to_py) })
+    crate::runtime::future_into_py(py, async move { fut.await.map_err(error::to_py) })
 }
