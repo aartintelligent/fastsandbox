@@ -40,8 +40,8 @@ A block or a run whose removal fails keeps its own outcome:
   returns its result.
 
 The note and the warning name the sandbox and its identifier. The command line
-prints the message of an error, not its notes; the warning, which its logging
-prints on standard error, names the sandbox left.
+prints an error followed by its notes, and its logging prints the warning on
+standard error.
 
 ## Finding what was left
 

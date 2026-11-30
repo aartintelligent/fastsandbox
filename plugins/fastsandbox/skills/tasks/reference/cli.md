@@ -54,8 +54,11 @@ package while it suits the daemon.
 to its SSH server through the socket: an OpenSSH `ProxyCommand`.
 
 Exit status: 0 on success; 1 for an error of fastsandbox (a `SandboxError`,
-printed as `fastsandbox: <message>` on standard error); 130 on ++ctrl+c++;
-other exceptions, invalid inputs among them, end with their traceback. No
+printed as `fastsandbox: <message>` on standard error, followed by its notes);
+2 for inputs that do not validate (`fastsandbox: invalid inputs of task <name>:
+--<option>: <message>`, checked before any sandbox is created) and a misused
+command; 130 on ++ctrl+c++; other exceptions, an error of the code of the task
+or a result that does not match its annotation, end with their traceback. No
 application found, or no `app.py`, `main.py` or `[tool.fastsandbox] app`, exits
 with a message.
 

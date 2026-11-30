@@ -36,7 +36,7 @@ Full documentation: https://aartintelligent.github.io/fastsandbox/guides/trouble
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `pydantic.ValidationError` before anything runs | the inputs do not match the signature (missing, wrong type, unknown name: extra inputs are refused) | the message names the field; on the command line, options are `--name-with-dashes` |
+| `pydantic.ValidationError` before anything runs, or `fastsandbox: invalid inputs of task …` (exit status 2) from the command line | the inputs do not match the signature (missing, wrong type, unknown name: extra inputs are refused) | the message names the field; on the command line, the option, `--name-with-dashes` |
 | `pydantic.ValidationError` after the run | the result does not match the return annotation | fix the annotation or the returned value; the sandbox is already deleted |
 | `TaskError` when declaring | `*args`/`**kwargs`, two tasks of the same name, an unknown agent or `shell` (which runs no prompt), an unreadable `timeout` (`ValueError`) | one task per name; agents are `claude`, `codex`, `copilot`, `cursor`, `devin`, `docker-agent`, `droid`, `kiro`, `opencode`; durations like `"90s"`, `"10m"`, `"1h30m"` |
 | `TaskError` when running | unknown task name, two `WorkspaceDir` inputs, a dependency with a plain parameter, an agent kit that describes no agent, `ctx.mcp_token(name)` for a server of the host the task does not register, `async with app:` entered twice | the message says which |

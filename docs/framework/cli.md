@@ -81,11 +81,16 @@ lists:
 The values are strings until the input model validates them: `--repeat 2`
 gives `repeat=2` (see [Inputs and outputs](inputs-outputs.md)).
 
-The command exits with status 0 when the task succeeds. An error of fastsandbox,
-a [`SandboxError`][fastsandbox.exceptions.SandboxError] such as a `TaskError`,
-a failed command or a timeout, is printed as `fastsandbox: <message>` and exits
-with status 1; other exceptions, invalid inputs among them, end the command
-with their traceback. An interruption with ++ctrl+c++ exits with status 130.
+The command exits with status 0 when the task succeeds. Inputs that do not
+validate are checked before anything is created: the command prints
+`fastsandbox: invalid inputs of task <name>: <option>: <message>`, one problem
+per option, and exits with status 2, as a misused command does. An error of
+fastsandbox, a [`SandboxError`][fastsandbox.exceptions.SandboxError] such as a
+`TaskError`, a failed command or a timeout, is printed as
+`fastsandbox: <message>`, followed by its notes, such as the failed removal of
+the sandbox, and exits with status 1. Other exceptions, an error of the code of
+the task or a result that does not match its annotation, end the command with
+their traceback. An interruption with ++ctrl+c++ exits with status 130.
 
 ## Reporting on the daemon
 

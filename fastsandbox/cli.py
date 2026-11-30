@@ -15,6 +15,10 @@ instance, or the one named `app`.
 The inputs of a task become options: `--repo .`, `--issue "..."`; booleans are
 `--flag` / `--no-flag`, lists and dictionaries are JSON; `--input '{...}'`
 gives them all as one JSON object.
+
+Exit status: 0 on success; 1 for an error of fastsandbox, printed with its notes; 2 for inputs
+that do not validate, checked before anything is created, and for a misused command; 130 on
+Ctrl-C.
 """
 
 from __future__ import annotations
@@ -32,7 +36,7 @@ import types
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from .client import connect
 from .exceptions import SandboxError
@@ -116,6 +120,19 @@ def _arguments(task: Task, argv: list[str]) -> dict[str, Any]:
     return arguments
 
 
+def _invalid_inputs(error: ValidationError) -> str:
+    """The errors of the inputs of a task, each under the option that gives it."""
+    problems = []
+    for item in error.errors():
+        location = item["loc"]
+        where = "--" + str(location[0]).replace("_", "-") if location else "--input"
+        where += "".join(
+            f"[{part}]" if isinstance(part, int) else f".{part}" for part in location[1:]
+        )
+        problems.append(f"{where}: {item['msg']}")
+    return "; ".join(problems)
+
+
 def _print_result(result: Any) -> None:
     """Prints a result as JSON when it can, as text otherwise."""
     if isinstance(result, BaseModel):
@@ -133,7 +150,19 @@ def _run(app_spec: str | None, task_name: str, argv: list[str]) -> int:
     """`fastsandbox run`."""
     app = load_app(app_spec)
     task = app.get_task(task_name)
-    arguments = _arguments(task, argv)
+    # The inputs are checked before anything is created: an error in them is one of the command.
+    try:
+        arguments = _arguments(task, argv)
+        task.input_model.model_validate(arguments)
+    except ValidationError as error:
+        print(
+            f"fastsandbox: invalid inputs of task {task.name}: {_invalid_inputs(error)}",
+            file=sys.stderr,
+        )
+        return 2
+    except json.JSONDecodeError as error:
+        print(f"fastsandbox: invalid inputs of task {task.name}: --input: {error}", file=sys.stderr)
+        return 2
     _print_result(app.run_sync(task, **arguments))
     return 0
 
@@ -246,7 +275,8 @@ def main(argv: list[str] | None = None) -> int:
         if known.command == "ssh-proxy":
             return asyncio.run(_ssh_proxy(known.sandbox))
     except SandboxError as err:
-        print(f"fastsandbox: {err}", file=sys.stderr)
+        # The notes follow the message, as in a traceback: a failed removal of the sandbox, say.
+        print(f"fastsandbox: {err}", *getattr(err, "__notes__", ()), sep="\n", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         return 130

@@ -138,7 +138,7 @@ uv run fastsandbox run run_tests.py run_tests --repo . --command "make test"
 
 | Symptom | Cause |
 |---|---|
-| A `pydantic.ValidationError` traceback | An input is missing or of the wrong type, `--text` here: nothing was created. The command line prints the whole traceback; its last lines name the field. |
+| `fastsandbox: invalid inputs of task count_words: --text: Field required` | An input is missing or of the wrong type: the message names its option. Nothing was created, and the command exits with status 2. |
 | [`CommandFailedError`][fastsandbox.exceptions.CommandFailedError] | The command exited with a non-zero code; `exit_code`, `stdout` and `stderr` say why. |
 | [`SandboxTimeoutError`][fastsandbox.exceptions.SandboxTimeoutError] | The function ran past its `timeout`. |
 
