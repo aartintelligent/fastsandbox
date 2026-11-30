@@ -49,8 +49,7 @@ once, the others waiting for a free slot before they create theirs:
 
 A bound counts the runs of one event loop: the runs of each `asyncio.run`, or
 of each call of `run_sync`, wait for one another, never for those of another
-loop, thread or process. Run an application from one event loop: with loops in
-parallel threads, a known defect can let a loop go over its bound (see
+loop, thread or process (see
 [Concurrency and resources](../operations/concurrency.md)).
 
 A program that runs many tasks also starts the application once, with

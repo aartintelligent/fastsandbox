@@ -6,6 +6,8 @@ import asyncio
 import logging
 import re
 import secrets
+import threading
+import weakref
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
@@ -78,12 +80,17 @@ class PerLoop[T]:
     An asyncio lock or semaphore belongs to the loop it first waits in, and raises
     `RuntimeError` when it waits in another: one held across the loops of `asyncio.run`, by an
     application for instance, is made again in each. What it bounds, it bounds within one loop.
+    Each loop keeps its own value, also while loops run in parallel threads; the value of a
+    loop goes once the loop is closed or gone.
     """
 
     def __init__(self, make: Callable[[], T]) -> None:
         """Values made by `make`, the first time one is asked for in a loop."""
         self._make = make
-        self._held: tuple[asyncio.AbstractEventLoop, T] | None = None
+        self._values: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, T] = (
+            weakref.WeakKeyDictionary()
+        )
+        self._lock = threading.Lock()
 
     def get(self) -> T:
         """The value of the running event loop, made now if it has none.
@@ -92,9 +99,14 @@ class PerLoop[T]:
             RuntimeError: When no event loop runs.
         """
         loop = asyncio.get_running_loop()
-        if self._held is None or self._held[0] is not loop:
-            self._held = (loop, self._make())
-        return self._held[1]
+        with self._lock:
+            if loop not in self._values:
+                # A semaphore refers to its loop, which the weak key alone would then keep: the
+                # values of the closed loops go here.
+                for closed in [other for other in self._values if other.is_closed()]:
+                    del self._values[closed]
+                self._values[loop] = self._make()
+            return self._values[loop]
 
 
 def secret_value(value: str | SecretStr) -> str:
