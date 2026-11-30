@@ -32,7 +32,9 @@ await Sandbox.agent_session(
 `AttachSpec(cmd, user=None, working_dir=None, env={}, tty=False,
 terminal_size=None)` (`AttachSpec.shell(script, **fields)`) and
 `AgentSessionSpec(args=[], tty=False, terminal_size=None, working_dir=None,
-env={}, ssh_agent_socket_path=None)` are the full specifications;
+env={}, ssh_agent_socket_path=None)` are the full specifications; given one,
+`attach()` and `agent_session()` raise `TypeError` for any other argument
+(`tty`, `size`, `user`, `working_dir`, `env`): set it on the spec.
 `TerminalSize(height, width)` is their terminal size.
 
 ### `Interactive`

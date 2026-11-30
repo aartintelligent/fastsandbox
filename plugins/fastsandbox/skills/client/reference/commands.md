@@ -22,7 +22,8 @@ await Sandbox.exec(
   interpreted by a shell.
 - `ExecSpec(cmd: list[str], user=None, working_dir=None, env={})` is the full
   specification; `ExecSpec.shell(script, **fields)` builds one from a script.
-  With an `ExecSpec`, `user`, `working_dir` and `env` of `exec()` are ignored.
+  With an `ExecSpec`, `user`, `working_dir` or `env` of `exec()` raises
+  `TypeError`: set them on the spec; `timeout` and `check` still apply.
 - `ExecOutput`: `exit_code: int`, `stdout: str`, `stderr: str`, `ok` (exit
   code 0), `check() -> ExecOutput` (returns itself or raises
   `CommandFailedError` with `exit_code`, `stdout`, `stderr`; its message ends
