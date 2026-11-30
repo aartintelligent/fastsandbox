@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import _native
 from ..models import wire
-from ..utils import unique_name
+from ..utils import EVERY_PATH, unique_name
 from .keys import Keys
 from .lease import Launch
 
@@ -30,9 +30,6 @@ if TYPE_CHECKING:
     from .keys import KeySpec
 
 __all__ = ["SandboxSpec"]
-
-EVERY_PATH = "/**"
-"""The path pattern of an HTTP rule that covers every path."""
 
 
 class SandboxSpec:

@@ -10,15 +10,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from ..utils import EVERY_PATH
+
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from ..blueprint import SandboxSpec
 
 __all__ = ["HttpRule", "Network"]
-
-EVERY_PATH = "/**"
-"""The path pattern of an HTTP rule that covers every path."""
 
 
 @dataclass(frozen=True)

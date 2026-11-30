@@ -52,7 +52,7 @@ methods of [`RuleChange`][fastsandbox.models.RuleChange]:
 |---|---|
 | `RuleChange.allow(*hosts)` | allow TCP |
 | `RuleChange.deny(*hosts)` | deny TCP and UDP |
-| `RuleChange.allow_http(*hosts)`, `RuleChange.deny_http(*hosts)` | allow or deny HTTP requests |
+| `RuleChange.allow_http(*hosts)`, `RuleChange.deny_http(*hosts)` | allow or deny HTTP requests, on every path (`/**`) until `with_path()` narrows it |
 | `RuleChange.remove(*hosts)` | remove the rules added for the hosts |
 | `RuleChange.remove_rule(id)` | remove a rule by identifier |
 
