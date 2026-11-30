@@ -46,9 +46,9 @@ Each API that creates a sandbox decides who removes it:
 | A run of a task | The run | The function ends, unless the task has `keep=True`. |
 | `client.sandbox(name)` | Whoever created it | fastsandbox does not remove a sandbox it only looked up. |
 
-A lease removes its sandbox by its identifier, so it never removes another
-sandbox that took the same name. An `async with client.create(...)` block
-removes by name. Removing a sandbox removes the network rules scoped to it
+A lease and an `async with client.create(...)` block remove their sandbox by
+its identifier, so they never remove another sandbox that took the same name.
+Removing a sandbox removes the network rules scoped to it
 and the keys pushed to it.
 
 ## What ends a sandbox, case by case

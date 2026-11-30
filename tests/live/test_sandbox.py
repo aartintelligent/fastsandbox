@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 
 import fastsandbox
+from fastsandbox.exceptions import NotFoundError
 from fastsandbox.models import (
     EventKind,
 )
@@ -54,3 +56,19 @@ async def test_a_shell_sandbox_end_to_end(client: fastsandbox.Client) -> None:
                 if lifecycle:
                     break
         assert lifecycle
+
+
+async def test_a_block_leaves_a_sandbox_that_took_its_name(client: fastsandbox.Client) -> None:
+    name = fastsandbox.unique_name("live")
+    async with client.create(name, kit="shell") as sandbox:
+        # Another program deletes the sandbox of the block and creates its own of that name.
+        await sandbox.delete(force=True)
+        other = await client.create(name, kit="shell")
+        other_id = (await other.inspect()).id
+    try:
+        # The daemon refused the deletion by identifier, a conflict the block takes for nothing
+        # to delete: the sandbox of the other program stays.
+        assert (await other.inspect()).id == other_id
+    finally:
+        with contextlib.suppress(NotFoundError):
+            await other.delete(force=True, expected_id=other_id)
