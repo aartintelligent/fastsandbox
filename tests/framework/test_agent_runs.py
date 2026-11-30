@@ -11,8 +11,9 @@ import pytest
 
 import fastsandbox
 from fastsandbox import Agent, AgentRunner, KitAgent, KitPackage, SandboxTimeoutError, TaskError
+from fastsandbox.client.sessions import Interactive
 from fastsandbox.models import ExecOutput
-from fastsandbox.testing import FakeDaemon, fake_package
+from fastsandbox.testing import FakeDaemon, Request, Response, fake_package
 
 EVENTS = [{"type": "system"}, {"type": "result", "result": "fixed"}]
 """What the agent of these tests reports, as JSON lines."""
@@ -119,6 +120,31 @@ async def test_a_prompt_that_runs_over_its_timeout_is_stopped(
             await runner.prompt("explain", timeout="100ms")
     finally:
         release.set()
+
+
+async def test_the_exit_wait_of_a_prompt_is_not_its_timeout(
+    daemon: FakeDaemon,
+    sandbox: fastsandbox.Sandbox,
+    claude_package: KitPackage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The output ends, but the daemon never reports the exit code of the agent.
+    @daemon.route("GET", "/sandbox/{name}/exec/{exec_id}")
+    def still_running(request: Request) -> Response:
+        return Response(200, {"id": request.params["exec_id"], "running": True})
+
+    collect = Interactive.collect
+    monkeypatch.setattr(
+        Interactive, "collect", lambda self, stdin=b"": collect(self, stdin, exit_timeout=0.1)
+    )
+    assert claude_package.agent is not None
+    runner = AgentRunner(sandbox, Agent.CLAUDE, claude_package.agent)
+    for timeout in (None, "1m"):
+        with pytest.raises(SandboxTimeoutError) as raised:
+            await runner.prompt("explain", timeout=timeout)
+        # The wait for the exit code expired, not the deadline of the prompt.
+        assert raised.value.operation == "execution exit"
+        assert raised.value.after == pytest.approx(0.1)
 
 
 async def test_a_session_starts_the_agent_of_the_kit(

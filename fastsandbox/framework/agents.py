@@ -122,7 +122,9 @@ class AgentRunner:
             env: Additional environment variables, in clear in the sandbox.
 
         Raises:
-            SandboxTimeoutError: When the run does not end in time.
+            SandboxTimeoutError: When the run does not end in time, its `operation` then
+                `agent run`; or when its exit code does not come within 10 s of the end of its
+                output, `execution exit`.
             TaskError: When the kit declares no program to run the agent unattended.
         """
         headless = self._headless(prompt)
@@ -134,9 +136,13 @@ class AgentRunner:
         seconds = parse_timeout(timeout)
         session = await self.sandbox.attach(spec)
         try:
-            async with asyncio.timeout(seconds):
+            async with asyncio.timeout(seconds) as deadline:
                 output = await session.collect(b"")
         except TimeoutError:
+            # Only the deadline of the prompt is its own: the wait for the exit code once the
+            # output ends has its own deadline, and its error goes on as it is.
+            if not deadline.expired():
+                raise
             raise SandboxTimeoutError(
                 f"agent {self.name} ran over {seconds}s", operation="agent run", after=seconds
             ) from None
