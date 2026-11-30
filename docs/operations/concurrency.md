@@ -26,9 +26,7 @@ shows them in use.
     task. It does not count the runs of another event loop, another thread
     (several `run_sync` calls in parallel threads), or another process:
     several workers of the same application each have their own bound, and
-    nothing bounds them together. With event loops running in parallel
-    threads, a known defect can even let one loop go over its bound: run an
-    application from one event loop. The daemon may have limits of its own,
+    nothing bounds them together. The daemon may have limits of its own,
     which fastsandbox does not know.
 
 No other limit exists in fastsandbox. To bound the sandboxes of several
