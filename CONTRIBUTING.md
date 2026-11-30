@@ -273,6 +273,13 @@ in `docs/`, `docs_src/`, `overrides/` or `tests/test_docs_src/`, whatever its
 type. A documentation change to what the package ships, the README that PyPI
 shows or a docstring, goes out with the next release.
 
+The examples are released with no version either: no distribution ships them,
+and the site links to them on `main`. release-please skips any commit whose
+files all lie in `examples/`, whatever its type. It recognizes directories
+only: a change to the examples that also touches `tests/test_examples.py`
+takes a hidden type, `docs(examples)` or `test`, or it opens a release pull
+request.
+
 ## License
 
 By contributing, you agree that your contributions are dual licensed under

@@ -13,8 +13,9 @@
 # to PyPI, and attach them to the GitHub release with their build provenance.
 # A push without a releasable commit changes nothing: a `docs` commit is none
 # (its changelog section is hidden), and a commit whose files all lie in the
-# sources of the site (`exclude-paths`) is skipped, whatever its type. The
-# site goes out on its own, from docs.yml.
+# sources of the site or in the examples (`exclude-paths`) is skipped, whatever
+# its type. The site goes out on its own, from docs.yml; the examples, which no
+# distribution ships, are read from `main`.
 #
 # PyPI trusts the `publish` job of this workflow in the `pypi` environment
 # (trusted publishing): the action trades its OIDC identity for a short-lived

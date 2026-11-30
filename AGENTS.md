@@ -95,8 +95,10 @@ uv sync               # rebuild the extension after a Rust change (uv run does i
 - `.github/workflows/docs.yml` builds the site on every push to `main` and deploys it to GitHub
   Pages: the documentation is released with no version. A `docs` commit is no releasable commit
   (its changelog section is hidden), and release-please skips the commits whose files all lie in
-  the sources of the site (`exclude-paths`: `docs/`, `docs_src/`, `overrides/`,
-  `tests/test_docs_src/`).
+  the sources of the site or in the examples (`exclude-paths`: `docs/`, `docs_src/`,
+  `overrides/`, `tests/test_docs_src/`, `examples/`). The examples ship in no distribution: they
+  are read from `main`. `exclude-paths` names directories only, so a commit that also changes
+  `tests/test_examples.py` is releasable unless its type is hidden (`docs(examples)`, `test`).
 - Dependabot bumps the actions, the uv and the Cargo dependencies every week.
 - One-time setup of the GitHub repository: the `release` environment, restricted to `main`, holds
   `RELEASE_PLEASE_TOKEN` (a fine-grained token with *Contents* and *Pull requests* write access:
