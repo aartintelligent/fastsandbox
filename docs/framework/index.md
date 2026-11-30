@@ -81,8 +81,9 @@ flowchart TD
   its sandbox is launched leaves none, provided the process lives until the
   crate has removed it.
 - The directories the inputs upload are copied once the sandbox runs; a
-  credential the daemon withholds from it is logged as a warning on the logger
-  of the task.
+  credential the daemon withholds from it, and allowances that restrict
+  nothing under a global policy that allows every host, are logged as warnings
+  on the logger of the task.
 - The run holds the [`Lease`][fastsandbox.Lease] of its sandbox,
   `ctx.lease`, with what the launch did, and shuts it down at the end, which
   removes the sandbox, its rules and its keys; with `keep=True` it lets the

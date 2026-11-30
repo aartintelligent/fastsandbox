@@ -49,7 +49,9 @@ The rules of a task add to the global policy of the daemon, and a refusal
 wins over any allowance. The global policy of `sbx` may allow every host,
 under its Open preset: an allowance then restricts nothing, and a refusal is
 what keeps a sandbox from a host (see the
-[network model](../concepts/network.md)). `GITHUB_GET` above allows `GET` requests to the
+[network model](../concepts/network.md)). A run whose task allows hosts while
+the global policy allows every host logs a warning saying so, on the logger of
+the task, `fastsandbox.task.<name>`. `GITHUB_GET` above allows `GET` requests to the
 GitHub API, and refuses no other method: that takes
 `Network.deny_http("api.github.com", methods=[...])`, naming the methods to
 refuse. For an unattended task, and above all for an
