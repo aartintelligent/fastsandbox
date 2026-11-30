@@ -9,11 +9,12 @@
       "changelog-path": "CHANGELOG.md",
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": true,
+      "exclude-paths": ["docs", "docs_src", "overrides", "tests/test_docs_src"],
       "changelog-sections": [
         { "type": "feat", "section": "Added" },
         { "type": "fix", "section": "Fixed" },
         { "type": "perf", "section": "Performance" },
-        { "type": "docs", "section": "Documentation" },
+        { "type": "docs", "section": "Documentation", "hidden": true },
         { "type": "refactor", "section": "Changed" },
         { "type": "deprecate", "section": "Deprecated" },
         { "type": "revert", "section": "Reverted" },

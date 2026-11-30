@@ -209,11 +209,10 @@ Conventional Commits, in English, enforced by `committed` (`committed.toml`):
 | `feat` | Added |
 | `fix` | Fixed |
 | `perf` | Performance |
-| `docs` | Documentation |
 | `refactor` | Changed |
 | `deprecate` | Deprecated |
 | `revert` | Reverted |
-| `test`, `build`, `ci`, `chore`, `style` | None |
+| `docs`, `test`, `build`, `ci`, `chore`, `style` | None |
 
 The scope is the module or the area (`feat(client): …`, `fix(applications):
 …`); a breaking change is marked with `!` (`feat(client)!: …`). Header and
@@ -230,6 +229,13 @@ squash commit on `main`, so it follows the commit conventions.
 Versions and `CHANGELOG.md` are never edited by hand: release-please derives
 them from the commits on `main` and opens the release pull request; its merge
 tags the version and publishes the wheels to PyPI.
+
+The documentation is released with no version: the site is deployed from
+`main` on every push (`.github/workflows/docs.yml`). A `docs` commit opens no
+release pull request, and release-please skips any commit whose files all lie
+in `docs/`, `docs_src/`, `overrides/` or `tests/test_docs_src/`, whatever its
+type. A documentation change to what the package ships, the README that PyPI
+shows or a docstring, goes out with the next release.
 
 ## License
 

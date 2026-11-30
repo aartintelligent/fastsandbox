@@ -3,7 +3,9 @@
 #
 # Every push to `main` builds the site of `docs/` with Zensical, in strict mode
 # as the `Docs` job of ci.yml builds it, and deploys it to GitHub Pages:
-# https://aartintelligent.github.io/fastsandbox/. Only the `docs` group of
+# https://aartintelligent.github.io/fastsandbox/: a change to the
+# documentation goes live without a release of the package, which
+# release-please does not open for it (release.yml). Only the `docs` group of
 # uv.lock is installed: the API reference is rendered from the docstrings and
 # the stubs of the extension, which is not compiled.
 #
