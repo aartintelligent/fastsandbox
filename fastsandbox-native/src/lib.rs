@@ -6,7 +6,8 @@
 //! `pyo3-async-runtimes`, so that the library always finds the reactor it
 //! needs, and whose cancellation from Python drops the Rust future. The
 //! interpreter waits, as it exits, for the results under way to be handed
-//! over (see [`runtime`]).
+//! over (see [`runtime`]). The logs of the crates reach the `logging` of
+//! Python (see [`logging`]).
 //!
 //! Payloads cross the boundary in the serde shape of the library — the shape
 //! of the daemon API — as plain Python objects; the Pydantic models of
@@ -18,6 +19,7 @@ mod client;
 mod convert;
 mod error;
 mod kit;
+mod logging;
 mod runtime;
 
 use pyo3::prelude::*;
@@ -50,6 +52,8 @@ mod _native {
         agent_headless, agent_keys, agents, check_mixin, kit_base, kit_ref, mcp_mixin, mcp_server,
         mcp_server_form, mixin_from_ref, parse_descriptor, read_mixin, save_mixin,
     };
+    #[pymodule_export]
+    use crate::logging::reset_logging;
 
     /// Connects to the daemon, checks its health and its API version.
     ///
@@ -88,10 +92,12 @@ mod _native {
             .is_ok_and(|version| docker_sandbox::SUPPORTED_API.contains(version))
     }
 
-    /// Adds the constants of the module, and has the interpreter wait, as it
-    /// exits, for the results under way to be handed over.
+    /// Adds the constants of the module, bridges the logs of the crates to
+    /// the `logging` of Python, and has the interpreter wait, as it exits,
+    /// for the results under way to be handed over.
     #[pymodule_init]
     fn init(module: &Bound<'_, PyModule>) -> PyResult<()> {
+        crate::logging::install(module.py())?;
         let wait = wrap_pyfunction!(crate::runtime::wait_for_completions, module)?;
         module
             .py()

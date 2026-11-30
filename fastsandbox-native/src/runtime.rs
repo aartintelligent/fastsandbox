@@ -121,8 +121,9 @@ where
 }
 
 /// Waits, the interpreter lock released, until no completion is under way,
-/// for at most [`EXIT_WAIT`]: registered with `atexit` when the extension is
-/// imported, it runs before the interpreter finalizes.
+/// for at most [`EXIT_WAIT`], then closes the bridge of the logs (see
+/// [`logging`](crate::logging)): registered with `atexit` when the extension
+/// is imported, it runs before the interpreter finalizes.
 #[pyfunction]
 pub(crate) fn wait_for_completions(py: Python<'_>) {
     py.detach(|| {
@@ -131,4 +132,5 @@ pub(crate) fn wait_for_completions(py: Python<'_>) {
             std::thread::sleep(EXIT_POLL);
         }
     });
+    crate::logging::close(py);
 }
