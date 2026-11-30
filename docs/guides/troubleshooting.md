@@ -41,7 +41,7 @@ lists them all.
 | An agent or a command goes on after its deadline | The deadline of `exec()` or `prompt()` ends the wait, not the process, which runs until its sandbox is removed. | Let the run end, which removes the sandbox; see [Timeouts and cancellation](../operations/timeouts.md). |
 | A sandbox reaches hosts its task does not allow | Allow rules add to the global policy of the daemon; under the Open preset of `sbx`, every host is allowed already. `ctx.lease.report.network.warning` says so. | Deny the hosts it must not reach, or set `sbx` up with a preset that denies by default (see the [network model](../concepts/network.md)). |
 | [`CommandFailedError`][fastsandbox.exceptions.CommandFailedError] | A command run with `check=True` exited with a non-zero code. | Its `exit_code`, `stdout` and `stderr` say why. |
-| `pydantic.ValidationError` | The inputs do not match the signature of the task, or the result its return annotation. | The message names the field. |
+| `pydantic.ValidationError`, or `fastsandbox: invalid inputs of task …` from the command line | The inputs do not match the signature of the task, or the result its return annotation. | The message names the field, or the option on the command line; for inputs, nothing was created. |
 
 ## Where the work went
 

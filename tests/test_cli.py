@@ -13,7 +13,7 @@ import pytest
 from fastsandbox import SOCKET_ENV, Kit
 from fastsandbox.cli import main
 from fastsandbox.models import ExecOutput
-from fastsandbox.testing import FakeDaemon, fake_package
+from fastsandbox.testing import FakeDaemon, Request, Response, fake_package
 
 if TYPE_CHECKING:
     from tests.conftest import FakeSbx
@@ -22,6 +22,7 @@ APP = """
 from pathlib import Path
 from pydantic import BaseModel
 from fastsandbox import Context, FastSandbox, KitPackage
+from fastsandbox.exceptions import TaskError
 
 app = FastSandbox("cli", socket={socket!r}, kit=KitPackage.open({package!r}))
 
@@ -37,6 +38,11 @@ async def echo(
     out = await ctx.sandbox.exec(["echo", text])
     value = out.stdout.strip() * times
     return Result(echoed=value.upper() if loud else value, times=times)
+
+@app.task
+async def fails(ctx: Context) -> None:
+    \"\"\"Fails in its sandbox.\"\"\"
+    raise TaskError("the work failed")
 """
 
 
@@ -98,6 +104,44 @@ def test_run_takes_one_json_input(app_file: Path, capsys: pytest.CaptureFixture[
 def test_unknown_tasks_fail_cleanly(app_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["run", str(app_file), "nope"]) == 1
     assert "unknown task 'nope'" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("argv", "problem"),
+    [
+        ([], "--text: Field required"),
+        (["--text", "hi", "--times", "twice"], "--times: Input should be a valid integer"),
+        (["--text", "hi", "--tags", '[1, "b"]'], "--tags[0]: Input should be a valid string"),
+        (["--input", '{"text": '], "--input: Expecting value"),
+        (["--input", "[1]"], "--input: Input should be a valid dictionary"),
+    ],
+)
+def test_invalid_inputs_fail_cleanly_before_any_sandbox(
+    app_file: Path,
+    threaded_daemon: FakeDaemon,
+    capsys: pytest.CaptureFixture[str],
+    argv: list[str],
+    problem: str,
+) -> None:
+    assert main(["run", str(app_file), "echo", *argv]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith(f"fastsandbox: invalid inputs of task echo: {problem}")
+    assert "Traceback" not in err
+    assert threaded_daemon.requests_to("POST", "/sandbox") == []
+
+
+def test_the_notes_of_an_error_are_printed(
+    app_file: Path, threaded_daemon: FakeDaemon, capsys: pytest.CaptureFixture[str]
+) -> None:
+    @threaded_daemon.route("DELETE", "/sandbox/{name}")
+    def refused(request: Request) -> Response:
+        return Response(500, {"message": "the daemon could not remove the sandbox"})
+
+    assert main(["run", str(app_file), "fails"]) == 1
+    message, note = capsys.readouterr().err.splitlines()[:2]
+    assert message == "fastsandbox: the work failed"
+    assert note.startswith("the removal of sandbox cli-fails-")
+    assert "could not remove the sandbox" in note
 
 
 def test_info_describes_the_daemon(
