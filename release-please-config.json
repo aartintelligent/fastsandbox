@@ -9,7 +9,7 @@
       "changelog-path": "CHANGELOG.md",
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": true,
-      "exclude-paths": ["docs", "docs_src", "overrides", "tests/test_docs_src"],
+      "exclude-paths": ["docs", "docs_src", "overrides", "tests/test_docs_src", "examples"],
       "changelog-sections": [
         { "type": "feat", "section": "Added" },
         { "type": "fix", "section": "Fixed" },
