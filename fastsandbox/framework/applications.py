@@ -42,7 +42,7 @@ from .agents import AgentRunner, coding_agent
 from .context import Context
 from .dependencies.utils import get_input_model, get_parameters, inject
 from .network import Network
-from .runs import report_withheld, run_sandbox, upload
+from .runs import report_network, report_withheld, run_sandbox, upload
 from .tasks import Task
 
 if TYPE_CHECKING:
@@ -431,6 +431,7 @@ class FastSandbox:
         error: BaseException | None = None
         try:
             report_withheld(task, lease.sandbox, lease.report.withheld)
+            report_network(task, lease.sandbox, lease.report.network.warning)
             await upload(lease.sandbox, prepared.uploads)
             agent = None
             if task.agent is not None:

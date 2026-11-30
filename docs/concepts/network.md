@@ -49,7 +49,8 @@ The rules combine in two ways:
     denies the rest: under the Balanced or Locked Down preset. fastsandbox
     cannot pick the preset for you. A launch whose spec allows hosts while
     the global policy allows every host says so in
-    `lease.report.network.warning`.
+    `lease.report.network.warning`, and a run of a task logs it as a warning
+    on the logger of the task, `fastsandbox.task.<name>`.
 
 ## The kinds of rules
 
@@ -102,7 +103,7 @@ task can reach every host. A refusal is answered by the proxy with HTTP 403.
 | The rules scoped to one sandbox | [`sandbox.network_rules()`][fastsandbox.Sandbox.network_rules] | Not the global rules, which apply too |
 | Whether a host is allowed | [`client.policy.check()`][fastsandbox.Policy.check] | The global policy only: the rules of a sandbox are not taken into account |
 | What sandboxes reached, or were refused | [`client.policy.log()`][fastsandbox.Policy.log], filtered with `for_sandbox(name)` | Read it while the sandbox exists, in the task before it returns: whether it outlives the sandbox was not measured |
-| Whether the allowances of a launch restrict anything | `lease.report.network.warning`, `ctx.lease.report` in a task | Set only when the spec allows hosts |
+| Whether the allowances of a launch restrict anything | `lease.report.network.warning`, `ctx.lease.report` in a task, a warning on `fastsandbox.task.<name>` for a run | Set only when the spec allows hosts |
 
 The only proof of what a sandbox reaches is a request sent from inside it,
 or the activity log.

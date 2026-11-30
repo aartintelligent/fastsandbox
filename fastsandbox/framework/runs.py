@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from ..client import Client, Sandbox
     from .tasks import Task
 
-__all__ = ["RunSandbox", "kit_spec", "report_withheld", "run_sandbox", "upload"]
+__all__ = ["RunSandbox", "kit_spec", "report_network", "report_withheld", "run_sandbox", "upload"]
 
 
 @dataclass(frozen=True)
@@ -168,6 +168,19 @@ def report_withheld(task: Task, sandbox: Sandbox, withheld: Iterable[str]) -> No
         sandbox.name,
         ", ".join(services),
     )
+
+
+def report_network(task: Task, sandbox: Sandbox, warning: str | None) -> None:
+    """Logs that the allowances of a run of `task` restrict nothing, when the launch says so.
+
+    The warning goes to the logger of the task, `fastsandbox.task.<name>`: the global policy of
+    the daemon allows every host, as it does under the Open preset of `sbx`, so a task that
+    allows hosts looks confined while it is not; only its refusals keep the sandbox from a host.
+    """
+    if warning:
+        logging.getLogger(f"fastsandbox.task.{task.name}").warning(
+            "%s [%s] %s", task.name, sandbox.name, warning
+        )
 
 
 def _real_path(value: Any) -> str:

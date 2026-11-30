@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -127,3 +128,41 @@ async def test_the_http_rules_a_task_refuses_apply_to_its_sandbox(daemon: FakeDa
         ["api.github.com"],
         name,
     )
+
+
+ALLOW_ALL = {
+    "id": "rule-0",
+    "name": "default-allow-all",
+    "decision": "allow",
+    "resources": ["**"],
+    "resource_type": "network",
+    "scope": "global",
+}
+"""The global rule of the Open preset of `sbx`, which allows every host."""
+
+
+@pytest.mark.parametrize("network", [Network.allow("pypi.org"), Network.deny("example.org")])
+async def test_allowances_that_restrict_nothing_are_logged(
+    daemon: FakeDaemon, caplog: pytest.LogCaptureFixture, network: Network
+) -> None:
+    daemon.rules.append(dict(ALLOW_ALL))
+    app = FastSandbox("ci", socket=str(daemon.socket_path))
+
+    @app.task(network=network)
+    async def fetch(sandbox: Sandbox) -> str:
+        return sandbox.name
+
+    caplog.set_level(logging.WARNING)
+    name = await app.run("fetch")
+    warnings = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "fastsandbox.task.fetch" and record.levelno == logging.WARNING
+    ]
+    if network.allowed:
+        # The launch reads the policy only when the task allows hosts.
+        [warning] = warnings
+        assert warning.startswith(f"fetch [{name}] the global rule default-allow-all")
+        assert "restrict nothing" in warning
+    else:
+        assert warnings == []

@@ -36,7 +36,8 @@ not what a given sandbox reaches (see
   `Network.deny_http("api.github.com", methods=["POST", "PUT", "PATCH", "DELETE"])`.
   They confine the agent only where the global policy denies the rest, under
   the Balanced or Locked Down preset; under Open they change nothing, and
-  `ctx.lease.report.network.warning` says so.
+  the run says so in a warning on the logger of the task, as in
+  `ctx.lease.report.network.warning`.
 - **Line 23**: the rules of the task, combined with `|`: what it needs, and a
   host to keep out.
 - The hosts of the agent's own service, `api.anthropic.com` for Claude Code,

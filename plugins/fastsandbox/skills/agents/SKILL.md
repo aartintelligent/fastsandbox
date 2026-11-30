@@ -39,8 +39,9 @@ placeholder.
   daemon's global policy, which allows every host under the Open preset of
   `sbx`: an allowance does not block the rest, a refusal blocks its host. To
   confine an agent to a list of hosts, the global policy must deny the rest
-  (Balanced or Locked Down); `ctx.lease.report.network.warning` says when an
-  allowance restricts nothing.
+  (Balanced or Locked Down); a run logs a warning on `fastsandbox.task.<name>`,
+  and `ctx.lease.report.network.warning` says, when an allowance restricts
+  nothing.
   Host rules apply from the creation of the sandbox, HTTP rules (`methods=`
   required) once it runs. Read what the sandbox reached afterwards with
   `(await ctx.client.policy.log()).for_sandbox(ctx.sandbox.name)`.
