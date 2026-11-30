@@ -17,8 +17,8 @@ what they change.
 |---|---|
 | [`Network.allow(*hosts)`][fastsandbox.Network.allow] | Allows connections to the hosts, from the creation of the sandbox. |
 | [`Network.deny(*hosts)`][fastsandbox.Network.deny] | Refuses connections to the hosts, whatever else allows them, from the creation. |
-| [`Network.allow_http(*hosts, methods, path="/**")`][fastsandbox.Network.allow_http] | Allows the HTTP requests of `methods` (`GET`, …) to the path pattern `path` on the hosts, once the sandbox runs. |
-| [`Network.deny_http(*hosts, methods, path="/**")`][fastsandbox.Network.deny_http] | Refuses those requests, likewise, once the sandbox runs. |
+| [`Network.allow_http(*hosts, methods, path="/**")`][fastsandbox.Network.allow_http] | Allows the HTTP requests of `methods` (`GET`, …) to the path pattern `path` on the hosts, from the start of the sandbox. |
+| [`Network.deny_http(*hosts, methods, path="/**")`][fastsandbox.Network.deny_http] | Refuses those requests, likewise. |
 
 Each takes host patterns. `|` combines rules into one `Network`: a `Network` is
 a value, which can be named once, as `PYPI` here, and shared by several tasks.
@@ -30,8 +30,9 @@ client.
 - The host rules are a mixin of the kit of the sandbox,
   `/kits/docker-sandbox-network`: the daemon creates them with the sandbox,
   and applies them from its creation.
-- The HTTP rules are applied once the sandbox runs, before the task: its
-  install and startup commands run without them. Each names its methods.
+- The HTTP rules are applied before the sandbox starts: its startup commands
+  run with them, its install commands, run at its creation, without them.
+  Each names its methods.
 
 A host is a host pattern, `example.com`, `*.example.com` or `example.com:443`
 for instance (see

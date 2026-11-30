@@ -39,7 +39,7 @@ the current user (`sbx version` answers), or every run raises
   other hosts;
   `Network.deny(...)` blocks its hosts. Host rules apply from the creation of
   the sandbox (install commands included); `allow_http`/`deny_http` need
-  `methods=` and apply once it runs. The rules are scoped to the sandbox of
+  `methods=` and apply from its start (startup commands included). The rules are scoped to the sandbox of
   the run and go with it.
 - **`timeout` bounds the function only**: the launch of the sandbox, the
   uploads and the dependencies come before the deadline starts. Over it,

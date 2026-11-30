@@ -75,8 +75,8 @@ configuration, a `Makefile`, the scripts of a `package.json`. See
   nothing: under Open, only deny rules keep a sandbox from a host.
 - The proxy can forward a request to a service on the loopback of the host,
   `host.docker.internal:<port>`: deny it when a task does not need it.
-- HTTP rules apply once the sandbox runs, after its install and startup
-  commands.
+- HTTP rules apply before the sandbox starts: they cover its startup
+  commands, not its install commands, which run at its creation.
 - [`client.policy.check()`][fastsandbox.Policy.check] answers for the global
   policy only. What a sandbox reached is in the activity log,
   [`client.policy.log()`][fastsandbox.Policy.log], read while it exists.
@@ -136,9 +136,10 @@ See [MCP](../concepts/mcp.md).
   shares its socket, its global policy, its image store and the credentials
   it holds. Do not run the work of parties who distrust each other through
   one daemon.
-- **What was not measured**: the behavior on a restart of the daemon;
-  whether an HTTP allow rule narrows a host under the Open preset; whether
-  the activity log outlives a sandbox.
+- **What was not measured**: the behavior on a restart of the daemon. The
+  audit of `docker-sandbox` measured the rest: an HTTP allow rule does not
+  narrow a host the global policy allows, other paths and methods going
+  through; the activity log keeps a removed sandbox, by name.
 
 ## A checklist for unattended agents
 

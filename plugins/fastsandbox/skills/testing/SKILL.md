@@ -147,8 +147,10 @@ A task declared with `@app.agent("claude")` runs against the fake daemon, its
 kit forged from the published `claude` kit the fake serves, which declares the
 service `anthropic` and its host: set a dummy key in the environment
 (`monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-key")`), and the run gives it to
-the proxy as a custom secret for `api.anthropic.com` (`requests_to("POST",
-"/sandbox/{name}/credentials")[-1].json()["custom_secrets"]`), the sandbox
+the proxy as a custom secret for `api.anthropic.com`, in the update of the
+credentials that carries it (`[r.json() for r in requests_to("POST",
+"/sandbox/{name}/credentials") if r.json().get("custom_secrets")]`: the launch
+pushes it before the start, whose own update is empty), the sandbox
 holding its placeholder (`requests_to("POST", "/sandbox")[0].json()["environment"]`).
 `ctx.lease.report` says what the launch did: `keys`, `keys_left_out`, `kits`,
 `mcp`. The fake serves only the `shell` and `claude` kits: another agent

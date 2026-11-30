@@ -147,5 +147,5 @@ through the sandbox, with `remove_network_rule()`.
 
 A task declares its rules with [`Network`][fastsandbox.Network], scoped to its
 sandbox as those of a spec are: its host rules from the creation of the
-sandbox, and its HTTP rules once it runs. See
+sandbox, and its HTTP rules from its start. See
 [Network rules](../framework/network.md).

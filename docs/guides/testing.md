@@ -93,7 +93,7 @@ does against the daemon: its kit is forged from the published `claude` kit the
 fake serves, which declares the program of the agent, its run options, and the
 service `anthropic` with its host.
 
-```python title="docs_src/testing/test_agent_task.py" hl_lines="21 27-29 32"
+```python title="docs_src/testing/test_agent_task.py" hl_lines="21 27-33 36"
 --8<-- "docs_src/testing/test_agent_task.py"
 ```
 

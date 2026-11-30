@@ -12,7 +12,7 @@ with it.
 |---|---|
 | `Network.allow(*hosts)` | Allows connections to the host patterns, from the creation of the sandbox |
 | `Network.deny(*hosts)` | Refuses connections to them, whatever else allows them |
-| `Network.allow_http(*hosts, methods, path="/**")` | Allows the HTTP requests of `methods` to the path pattern, once the sandbox runs |
+| `Network.allow_http(*hosts, methods, path="/**")` | Allows the HTTP requests of `methods` to the path pattern, from the start of the sandbox |
 | `Network.deny_http(*hosts, methods, path="/**")` | Refuses them, likewise |
 
 `|` combines rules; a `Network` is a value that tasks can share. The host rules

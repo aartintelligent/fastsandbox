@@ -12,7 +12,7 @@ sandbox; `network.apply_to(spec)` gives them to any `SandboxSpec`.
 |---|---|
 | `Network.allow(*hosts)` | allows connections to the hosts, from the creation of the sandbox |
 | `Network.deny(*hosts)` | refuses connections to them, whatever else allows them, from the creation |
-| `Network.allow_http(*hosts, methods, path="/**")` | allows the HTTP requests of `methods` to the path pattern `path`, once the sandbox runs |
+| `Network.allow_http(*hosts, methods, path="/**")` | allows the HTTP requests of `methods` to the path pattern `path`, from the start of the sandbox |
 | `Network.deny_http(*hosts, methods, path="/**")` | refuses them, likewise |
 | `a \| b` | combines two values |
 | `Network()` | no rule (the default of a task) |
@@ -22,7 +22,7 @@ sandbox; `network.apply_to(spec)` gives them to any `SandboxSpec`.
   runs, before anything is created.
 - The host rules are a generated mixin of the kit, `/kits/docker-sandbox-network`,
   applied from the creation, install commands included; the HTTP rules come
-  once the sandbox runs, and need `methods`.
+  before the start, startup commands included, and need `methods`.
 - An HTTP rule the daemon refuses makes the run raise `LaunchError`
   (`step="network"`) before the task is called.
 - A denied host is answered by the proxy of the sandbox, HTTP 403, in place of

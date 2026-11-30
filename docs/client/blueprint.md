@@ -32,7 +32,7 @@ A spec starts from its base kit, then each method returns a new spec:
 | `with_workspace(dir)`, `with_cloned_workspace(repository)` | a host directory as its workspace, or a private clone of a Git repository |
 | `with_mount(Workspace(...))` | a further host directory or file, beside a workspace |
 | `with_network_allow(*hosts)`, `with_network_deny(*hosts)` | host rules, from its creation |
-| `with_http_allow(hosts, methods, path)`, `with_http_deny(...)` | HTTP rules, once it runs |
+| `with_http_allow(hosts, methods, path)`, `with_http_deny(...)` | HTTP rules, from its start |
 | `with_key(KeySpec.for_service(...))`, `with_agent_keys()`, `with_keys_of(agent)` | API keys the proxy writes for it |
 | `with_mcp(server)` | an [MCP server](../agents/tools.md) registered in its agent |
 | `with_env(key, value)` | a variable, in clear: a secret is a key |
@@ -117,7 +117,8 @@ about 30 seconds later and stays, until it is removed.
 
 A launch that fails once the sandbox exists removes it and raises
 [`LaunchError`][fastsandbox.exceptions.LaunchError], which names the sandbox,
-its identifier, the step that failed (`start`, `network`, `keys`) and whether
+its identifier, the step that failed (`network`, `keys`, `start`, in the order
+of the launch) and whether
 the sandbox stays (`kept`); the error of the daemon is its `__cause__`. A
 launch abandoned on the way, by a timeout or Ctrl-C, still removes the sandbox
 it created: the crate finishes it in a task of its own, provided the process
@@ -164,8 +165,8 @@ holds the value of a key or of a token:
 
 The host rules of a spec are a mixin of its kit: the daemon creates them with
 the sandbox, applies them from its creation, and removes them with it. The
-HTTP rules, on methods and paths, are applied once the sandbox runs, scoped to
-it: they do not cover its install and startup commands. Both add to the
+HTTP rules, on methods and paths, are applied before the sandbox starts, scoped
+to it: they cover its startup commands, not its install commands. Both add to the
 global policy of the daemon: see the [network model](../concepts/network.md). Every host is a
 host pattern, `api.example.com`, `*.example.com` or `example.com:8443`; a URL
 or a path raises [`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError]

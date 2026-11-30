@@ -38,9 +38,10 @@ clone as a patch, made with `git format-patch` in the sandbox: see
 
 ## Clones
 
-A clone holds the branch checked out on the host, with its history. What else
-it holds was not measured: uncommitted, staged and untracked changes,
-submodules and Git LFS files. Commit what the sandbox must see, or upload it.
+A clone holds the commits of the branch checked out on the host, with its
+history, and nothing else: no change left uncommitted, staged or not, no
+untracked or ignored file, and a submodule is not checked out. Git LFS files
+were not measured. Commit what the sandbox must see, or upload it.
 fastsandbox adds no Git remote to the host repository.
 
 ## What a read-write directory exposes

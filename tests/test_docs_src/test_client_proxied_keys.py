@@ -29,7 +29,11 @@ async def test_proxied_keys(
     created = fake_environment.requests_to("POST", "/sandbox")[-1].json()
     placeholder = created["environment"]["ANTHROPIC_API_KEY"]
     assert placeholder.startswith("sbx-cs-")
-    pushed = fake_environment.requests_to("POST", "/sandbox/{name}/credentials")[-1].json()
+    [pushed] = [
+        update.json()
+        for update in fake_environment.requests_to("POST", "/sandbox/{name}/credentials")
+        if update.json().get("custom_secrets")
+    ]
     secret = pushed["custom_secrets"][0]
     assert (secret["sentinel"], secret["targets"], secret["value"]) == (
         placeholder,

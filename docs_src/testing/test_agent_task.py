@@ -24,7 +24,11 @@ async def test_show_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
         assert command[:3] == ["claude", "--dangerously-skip-permissions", "-p"]
 
         # The key goes to the proxy, for the host the kit declares for its service.
-        pushed = daemon.requests_to("POST", "/sandbox/{name}/credentials")[-1].json()
+        [pushed] = [
+            update.json()
+            for update in daemon.requests_to("POST", "/sandbox/{name}/credentials")
+            if update.json().get("custom_secrets")
+        ]
         [secret] = pushed["custom_secrets"]
         assert secret["targets"] == ["api.anthropic.com"]
         # The sandbox holds a placeholder in its place.

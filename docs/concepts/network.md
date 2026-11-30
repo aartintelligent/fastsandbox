@@ -57,7 +57,7 @@ The rules combine in two ways:
 | Kind | Matches | Set with | In force |
 |---|---|---|---|
 | Host rule | A host, by pattern, on TCP (a deny also covers UDP) | [`Network.allow()`][fastsandbox.Network.allow], [`Network.deny()`][fastsandbox.Network.deny], `SandboxSpec.with_network_allow()` / `with_network_deny()` | From the creation of the sandbox: forged into its kit, the daemon creates them with it |
-| HTTP rule | Methods and a path on a host, HTTP and HTTPS only | [`Network.allow_http()`][fastsandbox.Network.allow_http], `Network.deny_http()`, `SandboxSpec.with_http_allow()` / `with_http_deny()` | Once the sandbox runs: after its install and startup commands |
+| HTTP rule | Methods and a path on a host, HTTP and HTTPS only | [`Network.allow_http()`][fastsandbox.Network.allow_http], `Network.deny_http()`, `SandboxSpec.with_http_allow()` / `with_http_deny()` | Before the start of the sandbox: its startup commands included, not its install commands |
 | A rule of a running sandbox | A host | [`sandbox.allow_hosts()`][fastsandbox.Sandbox.allow_hosts], [`sandbox.deny_hosts()`][fastsandbox.Sandbox.deny_hosts] | From the call |
 
 A host is written as the `sbx` command line takes it: `api.example.com`,
@@ -102,7 +102,7 @@ task can reach every host. A refusal is answered by the proxy with HTTP 403.
 | The rules the daemon holds | [`client.policy.rules()`][fastsandbox.Policy.rules], or `sbx policy ls` | Every rule, global and scoped to a sandbox |
 | The rules scoped to one sandbox | [`sandbox.network_rules()`][fastsandbox.Sandbox.network_rules] | Not the global rules, which apply too |
 | Whether a host is allowed | [`client.policy.check()`][fastsandbox.Policy.check] | The global policy only: the rules of a sandbox are not taken into account |
-| What sandboxes reached, or were refused | [`client.policy.log()`][fastsandbox.Policy.log], filtered with `for_sandbox(name)` | Read it while the sandbox exists, in the task before it returns: whether it outlives the sandbox was not measured |
+| What sandboxes reached, or were refused | [`client.policy.log()`][fastsandbox.Policy.log], filtered with `for_sandbox(name)` | It keeps a removed sandbox, by name: a later sandbox of the same name continues its counts. Read it in the task, before it returns, to see what that run alone reached |
 | Whether the allowances of a launch restrict anything | `lease.report.network.warning`, `ctx.lease.report` in a task, a warning on `fastsandbox.task.<name>` for a run | Set only when the spec allows hosts |
 
 The only proof of what a sandbox reaches is a request sent from inside it,

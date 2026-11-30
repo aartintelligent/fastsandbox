@@ -29,7 +29,8 @@ and its location.
   depending on how it was set up, so only a refusal (`Network.deny`, `with_network_deny`) keeps a host out.
 - An HTTP rule relied on during the install commands of a kit: host rules
   hold from the creation of the sandbox, HTTP rules (`Network.allow_http`,
-  `deny_http`, `with_http_allow`) only once it runs.
+  `deny_http`, `with_http_allow`) only from its start, its startup commands
+  included.
 - Global rules (`client.policy.apply(...)` without `.for_sandbox(name)`) that
   are not removed when the program ends.
 - Nothing reads `client.policy.log()` after an unattended agent run, when the

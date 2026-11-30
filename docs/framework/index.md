@@ -60,7 +60,7 @@ flowchart TD
     A["app.run('uname')"] --> B["Validate the inputs"]
     B --> C["Connect and enter the lifespan,<br/>unless the application is started"]
     C --> D["Describe the sandbox: kit, network rules,<br/>workspace, mounts, environment, resources, agent keys"]
-    D --> E["Launch it: the kit forged or reused, the sandbox<br/>created, started, given its HTTP rules and keys"]
+    D --> E["Launch it: the kit forged or reused, the sandbox<br/>created, given its HTTP rules and keys, started"]
     E --> F["Upload directories, inject the Context<br/>and the dependencies"]
     F --> G["Call the function, under the timeout"]
     G --> H["Shut the sandbox down, unless keep=True"]
@@ -74,8 +74,8 @@ flowchart TD
   a kit the cache compiles with the `sbx` CLI is launched from the package it
   compiles, and a [`KitPackage`][fastsandbox.KitPackage] given as the kit is
   launched as it is, saved in a directory or held in memory, which has none.
-- The launch creates the sandbox with its host rules, starts it, applies its
-  HTTP rules and pushes its keys. A failure there removes the sandbox, unless
+- The launch creates the sandbox with its host rules, applies its HTTP rules,
+  pushes its keys and starts it. A failure there removes the sandbox, unless
   the task keeps it, and raises
   [`LaunchError`][fastsandbox.exceptions.LaunchError]. A run cancelled while
   its sandbox is launched leaves none, provided the process lives until the

@@ -20,7 +20,7 @@ crate):
 | `with_mixin(mixin)`, `with_mixin_dir(dir)` | a `Mixin` written in Python, or the mixin of a directory |
 | `with_workspace(dir)`, `with_cloned_workspace(repo)`, `with_mount(Workspace(...))` | host paths, absolute; mounts only beside a workspace |
 | `with_network_allow(*hosts)`, `with_network_deny(*hosts)` | host patterns, in a generated mixin, from the creation |
-| `with_http_allow(hosts, methods, path="/**")`, `with_http_deny(...)` | HTTP rules, applied once the sandbox runs |
+| `with_http_allow(hosts, methods, path="/**")`, `with_http_deny(...)` | HTTP rules, applied before the start of the sandbox |
 | `with_key(KeySpec)`, `with_agent_keys()`, `with_keys_of(agent)` | API keys written by the proxy; the keys of the agent's profile, each optional (`with_keys_of` for a base kit or a package whose agent the spec does not name) |
 | `with_mcp(McpServer)` | an MCP server of claude, copilot or opencode; a token drawn per launch |
 | `with_env(key, value)`, `with_cpus(n)`, `with_memory("4g")`, `keep_on_failure()` | variables in clear, resources, keep a failed sandbox |
@@ -78,13 +78,14 @@ if __name__ == "__main__":
 ## Gotchas
 
 - A failure once the sandbox exists raises `LaunchError` (`sandbox`, `id`,
-  `step`: `start`, `network` or `keys`, `kept`), the sandbox removed unless
+  `step`: `network`, `keys` or `start`, in that order, `kept`), the sandbox removed unless
   `keep_on_failure()`; the daemon error is its `__cause__`.
 - A launch cancelled on the way still removes its sandbox: the crate finishes it
   in a task of its own.
 - An allowance restricts nothing while the global policy allows every host (the
   default policy of `sbx` may, depending on how it was set up): the report
   warns; a refusal is what keeps a sandbox from a host.
-- HTTP rules apply after the start: the install commands run without them.
+- HTTP rules apply before the start: the startup commands get them, the install
+  commands, run at the creation, do not.
 - MCP servers need the agent named by `SandboxSpec.agent`, or declared by the
   package; not for a published base kit.

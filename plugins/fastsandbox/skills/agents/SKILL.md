@@ -43,7 +43,7 @@ placeholder.
   and `ctx.lease.report.network.warning` says, when an allowance restricts
   nothing.
   Host rules apply from the creation of the sandbox, HTTP rules (`methods=`
-  required) once it runs. Read what the sandbox reached afterwards with
+  required) from its start. Read what the sandbox reached afterwards with
   `(await ctx.client.policy.log()).for_sandbox(ctx.sandbox.name)`.
 - **The agent keeps its own hosts**: those its kit declares; a refusal covering
   the host a key of the agent goes to fails the run before anything is created.

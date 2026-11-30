@@ -2,7 +2,8 @@
 
 They are those of a sandbox spec (`SandboxSpec`): host rules, which a mixin of the kit applies
 from the creation of the sandbox, its install commands included, and HTTP rules on methods and
-paths, applied once it runs. Both are scoped to the sandbox and go with it.
+paths, applied before its start, its startup commands included. Both are scoped to the sandbox
+and go with it.
 """
 
 from __future__ import annotations
@@ -41,8 +42,8 @@ class Network:
 
     Every host is a host pattern: `api.example.com`, `*.example.com`, `example.com:8443` or a
     CIDR prefix. A URL or a path fails the run with `InvalidSpecError` before anything is
-    created; an HTTP rule the daemon refuses, applied once the sandbox runs, fails it with
-    `LaunchError` (step `network`). The rules add to the global policy of the daemon, and a
+    created; an HTTP rule the daemon refuses, applied before the start of the sandbox, fails it
+    with `LaunchError` (step `network`). The rules add to the global policy of the daemon, and a
     refusal wins over any allowance. Under the Open preset of `sbx`, the global policy allows
     every host, so that an allowance restricts nothing and only a refusal keeps the sandbox
     from a host.
@@ -74,12 +75,12 @@ class Network:
 
     @classmethod
     def allow_http(cls, *hosts: str, methods: Iterable[str], path: str = EVERY_PATH) -> Network:
-        """Allows the HTTP requests of `methods` to `path` on `hosts`, once the sandbox runs."""
+        """Allows the HTTP requests of `methods` to `path` on `hosts`, from the start."""
         return cls(http_allowed=(HttpRule(hosts, tuple(methods), path),))
 
     @classmethod
     def deny_http(cls, *hosts: str, methods: Iterable[str], path: str = EVERY_PATH) -> Network:
-        """Refuses the HTTP requests of `methods` to `path` on `hosts`, once the sandbox runs."""
+        """Refuses the HTTP requests of `methods` to `path` on `hosts`, from the start."""
         return cls(http_denied=(HttpRule(hosts, tuple(methods), path),))
 
     def __or__(self, other: Network) -> Network:

@@ -315,7 +315,12 @@ async def agent_task(daemon: FakeDaemon) -> None:
     print(f"checked: the sandbox holds the placeholder {placeholder}")
     # The key goes over the socket only, in the custom secret the proxy writes for the hosts
     # the kit declares for its service, in place of the placeholder.
-    pushed = daemon.requests_to("POST", "/sandbox/{name}/credentials")[-1].json()
+    # The launch pushes it before the start, whose own update of the credentials is empty.
+    [pushed] = [
+        update.json()
+        for update in daemon.requests_to("POST", "/sandbox/{name}/credentials")
+        if update.json().get("custom_secrets")
+    ]
     [secret] = pushed["custom_secrets"]
     assert secret["sentinel"] == placeholder, "the secret replaces another placeholder"
     assert secret["value"] == DUMMY_KEY, "the proxy was given another value"

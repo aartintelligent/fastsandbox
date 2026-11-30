@@ -153,7 +153,8 @@ class SandboxSpec:
     ) -> SandboxSpec:
         """Allows the HTTP requests of `methods` (`GET`, …) to `path` (`/v1/**`) on `hosts`.
 
-        Applied once the sandbox runs, the rule does not cover the install commands.
+        Applied before the start of the sandbox, the rule covers its startup commands, not its
+        install commands.
         """
         return SandboxSpec(self._native.with_http_allow(list(hosts), list(methods), path))
 
@@ -162,7 +163,8 @@ class SandboxSpec:
     ) -> SandboxSpec:
         """Refuses the HTTP requests of `methods` to `path` on `hosts`, whatever else allows them.
 
-        Applied once the sandbox runs, the rule does not cover the install commands.
+        Applied before the start of the sandbox, the rule covers its startup commands, not its
+        install commands.
         """
         return SandboxSpec(self._native.with_http_deny(list(hosts), list(methods), path))
 
