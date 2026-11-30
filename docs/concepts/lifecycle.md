@@ -76,7 +76,7 @@ sequenceDiagram
 | Its creation fails before the sandbox exists | Nothing was created: a spec, kit or input error, or a name already taken. |
 | An install command of the kit fails | The creation fails, and the daemon removes the sandbox. |
 | Its launch fails once the sandbox exists | [`LaunchError`][fastsandbox.exceptions.LaunchError]; the sandbox is removed unless the spec keeps it on failure or the removal failed, which `kept` says. |
-| It is cancelled during the creation or the launch | The crate finishes the creation in a task of its own, then deletes the sandbox, provided the process lives until that task ends: a program that exits right after a Ctrl-C may leave it. |
+| It is cancelled during the creation or the launch | The crate finishes the creation in a task of its own, then deletes the sandbox; the interpreter waits for it as it exits, for 10 s at most or until a second Ctrl-C. A task still under way then is cut short, which the `fastsandbox` logger warns of, and the sandbox may stay. |
 | The task has `keep=True`, or the lease is detached | Kept, with its rules, its keys and its files, until you remove it. |
 | The process is killed, crashes, or the machine stops | **Not removed.** A plain `kill` (SIGTERM) counts: Python does not handle it by default. Its sessions close, so it stops about 30 seconds later, and stays with its files, rules and keys. |
 | The daemon restarts | Not determined: no test or audit covers it. Requests under way fail. |

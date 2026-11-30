@@ -58,7 +58,7 @@ The names fastsandbox gives:
 |---|---|
 | `client.create()`, `spec.launch()` without a name | `fastsandbox-` and 8 hexadecimal digits |
 | A run of a task | `<application>-<task>-` and 8 hexadecimal digits, lowercase, dashes for other characters; an application named `fastsandbox` gives names that start like the previous line |
-| A kit compiled with `sbx` | `sbx-kit-compile-<pid>-<n>`, left only when the compilation was interrupted |
+| A kit compiled with `sbx` | `sbx-kit-compile-<pid>-<n>`, left only when a compilation is cut short: by its own timeout, a killed process, or an exit that stops waiting for it; one given up otherwise finishes, then removes it |
 
 fastsandbox sets no label. A name with a known prefix may still belong to a
 run in progress in another process: look at `status` and `created_at` before

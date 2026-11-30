@@ -21,6 +21,7 @@ what a cancellation stops.
 | An interactive session | 60 s, then 10 s | `Interactive.wait()`, then the exit code after the output ends in `collect()` | their arguments |
 | Compiling a kit with `sbx` | 600 s | One compilation | `KitCache(..., timeout=...)` |
 | A task | None | The call of its function only | `@app.task(timeout="10m")` |
+| The exit of the interpreter | 10 s | The cleanups the crates finish in tasks of their own; a second Ctrl-C gives the wait up | none |
 
 There is no overall deadline for a run. A streamed agent (`stream()`), an
 agent session and [`ctx.wait`][fastsandbox.Context.wait] have none of their
@@ -81,10 +82,13 @@ Cancelling a run, an `async with` block or any awaitable of fastsandbox drops
 the request under way, then runs the cleanup:
 
 - the sandbox of a block or a run is removed, and the cancellation goes on;
-- a creation or a launch cut short is finished by the crate in a task of its
-  own, which removes the sandbox, provided the process lives until then;
-- a second cancellation during the cleanup interrupts it: the sandbox may
-  stay.
+- a creation, a launch, a kit compilation or the removal of a lease cut short
+  is finished by the crate in a task of its own, which removes what it made;
+  the interpreter waits for those tasks as it exits, for 10 s at most or until
+  a second Ctrl-C, and warns on the `fastsandbox` logger of those it cuts
+  short;
+- a second cancellation during the cleanup of an `async with client.create()`
+  block interrupts it: the sandbox may stay.
 
 Under `asyncio.run`, the first Ctrl-C cancels the program and lets the cleanup
 run; a second Ctrl-C interrupts it. The command line exits with code 130 on

@@ -17,13 +17,22 @@
 //! tasks, the completions, are counted; [`wait_for_completions`], registered
 //! with `atexit`, which runs before the interpreter finalizes, waits for them
 //! with the lock released, so that none is left inside the interpreter.
+//!
+//! The crates also run tasks of their own to their end, whatever their
+//! callers do: a creation, a launch, a kit compilation or the removal of a
+//! lease given up on the way finishes and removes what it made. The runtime
+//! ends with the process, and those tasks with it: every client the
+//! extension builds counts them in one [`Background`], which the exit waits
+//! for first, for at most [`CLEANUP_WAIT`].
 
 use std::cell::OnceCell;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::LazyLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
+use docker_sandbox::Background;
 use pyo3::prelude::*;
 use pyo3_async_runtimes::TaskLocals;
 use pyo3_async_runtimes::generic::{ContextExt, Runtime as GenericRuntime};
@@ -34,6 +43,18 @@ const EXIT_WAIT: Duration = Duration::from_secs(2);
 
 /// How often the wait looks at the completions under way.
 const EXIT_POLL: Duration = Duration::from_millis(1);
+
+/// How long the interpreter waits, as it exits, for the tasks the crates run
+/// to their end: a deletion takes about a second, a creation or a kit
+/// compilation given up can take minutes.
+const CLEANUP_WAIT: Duration = Duration::from_secs(10);
+
+/// How long each slice of the wait for those tasks lasts, between which a
+/// second Ctrl-C gives the wait up.
+const CLEANUP_SLICE: Duration = Duration::from_millis(50);
+
+/// The tasks the crates run to their end, for every client of the process.
+static BACKGROUND: LazyLock<Background> = LazyLock::new(Background::new);
 
 /// The completions under way: blocking tasks scheduled, not yet ended.
 static COMPLETING: AtomicUsize = AtomicUsize::new(0);
@@ -120,12 +141,21 @@ where
     pyo3_async_runtimes::generic::future_into_py::<Runtime, F, T>(py, fut)
 }
 
-/// Waits, the interpreter lock released, until no completion is under way,
-/// for at most [`EXIT_WAIT`], then closes the bridge of the logs (see
-/// [`logging`](crate::logging)): registered with `atexit` when the extension
-/// is imported, it runs before the interpreter finalizes.
+/// The [`Background`] every client of the extension counts its tasks in.
+pub(crate) fn background() -> Background {
+    BACKGROUND.clone()
+}
+
+/// Waits, the interpreter lock released, for the tasks the crates run to
+/// their end, for at most [`CLEANUP_WAIT`] or until a second Ctrl-C, and
+/// warns of those cut short; then until no completion is under way, for at
+/// most [`EXIT_WAIT`]; then closes the bridge of the logs (see
+/// [`logging`](crate::logging)), which the cleanups may still log through.
+/// Registered with `atexit` when the extension is imported, it runs before
+/// the interpreter finalizes.
 #[pyfunction]
 pub(crate) fn wait_for_completions(py: Python<'_>) {
+    wait_for_cleanups(py);
     py.detach(|| {
         let deadline = Instant::now() + EXIT_WAIT;
         while COMPLETING.load(Ordering::Acquire) > 0 && Instant::now() < deadline {
@@ -133,4 +163,40 @@ pub(crate) fn wait_for_completions(py: Python<'_>) {
         }
     });
     crate::logging::close(py);
+}
+
+/// Waits for the tasks of [`BACKGROUND`], in slices of [`CLEANUP_SLICE`]
+/// between which the signals of Python are handled, and warns on the
+/// `fastsandbox` logger of those still under way at the end.
+fn wait_for_cleanups(py: Python<'_>) {
+    let runtime = pyo3_async_runtimes::tokio::get_runtime();
+    let deadline = Instant::now() + CLEANUP_WAIT;
+    while BACKGROUND.pending() > 0 && Instant::now() < deadline {
+        py.detach(|| {
+            // Made within the runtime, whose timers it needs; a slice that
+            // expires is the next turn of the loop.
+            let _ = runtime
+                .block_on(async { tokio::time::timeout(CLEANUP_SLICE, BACKGROUND.wait()).await });
+        });
+        // A second Ctrl-C gives the wait up: the program is to end now.
+        if py.check_signals().is_err() {
+            break;
+        }
+    }
+    let left = BACKGROUND.pending();
+    if left > 0 {
+        let warned =
+            py.import("logging").and_then(|logging| {
+                logging.call_method1("getLogger", ("fastsandbox",))?.call_method1(
+                "warning",
+                (
+                    "%s cleanups of sandboxes given up were cut short by the exit: what they \
+                     were removing may stay (sbx ls, sbx policy ls)",
+                    left,
+                ),
+            )
+            });
+        // A logging that fails as the interpreter exits has nothing to say.
+        drop(warned);
+    }
 }
