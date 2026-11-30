@@ -48,7 +48,10 @@ pub(crate) fn connect<'py>(
     long_operation_timeout: Option<f64>,
     version_policy: Option<&str>,
 ) -> PyResult<Bound<'py, PyAny>> {
-    let mut builder = docker_sandbox::Client::builder();
+    // Every client counts the tasks the crates run to their end in the one
+    // the interpreter waits for as it exits.
+    let mut builder =
+        docker_sandbox::Client::builder().with_background(crate::runtime::background());
     if let Some(socket) = socket {
         builder = builder.with_socket(socket);
     }

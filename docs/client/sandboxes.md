@@ -30,11 +30,12 @@ name stays, which is logged as a warning and noted on the error of the block,
 if any.
 
 Either way, a creation cancelled while the daemon creates the sandbox, by a
-timeout or Ctrl-C, leaves none behind that the program never got, provided
-the process lives until the crate is done: `docker-sandbox` reads the
-creation to its end, in a task of its own, then deletes the sandbox it made,
-by its identifier. A process that exits at once can leave the sandbox, or the
-network rules of its kit. A sandbox of that name that the daemon refused to
+timeout or Ctrl-C, leaves none behind that the program never got:
+`docker-sandbox` reads the creation to its end, in a task of its own, then
+deletes the sandbox it made, by its identifier; the interpreter waits for it as it exits, for 10 s at most or until a second Ctrl-C.
+A killed process, or a task the exit cuts short, which the `fastsandbox`
+logger warns of, can leave the sandbox, or the network rules of its kit. A
+sandbox of that name that the daemon refused to
 replace belongs to another, and stays as it is. The same holds for
 [`client.sandboxes.create_stream()`][fastsandbox.Sandboxes.create_stream] left
 before its result.

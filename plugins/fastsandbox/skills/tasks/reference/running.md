@@ -28,7 +28,8 @@ Full page: https://aartintelligent.github.io/fastsandbox/framework/running/
   `async with app:` (one client, one lifespan; see lifespan.md).
 
 Errors of a run (the sandbox is deleted on return, error, timeout or cancellation, unless
-`keep=True`, and left by a killed process or a second Ctrl-C during the removal; a removal that
+`keep=True`, and left by a killed process, or by an exit that stops waiting for the removal
+after 10 s or a second Ctrl-C, which `fastsandbox` warns of; a removal that
 fails is logged on `fastsandbox.task.<name>` and noted on the error of a failed run, and the
 result of a run that ended well is kept):
 

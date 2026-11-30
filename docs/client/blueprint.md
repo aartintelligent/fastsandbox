@@ -109,7 +109,10 @@ with the whole client), the answer of its creation
 the requests of that sandbox alone, and the report.
 [`shutdown()`][fastsandbox.Lease.shutdown] removes the sandbox, its network
 rules and its keys with it, by its identifier: never another sandbox given
-the same name since. [`detach()`][fastsandbox.Lease.detach] gives the sandbox
+the same name since; a shutdown given up on the way, by a timeout or Ctrl-C,
+still removes it, in a task of the crate that the exit waits for too, and a
+removal that fails then is logged by `docker-sandbox`.
+[`detach()`][fastsandbox.Lease.detach] gives the sandbox
 and its session to the program instead, which removes it;
 [`held`][fastsandbox.Lease.held] says whether the lease still owns the
 sandbox. A lease dropped without either closes its session: the sandbox stops
@@ -121,8 +124,8 @@ its identifier, the step that failed (`network`, `keys`, `start`, in the order
 of the launch) and whether
 the sandbox stays (`kept`); the error of the daemon is its `__cause__`. A
 launch abandoned on the way, by a timeout or Ctrl-C, still removes the sandbox
-it created: the crate finishes it in a task of its own, provided the process
-lives until that task ends.
+it created: the crate finishes it in a task of its own, which the interpreter
+waits for as it exits, for 10 s at most or until a second Ctrl-C.
 
 ### Launching on a package
 

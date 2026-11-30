@@ -78,8 +78,8 @@ flowchart TD
   pushes its keys and starts it. A failure there removes the sandbox, unless
   the task keeps it, and raises
   [`LaunchError`][fastsandbox.exceptions.LaunchError]. A run cancelled while
-  its sandbox is launched leaves none, provided the process lives until the
-  crate has removed it.
+  its sandbox is launched leaves none: the crate removes it in a task of its
+  own, which the interpreter waits for as it exits, for 10 s at most.
 - The directories the inputs upload are copied once the sandbox runs; a
   credential the daemon withholds from it, and allowances that restrict
   nothing under a global policy that allows every host, are logged as warnings
