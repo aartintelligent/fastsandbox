@@ -10,7 +10,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-__all__ = ["DEFAULT_PROMPT", "RUNS", "TASK", "write_project"]
+__all__ = ["DEFAULT_PROMPT", "RUNS", "TASK", "task_files", "write_project"]
 
 TASK = Path(__file__).parent / "task"
 """The default task: a calculator in POSIX shell whose `sub` operation adds."""
@@ -30,6 +30,15 @@ DEFAULT_PROMPT = (
     "confirm, and summarize the fix in one sentence."
 )
 """The task given to the agent when the command line gives none."""
+
+
+def task_files() -> dict[str, str]:
+    """The files of the default task, by name, as text: for a program that writes them itself."""
+    return {
+        source.name: source.read_text(encoding="utf-8")
+        for source in sorted(TASK.iterdir())
+        if source.is_file()
+    }
 
 
 def write_project(run: str) -> tuple[str, str]:

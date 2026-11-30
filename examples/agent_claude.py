@@ -1,121 +1,98 @@
-"""Claude Code in a throw-away sandbox, through the socket alone.
+"""Claude Code reviews code for a Python program, without a terminal: findings it can act on.
 
-The kit of the agent is forged without the `sbx` CLI, a sandbox is created
-from it, the credentials found in the environment are given to that sandbox
-only, and the terminal is plugged into the agent session, opened as `sbx run`
-opens it. The sandbox is deleted when the session ends.
+The example copies a small project into a throw-away sandbox, a calculator in
+POSIX shell whose `sub` operation adds, and runs Claude Code on one prompt in
+its non-interactive mode, as `claude -p` does: review `calc.sh`, and write the
+findings to `review.json`. No terminal opens. The program reads that file back
+as Python data, prints each finding, and checks that the bug was found. The
+sandbox is deleted at the end.
 
-This is what `sbx run claude` does, written with the library: a program that
-opens agents for its users (an IDE, a web terminal, a tool of a team) does the
-same, without the `sbx` CLI.
+This is the review step of a pipeline: a pull request, a nightly job or a
+commit hook hands code to an agent, and the program decides on what comes back,
+a list it can post, count or gate on, rather than prose for a person to read.
+The agent works on a copy, in a sandbox of its own: whatever it runs there, the
+host is untouched. `agent-claude-mcp` has the agent use a tool of the host, an
+issue tracker; `agent-claude-automation` has it fix the bug, checked by the
+tests.
 
-Like `sbx run claude [PATH] [-- AGENT_ARGS...]`, the example takes the
-directory the agent works on, mounted read-write at the same path, and
-arguments for the agent after `--`: options added to its default command, or a
-prompt in its place. Without a directory, nothing of the host is mounted: the
-agent works in the filesystem of the sandbox.
+The command comes from the profile of the agent (`Agent.headless`), with the
+program and the run options its kit declares:
 
-Credentials: an Anthropic key in `ANTHROPIC_API_KEY`: it reaches the agent as a
-placeholder the proxy of the sandbox replaces in the requests to the hosts of
-its service, and the agent never sees it. A secret stored with `sbx secret set`
-serves as well; without any, log in inside the session with `/login`.
+    claude --dangerously-skip-permissions -p <prompt> --output-format stream-json --verbose
+
+Credentials, required since nobody can log in: `ANTHROPIC_API_KEY`, or the
+credential the daemon holds for the kit. The key reaches the agent through the
+proxy of the sandbox alone, as a placeholder. Without it, a Claude
+subscription signed in under `sbx` (`sbx run claude`, then `/login`), or a
+secret stored with `sbx secret set`, serves as well.
+
+It needs no `sbx` CLI: the kit is forged through the socket.
 
 Run it with:
 
     just example agent-claude
-    just example agent-claude ~/my-project
-    just example agent-claude ~/my-project -- "explain this project"
 """
 
 from __future__ import annotations
 
-import argparse
+import json
 import os
+import shlex
 import sys
-from pathlib import Path
 
 import fastsandbox
-from common import host, terminal
-from fastsandbox import Agent, ProxiedKey
+from common import project
+from common.summary import summarize
+from fastsandbox import Agent, AgentRunner, ProxiedKey
 from fastsandbox.exceptions import InvalidRequestError
 
 AGENT = Agent.CLAUDE
 """The agent of the example: Claude Code, run by the published kit `claude`."""
 
+WORKDIR = "/tmp/calc"
+"""Where the project is copied in the sandbox, and where the agent works."""
 
-def parse_arguments() -> tuple[str | None, list[str]]:
-    """Reads `[PATH] [-- AGENT_ARGS...]` from the command line, as `sbx run claude` reads it.
+PROMPT = (
+    "Review calc.sh for bugs. Write your findings to review.json as a JSON array of objects "
+    'with two keys: "line", the line number, and "problem", one sentence. Write nothing else '
+    "to that file, and change no other file."
+)
+"""The task of the agent: a review whose findings come back as data."""
 
-    `--help` prints the docstring of this script. Exits with an error message when the
-    workspace is not a directory, or when more than one path comes before `--`.
+BUG_LINE = 8
+"""The line of `calc.sh` whose `sub` adds: the finding the review must hold."""
 
-    Returns:
-        The workspace, the real path of the host directory the agent works on, or `None` when
-        none is given; and the arguments of the agent, read after `--`.
-    """
-    words = sys.argv[1:]
-    # Everything after the first `--` belongs to the agent, its options included, so it never
-    # reaches the parser.
-    if "--" in words:
-        split = words.index("--")
-        words, agent_args = words[:split], words[split + 1 :]
-    else:
-        agent_args = []
-    parser = argparse.ArgumentParser(
-        prog="just example agent-claude",
-        usage="%(prog)s [-h] [PATH] [-- AGENT_ARGS...]",
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.add_argument(
-        "path",
-        nargs="?",
-        metavar="PATH",
-        help="the directory the agent works on, mounted read-write at the same path",
-    )
-    path: str | None = parser.parse_args(words).path
-    if path is None:
-        return None, agent_args
-    # The daemon mounts the directory at its own path inside the sandbox: give it the real
-    # path, `~` expanded and symbolic links resolved, as `sbx run` does.
-    workspace = Path(path).expanduser().resolve()
-    if not workspace.is_dir():
-        parser.error(f"workspace {path}: no such directory")
-    return str(workspace), agent_args
+AGENT_DEADLINE = 300.0
+"""How long the agent may take, in seconds."""
 
 
 async def main() -> None:
-    """Runs Claude Code in a throw-away sandbox until its session ends."""
-    # 1. Read the command line, as `sbx run claude [PATH] [-- AGENT_ARGS...]` reads it.
-    # Without a workspace, nothing of the host is mounted: the agent works in the filesystem
-    # of the sandbox, which goes away with it.
-    workspace, agent_args = parse_arguments()
-
-    # 2. Connect to the daemon of the current user.
+    """Has Claude Code review the task project in a sandbox, and reads its findings back."""
+    # 1. Connect to the daemon of the current user.
     # `connect` finds the socket of `sandboxd` and checks the API version it speaks: a daemon
-    # the library was not audited on is refused here, before anything is created. The example
-    # prints on standard error: standard output belongs to the agent once its session starts.
+    # the library was not audited on is refused here, before anything is created.
     client = await fastsandbox.connect()
     print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
 
-    # 3. Get the kit of the agent, `claude`, published as `docker.io/sbx/claude:latest`.
+    # 2. Get the kit of the agent, `claude`, published as `docker.io/sbx/claude:latest`.
     # The kit cache of the client forges its package without the `sbx` CLI on first use: the
-    # daemon pulls the image of the kit once, then forging takes a few seconds. The package
-    # holds the kit as the CLI resolves it, so the daemon treats the credential the kit
-    # declares as it does for a sandbox `sbx create claude` makes.
-    # `package.kit_refs` names the kits of the package, base kit first: the published one,
-    # by its reference.
+    # daemon pulls the image of the kit once, then forging takes a few seconds. The package holds
+    # the kit as the CLI resolves it, so the daemon treats the credential the kit declares as it
+    # does for a sandbox `sbx create` makes. `KitPackage.agent` is the agent the kit declares: its
+    # program and the options it runs with.
     package = await client.package(AGENT.value)
+    kit_agent = package.agent
+    if kit_agent is None:
+        raise SystemExit(f"error: the {AGENT.value} kit declares no agent program")
     print(f"the {AGENT.value} kit of {package.kit_refs[0]} is ready", file=sys.stderr)
 
-    # 4. Read the keys of the agent from the environment, as proxied keys.
-    # `Agent.CLAUDE.keys` is the profile of the agent, as `docker-sandbox-kit` writes it: the
-    # services whose key it takes, and the variables it reads each one from, the first one
-    # preferred. For Claude Code, one key: the `anthropic` service, in `ANTHROPIC_API_KEY`.
-    # `ProxiedKey.for_service` makes it a key for the hosts the kits of the package inject that
-    # service into, `api.anthropic.com` among them; it raises `InvalidRequestError` when no kit
-    # declares the service, and the key is then left out: it would have nowhere to go. The value
-    # stays in the native extension, and only travels over the socket, to the daemon.
+    # 3. Read the keys of the agent from the environment, as proxied keys.
+    # `Agent.CLAUDE.keys` is the profile of the agent: the services whose key it takes,
+    # and the variables it reads each one from, the first one preferred.
+    # `ProxiedKey.for_service` makes a key for the hosts the kits of the package inject its
+    # service into; it raises
+    # `InvalidRequestError` when no kit declares the service, and the key is then left out. The
+    # value stays in the native extension, and only travels to the daemon.
     keys: list[ProxiedKey] = []
     for agent_key in AGENT.keys:
         env = next((env for env in agent_key.env if os.environ.get(env)), None)
@@ -126,81 +103,79 @@ async def main() -> None:
         except InvalidRequestError as error:
             print(f"{env} is left out: {error}", file=sys.stderr)
 
-    # 5. Write the creation request of the sandbox.
+    # 4. Write the creation request of the sandbox.
     # The package gives the request of its kit. Each key sets its placeholder, `sbx-cs-…`, in
-    # the variable the agent reads (`with_proxied_key`): the sandbox never holds the key. As
-    # `sbx run` does, the SSH agent of the host is forwarded to the sandbox, unless the
-    # `ssh.agentForwardingEnabled` setting of the daemon turns it off: `host.ssh_agent_socket`
-    # reads the settings as the CLI does. The workspace is mounted read-write at its own path:
-    # the agent changes the files of the host, and nothing has to be copied back.
+    # the variable the agent reads (`with_proxied_key`): the sandbox never holds the key. Nothing
+    # of the host is mounted: the project is copied in, and the review comes back as a file.
     name = fastsandbox.unique_name(f"example-{AGENT.value}")
-    request = package.request(name).model_copy(
-        update={"ssh_agent_socket_path": await host.ssh_agent_socket(client)}
-    )
+    request = package.request(name)
     for key in keys:
         request = request.with_proxied_key(key)
-    if workspace is not None:
-        request = request.with_workspace(workspace)
-        print(
-            f"workspace {workspace}: mounted read-write, the agent changes its files",
-            file=sys.stderr,
-        )
 
-    # 6. Describe the agent session, as `sbx run` opens it.
-    # `sandboxd` starts the agent with the environment of the session request only, and the
-    # CLI fills it from the host. `host.agent_session` adds what `sbx run` passes: the terminal
-    # type (`TERM`, `COLORTERM`), so that the agent draws its interface with the right
-    # capabilities and colors; the time zone (`TZ`), UTC otherwise; the desktop session of the
-    # host as `SBX_HOST_*` variables, through which the agent opens a URL in the browser of the
-    # host; and the SSH agent socket. The session gets a terminal of the size of the local
-    # window, and the arguments read after `--`.
-    session = await host.agent_session(client, terminal.size(), agent_args)
-
-    # 7. Create the sandbox, and keep it running while the session lasts.
+    # 5. Create the sandbox, and keep it running while the agent works.
     # Used as `async with`, the creation deletes the sandbox on the way out, whatever happens,
     # Ctrl-C included. The daemon stops a sandbox about 30 seconds after its last session
-    # closes: `running()` holds one for the block, as long as the agent runs.
+    # closes: `running()` holds one for the block.
     print(f"creating sandbox {name}", file=sys.stderr)
     creation = client.create(kit=package, request=request)
     async with creation as sandbox, sandbox.running():
-        # 8. Say which credentials the daemon withholds from the sandbox.
-        # The kit declares the credential of its agent, `anthropic`, and the daemon gives the
-        # sandbox the value it holds for that service (a key or a Claude subscription stored with
-        # `sbx secret set`) only when it authorizes it. `created.withheld` names those it does not
-        # authorize: the proxy injects nothing for them. A proxied key does not depend on that
-        # authorization.
+        # 6. Say which credentials the daemon withholds, and give the keys to the proxy.
+        # The daemon gives the sandbox the credential it holds for the service of the kit only
+        # when it authorizes it: `created.withheld` names those it does not. The proxy writes
+        # each key in place of its placeholder in the requests to its hosts, and nowhere else.
         if creation.created and creation.created.withheld:
-            print(
-                "the daemon withholds the credentials the kit declares: "
-                f"{', '.join(creation.created.withheld)}",
-                file=sys.stderr,
-            )
-
-        # 9. Give the keys to the proxy of the sandbox.
-        # The proxy takes the keys once the sandbox runs; the sandbox already holds their
-        # placeholders, from its creation. One call carries every key, since they replace the custom
-        # secrets of the sandbox. From now on, the proxy writes each key in place of its placeholder
-        # in the requests to its hosts, and nowhere else; nothing is stored, and the keys go with
-        # the sandbox. Without a key, Claude Code uses the credential the daemon holds for its kit,
-        # unless the daemon withholds it; then log in inside the session with `/login`.
+            withheld = ", ".join(creation.created.withheld)
+            print(f"the daemon withholds the credentials of the kit: {withheld}", file=sys.stderr)
         if keys:
             await sandbox.push_proxied_keys(*keys)
-            given = "; ".join(f"{key.env} for {', '.join(key.hosts)}" for key in keys)
-            print(f"keys given to the proxy of the sandbox: {given}", file=sys.stderr)
+            print(f"keys given to the proxy: {', '.join(key.env for key in keys)}", file=sys.stderr)
         else:
-            print(
-                "no key in the environment: the agent uses the credential the daemon holds for "
-                "its kit, or offers its own login",
-                file=sys.stderr,
-            )
+            print("no key: the agent uses the credential the daemon holds", file=sys.stderr)
 
-        # 10. Start the agent, and relay the local terminal to it until it exits.
-        # `terminal.relay` switches the terminal to raw mode, so that every key, Ctrl-C
-        # included, reaches the agent, and follows the size of the window; it returns the exit
-        # code of the agent once its output ends.
-        code = await terminal.relay(await sandbox.agent_session(session))
-        print(f"the agent exited with code {code}", file=sys.stderr)
+        # 7. Copy the project into the sandbox.
+        # The directory is made by the user of the kit, who runs the agent, so that the agent
+        # can write its review there; `write_file` then copies each file of the project.
+        await sandbox.exec(["mkdir", "-p", WORKDIR], check=True)
+        for file_name, text in project.task_files().items():
+            await sandbox.write_file(f"{WORKDIR}/{file_name}", text)
+        print(f"project copied to {WORKDIR}", file=sys.stderr)
+
+        # 8. Run the agent on the review, without a terminal, and wait for it.
+        # `AgentRunner` runs an agent in a sandbox: `command` is the command of its profile
+        # (`Agent.headless`) with the program and the run options of its kit, and `prompt` runs
+        # it in `working_dir` with no terminal, its input closed, and returns its exit code and
+        # its output once it exits. The deadline bounds the wait: an agent that cannot log in, or
+        # that loops, makes the example fail, and leaving the block removes the sandbox. An
+        # application of tasks gets the same runner as `ctx.agent`.
+        runner = AgentRunner(sandbox, AGENT, kit_agent)
+        print(f"running {shlex.join(runner.command(PROMPT))}", file=sys.stderr)
+        run = await runner.prompt(PROMPT, working_dir=WORKDIR, timeout=AGENT_DEADLINE)
+        for line in run.stdout.splitlines():
+            if (summary := summarize(line.encode())) is not None:
+                print(summary, end="", file=sys.stderr, flush=True)
+        if not run.ok:
+            raise SystemExit(f"error: the agent exited with code {run.exit_code}")
+
+        # 9. Read the review back, as data.
+        # The findings are a file the agent wrote, not its prose: the program reads it from the
+        # sandbox before the sandbox goes, and parses it.
+        text = await sandbox.read_text(f"{WORKDIR}/review.json")
     print(f"sandbox {name} deleted", file=sys.stderr)
+
+    # 10. Act on the findings: print them, and check that the bug is among them.
+    # The program decides, not the agent: the review fails when it is no list of findings, or
+    # when none points at the `sub` of line 8.
+    findings = json.loads(text)
+    if not isinstance(findings, list):
+        raise SystemExit("error: review.json holds no list of findings")
+    for finding in findings:
+        print(f"calc.sh:{finding.get('line')}: {finding.get('problem')}")
+    if not any(
+        finding.get("line") == BUG_LINE or "sub" in str(finding.get("problem", "")).lower()
+        for finding in findings
+    ):
+        raise SystemExit(f"error: the review misses the bug of line {BUG_LINE}")
+    print(f"the review found the bug of line {BUG_LINE}", file=sys.stderr)
 
 
 if __name__ == "__main__":

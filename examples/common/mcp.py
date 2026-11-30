@@ -13,7 +13,10 @@ dependency group), in two ways:
 
 - **Local server**: an example registers its own script, started with
   `SERVE_ARG`; started that way, it serves the tools on standard input and
-  output instead of running the example (`serve_if_requested`).
+  output instead of running the example (`serve_if_requested`). Given
+  `TRACKER_ARG` and a file, it also serves an issue tracker kept in that file
+  (`seed_tracker`, `read_tracker`): the tools of a host service an agent reads
+  issues from and comments on.
 - **Remote server**: `HttpServer` serves the same tools over streamable HTTP
   on a loopback port of the host, and only to requests carrying its bearer
   token, registered with a header whose `${token}` placeholder `sbx` fills
@@ -57,8 +60,10 @@ if TYPE_CHECKING:
     from fastsandbox import Sandbox
 
 __all__ = [
+    "ISSUE",
     "PORT",
     "SERVE_ARG",
+    "TRACKER_ARG",
     "CallOutcome",
     "HttpServer",
     "McpError",
@@ -66,10 +71,13 @@ __all__ = [
     "SandboxClient",
     "Session",
     "dummy_token",
+    "read_tracker",
     "registered",
     "registered_remote",
     "remove_secret",
+    "seed_tracker",
     "serve_if_requested",
+    "serve_tracker",
     "set_secret",
     "stored_secret",
     "tools",
@@ -91,6 +99,17 @@ once, unless the port is taken."""
 SERVE_ARG = "mcp-serve"
 """The argument with which `sbx` starts an example as the MCP server of the examples."""
 
+TRACKER_ARG = "--tracker"
+"""The argument after `SERVE_ARG` that names the file of the issue tracker the server serves."""
+
+ISSUE = {
+    "id": 1,
+    "title": "calc.sh: sub gives the sum",
+    "body": "`sh calc.sh sub 3 2` prints 5; it should print 1.",
+    "comments": [],
+}
+"""The issue the tracker of the examples opens with: the bug of the task project."""
+
 SERVER_NAME = "fastsandbox-examples"
 """The name the MCP server of the examples gives in its handshake."""
 
@@ -102,16 +121,20 @@ server would wait for it forever.
 """
 
 
-def tools() -> MCPServer:
+def tools(tracker: Path | None = None) -> MCPServer:
     """A few tools an agent can call to show that the server is reached.
 
     `sum`, `echo` and `host_time`, as the MCP server of the examples of
     `docker-sandbox` offers them. Each answers with text only, the way a
-    terminal agent shows it.
+    terminal agent shows it. Given `tracker`, the file of an issue tracker,
+    the server also serves `list_issues`, `read_issue` and `comment_issue`
+    on its issues.
     """
     # The SDK configures the logging of the process: warnings only, so that the
     # sessions the gateway opens do not drown what the example prints.
     server: MCPServer = MCPServer(SERVER_NAME, log_level="WARNING")
+    if tracker is not None:
+        serve_tracker(server, tracker)
 
     @server.tool(name="sum", description="Add two numbers", structured_output=False)
     def add(
@@ -140,6 +163,61 @@ def tools() -> MCPServer:
     return server
 
 
+def serve_tracker(server: MCPServer, tracker: Path) -> None:
+    """Adds to `server` the tools of the issue tracker kept in the file `tracker`."""
+
+    @server.tool(
+        name="list_issues",
+        description="List the issues of the tracker: their numbers and titles",
+        structured_output=False,
+    )
+    def list_issues() -> str:
+        """The issues of the tracker, one per line."""
+        return "\n".join(f"#{issue['id']} {issue['title']}" for issue in read_tracker(tracker))
+
+    @server.tool(
+        name="read_issue",
+        description="Read an issue of the tracker: its title, its text and its comments",
+        structured_output=False,
+    )
+    def read_issue(number: Annotated[int, Field(description="Number of the issue.")]) -> str:
+        """The issue `number`, as JSON."""
+        for issue in read_tracker(tracker):
+            if issue["id"] == number:
+                return json.dumps(issue)
+        return f"no issue #{number}"
+
+    @server.tool(
+        name="comment_issue",
+        description="Add a comment to an issue of the tracker",
+        structured_output=False,
+    )
+    def comment_issue(
+        number: Annotated[int, Field(description="Number of the issue.")],
+        text: Annotated[str, Field(description="Text of the comment.")],
+    ) -> str:
+        """Adds `text` to the comments of the issue `number`."""
+        issues = read_tracker(tracker)
+        for issue in issues:
+            if issue["id"] == number:
+                issue["comments"].append(text)
+                tracker.write_text(json.dumps(issues, indent=2), encoding="utf-8")
+                return f"comment added to #{number}"
+        return f"no issue #{number}"
+
+
+def seed_tracker(tracker: Path) -> None:
+    """Writes the file of a tracker holding `ISSUE` alone, its directory created when missing."""
+    tracker.parent.mkdir(parents=True, exist_ok=True)
+    tracker.write_text(json.dumps([ISSUE], indent=2), encoding="utf-8")
+
+
+def read_tracker(tracker: Path) -> list[dict[str, Any]]:
+    """The issues of the tracker kept in the file `tracker`."""
+    issues: list[dict[str, Any]] = json.loads(tracker.read_text(encoding="utf-8"))
+    return issues
+
+
 def serve_if_requested() -> bool:
     """Serves the MCP tools on standard input and output when started with `SERVE_ARG`.
 
@@ -150,7 +228,10 @@ def serve_if_requested() -> bool:
     """
     if sys.argv[1:2] != [SERVE_ARG]:
         return False
-    tools().run("stdio")
+    # `mcp-serve --tracker FILE` also serves the issue tracker kept in `FILE`.
+    words = sys.argv[2:]
+    tracker = Path(words[1]) if words[:1] == [TRACKER_ARG] and len(words) > 1 else None
+    tools(tracker).run("stdio")
     return True
 
 
