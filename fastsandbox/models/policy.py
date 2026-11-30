@@ -9,6 +9,7 @@ from pydantic import Field
 
 from .. import _native
 from ..exceptions import OperationFailedError
+from ..utils import EVERY_PATH
 from ._base import Model
 
 __all__ = [
@@ -304,13 +305,19 @@ class RuleChange(Model):
 
     @classmethod
     def allow_http(cls, *resources: str) -> RuleChange:
-        """Allows HTTP requests to the hosts or patterns."""
-        return cls(action=RuleAction.ALLOW_HTTP, resources=list(resources))
+        """Allows HTTP requests to the hosts or patterns, on every path (`/**`).
+
+        `with_path` narrows the path, `with_methods` names the methods.
+        """
+        return cls(action=RuleAction.ALLOW_HTTP, resources=list(resources), path=EVERY_PATH)
 
     @classmethod
     def deny_http(cls, *resources: str) -> RuleChange:
-        """Denies HTTP requests to the hosts or patterns."""
-        return cls(action=RuleAction.DENY_HTTP, resources=list(resources))
+        """Denies HTTP requests to the hosts or patterns, on every path (`/**`).
+
+        `with_path` narrows the path, `with_methods` names the methods.
+        """
+        return cls(action=RuleAction.DENY_HTTP, resources=list(resources), path=EVERY_PATH)
 
     @classmethod
     def remove(cls, *resources: str) -> RuleChange:

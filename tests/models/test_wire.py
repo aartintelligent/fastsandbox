@@ -36,6 +36,12 @@ def test_rule_changes_have_the_shape_of_the_library() -> None:
     assert wire(http)["path"] == "/repos/**"
 
 
+def test_http_rule_changes_cover_every_path_until_narrowed() -> None:
+    # The daemon refuses an HTTP rule without a path; the crate and the CLI default it to `/**`.
+    for change in (RuleChange.allow_http("api.github.com"), RuleChange.deny_http("api.github.com")):
+        assert wire(change.with_methods("GET"))["path"] == "/**"
+
+
 def test_aliases_follow_the_daemon_names() -> None:
     assert wire(McpServerCheck.remote("docs", "https://mcp.example.com")) == {
         "Name": "docs",

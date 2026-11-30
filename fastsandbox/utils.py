@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
 __all__ = [
+    "EVERY_PATH",
     "LOGGER",
     "PerLoop",
     "as_coroutine",
@@ -23,6 +24,10 @@ __all__ = [
     "secret_value",
     "unique_name",
 ]
+
+EVERY_PATH = "/**"
+"""The path pattern of an HTTP rule that covers every path."""
+
 
 LOGGER = logging.getLogger("fastsandbox")
 """The logger of the library: a cleanup that failed after an error is reported on it."""

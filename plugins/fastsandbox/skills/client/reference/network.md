@@ -38,7 +38,7 @@ deny) or HTTP requests (methods, path patterns), for every sandbox or one.
 |---|---|
 | `RuleChange.allow(*hosts)` | allow TCP |
 | `RuleChange.deny(*hosts)` | deny TCP and UDP |
-| `RuleChange.allow_http(*hosts)`, `RuleChange.deny_http(*hosts)` | allow or deny HTTP requests |
+| `RuleChange.allow_http(*hosts)`, `RuleChange.deny_http(*hosts)` | allow or deny HTTP requests, on every path (`/**`) until `with_path()` narrows it |
 | `RuleChange.remove(*hosts)` | remove the rules added for the hosts |
 | `RuleChange.remove_rule(id)` | remove a rule by id |
 | `.for_sandbox(name)` | scope the change to one sandbox |

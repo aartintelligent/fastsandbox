@@ -7,6 +7,7 @@ import asyncio
 import fastsandbox
 from fastsandbox.models import (
     EventKind,
+    RuleChange,
 )
 
 
@@ -39,8 +40,15 @@ async def test_a_shell_sandbox_end_to_end(client: fastsandbox.Client) -> None:
 
             denied = await sandbox.deny_hosts("example.org")
             assert denied.is_applied
+            # An HTTP rule given no path covers every path, which the daemon accepts.
+            await client.policy.apply_all(
+                RuleChange.deny_http("api.example.org")
+                .with_methods("POST")
+                .for_sandbox(sandbox.name)
+            )
             rules = await sandbox.network_rules()
             assert any("example.org" in rule.resources for rule in rules)
+            assert any("api.example.org" in rule.resources for rule in rules)
 
             async with await sandbox.ssh_tunnel() as tunnel:
                 banner = await asyncio.wait_for(tunnel.read(), 10)
