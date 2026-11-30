@@ -11,7 +11,10 @@
 # abi3 wheel (CPython 3.12 and later) per platform the package supports: Linux
 # (manylinux, x86_64 and aarch64) and macOS (x86_64 and arm64) —, publish them
 # to PyPI, and attach them to the GitHub release with their build provenance.
-# A push without a releasable commit changes nothing.
+# A push without a releasable commit changes nothing: a `docs` commit is none
+# (its changelog section is hidden), and a commit whose files all lie in the
+# sources of the site (`exclude-paths`) is skipped, whatever its type. The
+# site goes out on its own, from docs.yml.
 #
 # PyPI trusts the `publish` job of this workflow in the `pypi` environment
 # (trusted publishing): the action trades its OIDC identity for a short-lived
