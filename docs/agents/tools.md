@@ -1,13 +1,17 @@
-# Give it tools
+# Connect MCP tools
 
 An agent in a sandbox reaches MCP servers in one of two ways:
 
 - **Registered in the agent**: the servers of the task are registered in the
   configuration of the agent, inside the sandbox, when the sandbox is created.
-  Nothing is registered with the daemon or written on the host, and the `sbx`
-  CLI is not needed. Claude Code, Copilot and OpenCode, for now.
+  Nothing is registered with the daemon, and the `sbx` CLI is not needed; the
+  mixin that registers them is an image the daemon keeps, as for any forged
+  kit. Claude Code, Copilot and OpenCode, for now.
 - **Through the MCP gateway** of its sandbox: servers registered on the host
   with the `sbx` CLI, which a task loads into the gateway of its sandbox.
+
+[MCP](../concepts/mcp.md) compares the two, and says what each server can
+reach outside the sandbox.
 
 ## A server of the task
 
@@ -66,8 +70,9 @@ sandbox: never put a key there.
 A server the agent starts inside the sandbox, as the user `agent`, and speaks to
 over its standard input and output, is
 [`McpServer.stdio(name, program)`][fastsandbox.McpServer.stdio], its arguments
-given by [`with_args(*args)`][fastsandbox.McpServer.with_args]. It reaches no
-host by itself and takes no token: it inherits the variables of the sandbox.
+given by [`with_args(*args)`][fastsandbox.McpServer.with_args]. It is not
+reached over the network and needs no token; as a process of the sandbox, it
+has the network of the sandbox and inherits its variables.
 Installing its program is the work of another mixin, or of the image of the
 kit.
 

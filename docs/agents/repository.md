@@ -1,4 +1,4 @@
-# Give it a repository
+# Working with repositories
 
 An agent works on files. How they get into its sandbox decides what it can
 break, and how its work comes back to you. This page helps you choose, then

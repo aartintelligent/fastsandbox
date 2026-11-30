@@ -34,9 +34,13 @@ placeholder.
   a file the agent was asked to write (`ctx.sandbox.read_text(path)`), a
   directory (`ctx.sandbox.download_dir(path, host_dir)`), or a test report. A
   clone or an upload goes with the sandbox.
-- **Give unattended agents `network` rules** (`Network.allow`, `allow_http`,
-  `deny`, `deny_http`). Rules add to the daemon's policy, whose default allows
-  every host: an allowance does not block the rest, a refusal blocks its host.
+- **Deny what unattended agents must not reach** (`Network.deny`,
+  `deny_http`; `Network.allow`, `allow_http` add hosts). Rules add to the
+  daemon's global policy, which allows every host under the Open preset of
+  `sbx`: an allowance does not block the rest, a refusal blocks its host. To
+  confine an agent to a list of hosts, the global policy must deny the rest
+  (Balanced or Locked Down); `ctx.lease.report.network.warning` says when an
+  allowance restricts nothing.
   Host rules apply from the creation of the sandbox, HTTP rules (`methods=`
   required) once it runs. Read what the sandbox reached afterwards with
   `(await ctx.client.policy.log()).for_sandbox(ctx.sandbox.name)`.
@@ -57,8 +61,9 @@ placeholder.
   is set in the sandbox as an environment variable, and its value is visible
   inside it.
 - **Bound the time twice**: `timeout=` on the decorator bounds the whole call of
-  the function; `ctx.agent.prompt(..., timeout="15m")` bounds one agent run.
-  Both raise `SandboxTimeoutError`.
+  the function; `ctx.agent.prompt(..., timeout="15m")` bounds the wait for one
+  agent run. Both raise `SandboxTimeoutError`. Neither stops the agent process,
+  which ends when the sandbox is removed at the end of the run.
 - **Name the working directory**: the parameter keeps the caller's value (`.`),
   so pass `working_dir=str(repo.resolve())` to `prompt`/`stream` and `exec`.
 - **Write prompts the run can be checked against**: what to do, the command

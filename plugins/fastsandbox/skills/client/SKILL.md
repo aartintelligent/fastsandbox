@@ -70,9 +70,13 @@ if __name__ == "__main__":
   commands ran. Rules of a sandbox go with it; a global rule (`client.policy.apply_all()`
   without `for_sandbox()`) applies to every sandbox and must be removed by its
   identifier when done.
-- **Secrets never enter the sandbox**: pushed credentials are injected by its
-  proxy. An API key of the program's own goes as a `ProxiedKey` (or a
-  `KeySpec` of a spec): a service secret the daemon withholds reaches nothing.
+- **Pushed secrets stay with the proxy**: proxied keys, custom secrets and
+  service credentials are written into requests by the proxy, never into the
+  sandbox, which can still use them through their placeholder while it
+  lives. Variables of `env=`, `KIRO_API_KEY` and the token of an MCP server
+  of the host are in clear inside it. An API key of the program's own goes
+  as a `ProxiedKey` (or a `KeySpec` of a spec): a service secret the daemon
+  withholds reaches nothing.
   Never print or log a secret value; use dummy values in tests and
   examples; never read the secrets the user stored with `sbx secret set`.
 - **Files:** the target directory must exist (`exec(["mkdir", "-p", dir])`

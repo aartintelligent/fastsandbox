@@ -1,0 +1,123 @@
+# fastsandbox
+
+> fastsandbox is a Python package for Docker Sandboxes: a typed async client of
+> its daemon, sandbox specs, kits, and FastSandbox, a framework in which a function
+> runs in a throw-away sandbox at each call, coding agents included.
+
+Docker Sandboxes, its daemon `sandboxd` and its command line `sbx`, must be installed
+and running for the user: fastsandbox connects to the socket of the daemon. The
+function of a task runs on the host; only what it asks the sandbox to run is
+isolated. The package supports Python 3.12 and later, on Linux and macOS.
+
+## Introduction
+
+- [Why](https://aartintelligent.github.io/fastsandbox/overview/why/): Docker Sandboxes runs code, and coding agents, in throw-away microVMs.
+- [Features](https://aartintelligent.github.io/fastsandbox/overview/features/): A tour of what fastsandbox provides, in the order you meet it.
+- [Use cases](https://aartintelligent.github.io/fastsandbox/overview/use-cases/): A sandbox of Docker Sandboxes is a throw-away machine, with network rules and keys scoped to it.
+
+## Tutorials
+
+- [Installation](https://aartintelligent.github.io/fastsandbox/get-started/installation/): fastsandbox is a client.
+- [Quickstart: your first sandbox](https://aartintelligent.github.io/fastsandbox/get-started/first-steps/): Create a throw-away sandbox from Python, run a command in it and check that it is gone, with no AI account.
+- [Your first task](https://aartintelligent.github.io/fastsandbox/get-started/first-task/): Declare a typed task that FastSandbox runs in a fresh sandbox at each call, from the command line or Python.
+- [Your first coding agent](https://aartintelligent.github.io/fastsandbox/get-started/quickstart/): Run Claude Code, or another coding agent, on a private clone of a repository in a throw-away sandbox.
+
+## Get started
+
+- [Choose your API](https://aartintelligent.github.io/fastsandbox/get-started/choose-api/): The client, sandbox specs, FastSandbox tasks and kits: what each layer of fastsandbox is for.
+
+## Concepts
+
+- [Architecture](https://aartintelligent.github.io/fastsandbox/overview/design/): Where fastsandbox, the daemon and each sandbox run, the boundaries between them, and the decisions behind the package.
+- [Security model](https://aartintelligent.github.io/fastsandbox/guides/security/): What fastsandbox and Docker Sandboxes protect, who is trusted, where the boundaries are, and what is out of scope.
+- [Sandbox lifecycle](https://aartintelligent.github.io/fastsandbox/concepts/lifecycle/): Who owns a sandbox, what removes it, and what each way of ending, a killed process included, leaves behind.
+- [Kits and sandbox specs](https://aartintelligent.github.io/fastsandbox/concepts/environments/): Kits, mixins, kit packages, the kit cache and sandbox specs, and what is kept between sandboxes.
+- [Network model](https://aartintelligent.github.io/fastsandbox/concepts/network/): How the network rules of a sandbox combine with the global policy of Docker Sandboxes, and how to check what it reaches.
+- [Credentials](https://aartintelligent.github.io/fastsandbox/concepts/credentials/): Proxied keys, custom secrets, subscriptions and the values a sandbox holds in clear, and what it can still do with them.
+- [Host paths](https://aartintelligent.github.io/fastsandbox/concepts/host-paths/): Workspaces, clones, mounts and uploads: what a sandbox sees of the host, and what reaches the host back.
+- [MCP](https://aartintelligent.github.io/fastsandbox/concepts/mcp/): MCP servers registered in an agent's kit and servers of the MCP gateway: where each runs and what it can reach.
+- [Glossary](https://aartintelligent.github.io/fastsandbox/concepts/glossary/): The terms of the fastsandbox documentation, each with the page that explains it.
+
+## Coding agents
+
+- [Agents](https://aartintelligent.github.io/fastsandbox/framework/agents/): `@app.agent` declares a task whose sandbox runs a coding agent.
+- [Working with repositories](https://aartintelligent.github.io/fastsandbox/agents/repository/): An agent works on files.
+- [Restrict network access](https://aartintelligent.github.io/fastsandbox/agents/network/): Every connection a sandbox opens goes through a proxy that applies the network policy of the daemon.
+- [Stream agent events](https://aartintelligent.github.io/fastsandbox/agents/follow/): An unattended agent can run for many minutes.
+- [Connect MCP tools](https://aartintelligent.github.io/fastsandbox/agents/tools/): An agent in a sandbox reaches MCP servers in one of two ways.
+- [Run agents concurrently](https://aartintelligent.github.io/fastsandbox/agents/several/): Each run of a task has its own sandbox, so agents run side by side, each on its own clone, without seeing each other's files, network rules or keys.
+
+## Task framework
+
+- [FastSandbox](https://aartintelligent.github.io/fastsandbox/framework/): FastSandbox is the framework of fastsandbox.
+- [Tasks](https://aartintelligent.github.io/fastsandbox/framework/tasks/): A task is a function declared with `@app.task`.
+- [Inputs and outputs](https://aartintelligent.github.io/fastsandbox/framework/inputs-outputs/): The parameters of a task that are not injected are its inputs, and its return annotation is the type of its result.
+- [Host paths](https://aartintelligent.github.io/fastsandbox/framework/host-paths/): A task often works on files of the host.
+- [Network rules](https://aartintelligent.github.io/fastsandbox/framework/network/): The `network` option of a task gives the network rules of its sandbox, as a `Network`.
+- [Dependencies](https://aartintelligent.github.io/fastsandbox/framework/dependencies/): A task asks for what it needs in its signature.
+- [Lifespan and state](https://aartintelligent.github.io/fastsandbox/framework/lifespan/): Some things live longer than a run.
+- [Running tasks](https://aartintelligent.github.io/fastsandbox/framework/running/): A task runs when it is asked to, from async code, from synchronous code or from the command line; each run gets its own sandbox.
+- [Command line](https://aartintelligent.github.io/fastsandbox/framework/cli/): The package installs the `fastsandbox` command, also run as `python -m fastsandbox`.
+
+## Sandbox client
+
+- [The client](https://aartintelligent.github.io/fastsandbox/client/): The client is a typed async API over the `sandboxd` socket of Docker Sandboxes, which must be installed and running on the machine (see Installation).
+- [Sandboxes](https://aartintelligent.github.io/fastsandbox/client/sandboxes/): A sandbox is a virtual machine the daemon creates from a kit.
+- [Commands](https://aartintelligent.github.io/fastsandbox/client/commands/): `sandbox.exec()` runs a command in a sandbox to completion and returns its outputs and exit code.
+- [Files](https://aartintelligent.github.io/fastsandbox/client/files/): Files move between the host and a sandbox through the socket, as tar archives the daemon extracts and builds.
+- [Interactive sessions](https://aartintelligent.github.io/fastsandbox/client/interactive/): An interactive session is a command whose standard input a program writes and whose output it reads as it comes.
+- [Network and policy](https://aartintelligent.github.io/fastsandbox/client/network/): Every connection a sandbox opens goes through a proxy that applies the network policy of the daemon.
+- [Ports](https://aartintelligent.github.io/fastsandbox/client/ports/): A port of a sandbox is reached from the host once it is published on a port of the host.
+- [Credentials](https://aartintelligent.github.io/fastsandbox/client/credentials/): A sandbox reaches services with credentials it never holds.
+- [Images](https://aartintelligent.github.io/fastsandbox/client/images/): The daemon holds the images sandboxes start from.
+- [Events and prompts](https://aartintelligent.github.io/fastsandbox/client/events/): The daemon publishes what happens to its sandboxes as an event stream, and the requests that wait for a human decision as a prompt stream.
+- [SSH](https://aartintelligent.github.io/fastsandbox/client/ssh/): The daemon exposes SSH as an API.
+- [MCP gateway](https://aartintelligent.github.io/fastsandbox/client/mcp/): Each sandbox has an MCP gateway.
+- [The daemon](https://aartintelligent.github.io/fastsandbox/client/daemon/): `client.daemon` reaches the daemon itself.
+- [Errors](https://aartintelligent.github.io/fastsandbox/client/errors/): Every error of the daemon, of the library and of the framework derives from `SandboxError`, with one class per kind of failure and typed attributes, so that a program tells them apart without reading messages; a misuse of the API raises a built-in exception instead (see Outside the hierarchy).
+
+## Environments
+
+- [Kits](https://aartintelligent.github.io/fastsandbox/client/kits/): A sandbox is created from a kit.
+- [Sandbox specs](https://aartintelligent.github.io/fastsandbox/client/blueprint/): A `SandboxSpec` describes a whole sandbox as data.
+
+## Operations
+
+- [Timeouts and cancellation](https://aartintelligent.github.io/fastsandbox/operations/timeouts/): Every deadline of fastsandbox, what the timeout of a task covers, and what a cancellation stops.
+- [Concurrency and resources](https://aartintelligent.github.io/fastsandbox/operations/concurrency/): What bounds the runs of an application, what they share, and the resources a sandbox can be given.
+- [Failures and cleanup](https://aartintelligent.github.io/fastsandbox/operations/recovery/): Errors, failed cleanups, and how to find and remove the sandboxes a crash left without touching others.
+- [Logging and observability](https://aartintelligent.github.io/fastsandbox/operations/observability/): The loggers, streams and reports fastsandbox provides, and what is kept out of them.
+- [CI and upgrades](https://aartintelligent.github.io/fastsandbox/operations/deployment/): Testing code that uses fastsandbox in CI, running it unattended, and upgrading fastsandbox and sbx.
+
+## Guides
+
+- [Testing](https://aartintelligent.github.io/fastsandbox/guides/testing/): Code that creates sandboxes needs a daemon; its tests should not.
+- [With Claude Code](https://aartintelligent.github.io/fastsandbox/get-started/claude-code/): fastsandbox comes with a plugin for Claude Code.
+- [Examples](https://aartintelligent.github.io/fastsandbox/guides/examples/): The repository holds one tutorial per file under `examples/`.
+- [Troubleshooting](https://aartintelligent.github.io/fastsandbox/guides/troubleshooting/): What usually goes wrong when an agent sandbox is set up, and what to do about it.
+
+## Reference
+
+- [Reference](https://aartintelligent.github.io/fastsandbox/reference/): The reference of every public name of `fastsandbox`, rendered from the docstrings and the annotations of the package.
+- [Client](https://aartintelligent.github.io/fastsandbox/reference/client/): The entry point of the client.
+- [Sandboxes](https://aartintelligent.github.io/fastsandbox/reference/sandboxes/)
+- [Sessions and streams](https://aartintelligent.github.io/fastsandbox/reference/sessions/)
+- [Daemon services](https://aartintelligent.github.io/fastsandbox/reference/services/): The handles of the daemon-wide domains, reached from a `Client`.
+- [Sandbox specs](https://aartintelligent.github.io/fastsandbox/reference/blueprint/): A whole sandbox described as data, as `docker-sandbox-blueprint` describes it.
+- [Kits](https://aartintelligent.github.io/fastsandbox/reference/kits/)
+- [FastSandbox](https://aartintelligent.github.io/fastsandbox/reference/applications/)
+- [Agents](https://aartintelligent.github.io/fastsandbox/reference/agents/)
+- [Parameters](https://aartintelligent.github.io/fastsandbox/reference/params/): The markers of the parameters of a task, used in `Annotated[...]`, and the network rules of a task.
+- [Models](https://aartintelligent.github.io/fastsandbox/reference/models/): The payloads of the daemon API, as Pydantic models.
+- [Exceptions](https://aartintelligent.github.io/fastsandbox/reference/exceptions/)
+- [Types](https://aartintelligent.github.io/fastsandbox/reference/types/): The type aliases the signatures of the client and the framework share.
+- [Testing](https://aartintelligent.github.io/fastsandbox/reference/testing/)
+
+## Project
+
+- [About](https://aartintelligent.github.io/fastsandbox/project/about/): fastsandbox is an independent, open source Python package for Docker Sandboxes, written in Python and Rust and maintained by Aurelien Andre.
+- [Compatibility](https://aartintelligent.github.io/fastsandbox/overview/compatibility/): fastsandbox is a client of Docker Sandboxes and needs it on the machine it runs on.
+- [Changelog](https://aartintelligent.github.io/fastsandbox/project/changelog/): The changes of each release of fastsandbox.
+- [Contributing](https://aartintelligent.github.io/fastsandbox/project/contributing/): Contributions are welcome.
+- [Security policy](https://aartintelligent.github.io/fastsandbox/project/security-policy/)
+- [License](https://aartintelligent.github.io/fastsandbox/project/license/): fastsandbox is dual-licensed under the MIT license and the Apache License, version 2.0.

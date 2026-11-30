@@ -51,8 +51,9 @@ the process (see [Kits](../client/kits.md)).
 
 Every run goes through the same steps. Its sandbox is launched from a
 [sandbox spec](../client/blueprint.md) its task and its inputs describe, and
-removed at the end whatever happened, an error, a timeout or a cancellation
-included:
+removed at the end, on an error, a timeout or a cancellation too, unless the
+task keeps it; a killed process leaves it (see
+[Sandbox lifecycle](../concepts/lifecycle.md)):
 
 ```mermaid
 flowchart TD
@@ -76,8 +77,9 @@ flowchart TD
 - The launch creates the sandbox with its host rules, starts it, applies its
   HTTP rules and pushes its keys. A failure there removes the sandbox, unless
   the task keeps it, and raises
-  [`LaunchError`][fastsandbox.exceptions.LaunchError]; a run cancelled while
-  its sandbox is launched leaves none.
+  [`LaunchError`][fastsandbox.exceptions.LaunchError]. A run cancelled while
+  its sandbox is launched leaves none, provided the process lives until the
+  crate has removed it.
 - The directories the inputs upload are copied once the sandbox runs; a
   credential the daemon withholds from it is logged as a warning on the logger
   of the task.

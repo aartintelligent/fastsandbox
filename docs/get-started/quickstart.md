@@ -1,8 +1,24 @@
-# Quickstart
+---
+description: "Run Claude Code, or another coding agent, on a private clone of a repository in a throw-away sandbox."
+---
 
-A coding agent at work on one of your repositories, in a throw-away sandbox, in
-five minutes. The agent here is Claude Code; every other agent `sbx` knows
-follows the same steps with its own name and key.
+# Your first coding agent
+
+In this tutorial, a coding agent explains one of your repositories, working on
+a private clone of it in a throw-away sandbox. The agent here is Claude Code;
+every other agent `sbx` knows follows the same steps with its own name and
+key. If you have not run a sandbox yet, start with the
+[quickstart](first-steps.md), which needs no AI account.
+
+!!! warning "Before you start"
+
+    - **It costs money.** The agent calls the API of its provider, billed to
+      your API key or counted against your subscription, every run.
+    - **The output varies.** A language model writes it: two runs give two
+      different explanations.
+    - **Use a repository you may share with the provider.** The agent reads
+      the files of the clone and sends what it needs to its service. A demo
+      repository, or a copy of yours, is the safe first choice.
 
 !!! tip "Using Claude Code?"
 
@@ -27,6 +43,10 @@ You also need:
 - **Python 3.12** or newer, and [uv](https://docs.astral.sh/uv/) or pip;
   `uv python install 3.14` installs one.
 - **A Claude subscription or an Anthropic API key**, for Claude Code.
+- **A Git repository** for the agent to work on: the task clones it, and
+  refuses a directory that is not one.
+- **Internet access**: the first run pulls the image of the `claude` kit, and
+  the agent reaches its service through the proxy of its sandbox.
 
 ## 2. Install fastsandbox
 
@@ -75,8 +95,8 @@ Create `agent.py` at the root of the repository the agent should work on:
   repository stays as it is. The directory must be a Git repository.
 - **Lines 13 to 17**: [`ctx.agent.prompt(...)`][fastsandbox.AgentRunner.prompt]
   runs the agent once on the prompt, unattended, and waits for it to end. The
-  agent does not ask before it edits a file or runs a command: the sandbox is
-  what makes that safe.
+  agent does not ask before it edits a file or runs a command: the sandbox
+  and the clone are what contain it.
 - **Line 19**: the task reads the file the agent wrote, in the clone, and
   returns it.
 
@@ -94,8 +114,10 @@ fastsandbox run agent.py explain --repo .
 Sandboxes holds, once you have signed in with it under `sbx` (`sbx run claude`,
 then `/login`). Like a key, it stays with the proxy: the sandbox never holds it.
 
-A few minutes later, the explanation of your project is printed. Nothing on
-your machine has changed: the clone, the file and the sandbox are gone.
+A few minutes later, the explanation of your project is printed: twenty lines
+at most, worded differently at each run. Your repository is unchanged: the
+agent worked on a clone inside the sandbox, and the clone and the file it
+wrote were removed with the sandbox when the run ended.
 
 ## What just happened
 
@@ -115,10 +137,27 @@ sequenceDiagram
     F-->>Y: the explanation
 ```
 
-The API key never enters the sandbox: it goes to the proxy of that sandbox
-alone, which writes it into the requests Claude Code sends to Anthropic; the
-agent only sees a placeholder. The sandbox is removed whatever happens, an
-error, a timeout or Ctrl-C included.
+The API key of Claude Code never enters the sandbox: it goes to the proxy of
+that sandbox alone, which writes it into the requests Claude Code sends to
+Anthropic, and the agent only sees a placeholder. The agent can still make
+calls billed to that key, as long as the sandbox lives. Not every agent works
+this way: the [credentials page](../concepts/credentials.md) names the
+exceptions.
+
+The run removes the sandbox when the task returns, raises, times out or is
+cancelled, one Ctrl-C included. It cannot when the process is killed, by
+`kill` too, or the machine stops: `sbx ls` then shows the sandbox, named
+`quickstart-explain-` and a random suffix, and `sbx rm NAME` removes it. See
+[Sandbox lifecycle](../concepts/lifecycle.md).
+
+!!! info "Where the code runs"
+
+    The function `explain` runs on the host, in your process. Claude Code,
+    and every command it runs, run in the sandbox, with its approvals turned
+    off. The sandbox and the clone keep your machine and your repository out
+    of its reach; the task declares no network rule, so it reaches what the
+    global policy of the daemon allows, and the key the proxy writes for it
+    stays usable while it runs. See the [security model](../guides/security.md).
 
 ## Try another agent
 
@@ -136,6 +175,10 @@ The agents and the keys each one reads are listed on the
 
 ## Next
 
+The pages of [Coding agents](../agents/repository.md) take each decision of
+an agent task in turn; the [security model](../guides/security.md) says what
+the sandbox does and does not contain.
+
 <div class="grid cards" markdown>
 
 -   :lucide-git-branch:{ .lg .middle } __Let it change your code__
@@ -145,16 +188,16 @@ The agents and the keys each one reads are listed on the
     Workspace, clone or copy: how the agent gets the code, and how its work
     comes back, checked by your tests.
 
-    [:lucide-arrow-right: Give it a repository](../agents/repository.md)
+    [:lucide-arrow-right: Working with repositories](../agents/repository.md)
 
 -   :lucide-shield:{ .lg .middle } __Decide what it can reach__
 
     ---
 
-    Network rules for its sandbox alone, and the hosts it reached, read after
-    the run.
+    Network rules for its sandbox alone, on top of the global policy, and
+    the hosts it reached, read before the run ends.
 
-    [:lucide-arrow-right: Control its network](../agents/network.md)
+    [:lucide-arrow-right: Restrict network access](../agents/network.md)
 
 -   :lucide-activity:{ .lg .middle } __Watch it work__
 
@@ -163,7 +206,7 @@ The agents and the keys each one reads are listed on the
     Its events as they come, progress for the caller, and the sandbox kept to
     look inside.
 
-    [:lucide-arrow-right: Follow its work](../agents/follow.md)
+    [:lucide-arrow-right: Stream agent events](../agents/follow.md)
 
 -   :lucide-users:{ .lg .middle } __Run several agents__
 
@@ -172,6 +215,6 @@ The agents and the keys each one reads are listed on the
     Two agents on the same issue, side by side, and which patch passes the
     tests.
 
-    [:lucide-arrow-right: Run several agents](../agents/several.md)
+    [:lucide-arrow-right: Run agents concurrently](../agents/several.md)
 
 </div>

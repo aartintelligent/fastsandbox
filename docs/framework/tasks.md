@@ -66,8 +66,8 @@ its network rules and its keys.
     name with `client.sandbox(name)`; the task can log its name,
     `ctx.sandbox.name`. A launch that fails once the sandbox exists keeps it
     too, and its [`LaunchError`][fastsandbox.exceptions.LaunchError] says so
-    (`kept`). The sandbox stops once no session holds it, and it is then yours
-    to delete.
+    (`kept`). The sandbox stops once no session holds it, keeps its network
+    rules and the keys pushed to its proxy, and it is then yours to delete.
 
 ## Timeouts
 
@@ -82,7 +82,10 @@ deadline starts. A run that goes over raises
 any other error.
 
 Commands have deadlines of their own: `ctx.sandbox.exec(..., timeout=30)`
-bounds one command, and `ctx.agent.prompt(..., timeout="15m")` one agent run.
+bounds the wait for one command, and `ctx.agent.prompt(..., timeout="15m")`
+the wait for one agent run; neither stops the process in the sandbox, which
+the removal of the sandbox ends (see
+[Timeouts and cancellation](../operations/timeouts.md)).
 Only the deadline of the task becomes the `SandboxTimeoutError` of the task: a
 timeout inside it, the `SandboxTimeoutError` of such a command or agent run,
 whose `after` is its own deadline, or any other `TimeoutError` the function
@@ -103,7 +106,9 @@ awaitable on the event loop of the run and returns its result:
     When a synchronous task goes over its timeout, the run raises
     `SandboxTimeoutError` and deletes the sandbox, but a thread cannot be
     interrupted: the function keeps running until it returns, and the calls it
-    makes to the deleted sandbox fail.
+    makes to the deleted sandbox fail. `asyncio.run`, and with it `run_sync`,
+    `fastsandbox.run` and the command line, waits for that thread before it
+    returns.
 
 ## Logging and progress
 

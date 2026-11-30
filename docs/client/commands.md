@@ -17,7 +17,9 @@ The sandbox must run: commands go inside `async with sandbox.running():` (see
 
 A command is given in one of three ways:
 
-- a **string**, run as a shell script with `sh -c`;
+- a **string**, run as a shell script with `sh -c`: POSIX `sh`, not a login
+  shell, so a value put into the string is parsed by the shell; quote it
+  with `shlex.quote`, or pass a list;
 - a **list**, the program and its arguments, not interpreted by a shell;
 - an [`ExecSpec`][fastsandbox.models.ExecSpec], the full specification;
   `ExecSpec.shell(script)` builds one from a script.

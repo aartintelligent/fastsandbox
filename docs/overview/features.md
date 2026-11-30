@@ -28,7 +28,7 @@ links to the pages of the documentation that show it in use.
 | Rules of one sandbox | Allow and deny hosts for one sandbox; the rules go with it. Hosts are checked as the `sbx` CLI checks them, before anything is sent. |
 | Global policy | Rules, checks of a host against the policy, the activity log, profiles. |
 | Secrets | Custom secrets and credentials of services, pushed to one sandbox and injected by its proxy; the credentials the daemon withholds, named at creation and on each push. |
-| Proxied keys | An API key of the program, written by the proxy in place of the placeholder the sandbox holds, in the requests to its hosts only, whatever the daemon authorizes; its value never comes back to Python. |
+| Proxied keys | An API key of the program, written by the proxy in place of the placeholder the sandbox holds, in the requests to its hosts only, whatever the daemon authorizes; its value never comes back to Python. The sandbox can still use it, through the placeholder, while it lives. |
 
 [:lucide-arrow-right: Network and policy](../client/network.md) ·
 [Credentials](../client/credentials.md)
@@ -90,16 +90,16 @@ links to the pages of the documentation that show it in use.
 | The agents of `sbx` | Claude Code, Codex, Copilot, Cursor, Devin, Docker Agent, Droid, Kiro and OpenCode, by the name of their kit, with the profiles of `docker-sandbox-kit`: the keys each takes and how it runs one prompt without a terminal. |
 | Credentials | Read from the environment of the host, as the profile of the agent names them, and given to the proxy of the sandbox of the run only: the sandbox holds a placeholder. |
 | Running modes | Unattended (`ctx.agent.prompt`), streamed step by step (`ctx.agent.stream`), or interactive (`ctx.agent.session`). |
-| Network | The kit of the agent declares the hosts it needs; the host rules of the task apply from the creation of the sandbox, install commands included, its HTTP rules once it runs. |
+| Network | The kit of the agent declares the hosts it needs; the host rules of the task apply from the creation of the sandbox, its HTTP rules once it runs; both add to the global policy of the daemon. |
 | Tools | MCP servers registered in Claude Code, Copilot or OpenCode by the task (`mcp=[...]`): a server of the host, whose token is drawn for each run, a remote one, or a program started in the sandbox; or servers loaded into the MCP gateway of its sandbox. |
 
 [:lucide-arrow-right: Quickstart](../get-started/quickstart.md) ·
 [Agents](../framework/agents.md) ·
-[Give it a repository](../agents/repository.md) ·
-[Control its network](../agents/network.md) ·
-[Follow its work](../agents/follow.md) ·
-[Give it tools](../agents/tools.md) ·
-[Run several agents](../agents/several.md)
+[Working with repositories](../agents/repository.md) ·
+[Restrict network access](../agents/network.md) ·
+[Stream agent events](../agents/follow.md) ·
+[Connect MCP tools](../agents/tools.md) ·
+[Run agents concurrently](../agents/several.md)
 
 ## Testing
 

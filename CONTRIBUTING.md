@@ -138,18 +138,54 @@ and stay local.
 `just docs` previews the site as you write; `just docs-build` builds it as CI
 does.
 
-- A new page goes in the directory of its section of `docs/` and gets a named
+- A new page goes in the directory of its topic in `docs/` and gets a named
   entry in the `nav` of `zensical.toml`; the first page of a section is an
-  entry of its own, `Introduction`.
+  entry of its own, `Introduction`. The path of a page is its URL: a page is
+  never moved or renamed, its label in the `nav` may change. A new page also
+  gets its line in `docs/llms.txt`, the index of the site for language
+  models: its title, its URL and one sentence.
 - Code comes from `docs_src/`: a page includes a tested snippet with
   `--8<-- "docs_src/tasks/run_tests.py"`, and a new snippet comes with its
   test. Only one-line fragments and shell commands are written in the page
   itself.
 - A new public name gets its `:::` entry in `docs/reference/`; pages link it
   as `[Sandbox.exec()][fastsandbox.Sandbox.exec]`. `tests/test_docs.py` checks
-  that the reference, the `nav` and the examples page are complete.
+  that the reference, the `nav`, `docs/llms.txt` and the examples page are
+  complete, and that the example of the README is the snippet it copies.
 - fastsandbox is described on its own terms, never by comparison with another
   framework.
+
+### Writing style
+
+- **Page types.** A tutorial teaches by doing: goal, prerequisites, the file
+  to create, the whole code, the command, the expected output, what happened,
+  cleanup, what to do if it fails, next steps. A guide reaches a goal: the
+  minimal recipe, its variants, its limits. A concept page explains a model,
+  with a diagram when it helps. The reference is the docstrings.
+- **Terms.** `fastsandbox` is the package and the project, `FastSandbox` the
+  framework and its class, Docker Sandboxes the product, `sbx` its command
+  line, `sandboxd` its daemon. The other terms are those of
+  `docs/concepts/glossary.md`, used in that sense everywhere.
+- **Voice.** Plain technical English, active voice, short sentences. Guide
+  titles say what the reader does: *Stream agent events*, *Connect MCP
+  tools*.
+- **Guarantees.** A behavior is stated with its conditions, and only when the
+  code, a test, the crates or the audit of the daemon shows it: no *always*,
+  *never* or *whatever happens* that a killed process or a failed call
+  contradicts. Say what happens on success, on an error, on a cancellation,
+  and what a killed process leaves. Say what fastsandbox does not guarantee.
+- **The trust boundary.** Wherever code meets the sandbox, say which side it
+  runs on: task functions, dependencies and lifespans run on the host; only
+  what they ask the sandbox to run is isolated.
+- **Admonitions.** `info` for where code runs and prerequisites, `warning`
+  for costs, dangers and limits. Security conditions stay in the text, never
+  in a collapsed block.
+- **Code and output.** Snippets import public names, hold placeholders for
+  secrets (`sk-ant-...`), and give the file name the reader creates in
+  `title=`. An expected output is one that was run; a path in it is a
+  placeholder (`/home/you/...`), never a real home directory.
+- **Diagrams.** Mermaid, each followed or preceded by text that says the
+  same, for a reader who cannot see it.
 
 ## The Claude Code plugin
 

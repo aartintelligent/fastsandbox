@@ -48,8 +48,10 @@ once, the others waiting for a free slot before they create theirs:
 - `@app.task(max_concurrency=...)`, for the runs of one task.
 
 A bound counts the runs of one event loop: the runs of each `asyncio.run`, or
-of each call of `run_sync`, wait for one another, never for those of an
-earlier loop.
+of each call of `run_sync`, wait for one another, never for those of another
+loop, thread or process. Run an application from one event loop: with loops in
+parallel threads, a known defect can let a loop go over its bound (see
+[Concurrency and resources](../operations/concurrency.md)).
 
 A program that runs many tasks also starts the application once, with
 `async with app:`, so that they share one client and one lifespan (see
@@ -57,8 +59,11 @@ A program that runs many tasks also starts the application once, with
 
 ## Errors
 
-The sandbox of a run is deleted whatever happens, unless the task keeps it
-(`keep=True`). A removal that fails never hides what the run did: the error of
+The sandbox of a run is deleted when the function returns, raises, times out
+or is cancelled, unless the task keeps it (`keep=True`); a killed process, or
+a second Ctrl-C during the removal, leaves it (see
+[Sandbox lifecycle](../concepts/lifecycle.md)). A removal that fails never
+hides what the run did: the error of
 a run that failed goes on, the failed removal noted on it, and the result of a
 run that ended well is returned; either way the removal is logged as a warning
 on the logger of the task, `fastsandbox.task.<name>`, with the name and the

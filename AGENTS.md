@@ -42,11 +42,14 @@ repository.
   serde shape (`pythonize`), errors raised as the classes of `fastsandbox.exceptions`. No logic
   of its own.
 - `docs/` — the pages of the documentation site, built with Zensical (`zensical.toml`; no
-  MkDocs, no `mkdocs.yml`), one directory per section of the `nav` (`overview/`, `get-started/`,
-  `agents/`, `framework/`, `client/`, `guides/`, `reference/`, `project/`): their code is included from `docs_src/`
+  MkDocs, no `mkdocs.yml`), one directory per topic (`overview/`, `get-started/`, `concepts/`,
+  `agents/`, `framework/`, `client/`, `operations/`, `guides/`, `reference/`, `project/`); the
+  `nav` groups them in the tabs Get started, Concepts, Guides, Reference and Project, and a page
+  is never moved, since its path is its URL. Their code is included from `docs_src/`
   (`--8<-- "docs_src/…"`), the API reference rendered from the docstrings
   (`::: fastsandbox.X`). `tests/test_docs.py` keeps it complete: a new public name gets its
-  `:::` entry in `docs/reference/`, a new page its place in the `nav`.
+  `:::` entry in `docs/reference/`, a new page its place in the `nav` and its line in
+  `docs/llms.txt`. `CONTRIBUTING.md` holds the writing style.
 - `docs_src/` — the snippets of the documentation, by topic; each one is tested by
   `tests/test_docs_src/`.
 - `examples/` — complete programs, each a tutorial in a file: every call to the library in plain

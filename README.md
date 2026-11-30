@@ -1,6 +1,6 @@
 # fastsandbox
 
-**Run code and coding agents in throw-away Docker Sandboxes, from Python.**
+**Run code and coding agents in isolated sandboxes, from Python.**
 
 fastsandbox lets a Python program hand work to
 [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/): a test suite to run
@@ -19,7 +19,7 @@ out. It gets back a typed result, and the sandbox is gone.
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757?logo=claude&logoColor=white)](https://aartintelligent.github.io/fastsandbox/get-started/claude-code/)
 
 [Documentation](https://aartintelligent.github.io/fastsandbox/) ·
-[Quickstart](https://aartintelligent.github.io/fastsandbox/get-started/quickstart/) ·
+[Quickstart](https://aartintelligent.github.io/fastsandbox/get-started/first-steps/) ·
 [API reference](https://aartintelligent.github.io/fastsandbox/reference/) ·
 [Examples](https://aartintelligent.github.io/fastsandbox/guides/examples/) ·
 [docker-sandbox, the Rust crate underneath](https://github.com/aartintelligent/docker-sandbox)
@@ -32,17 +32,20 @@ name only to say which product it is made for.
 
 [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) runs code, and coding
 agents, in throw-away microVMs on your machine. Each sandbox has its own
-system, its own files and its own network policy. Its proxy decides which
-hosts it reaches and adds the credentials of a service to the requests sent to
-it, so a secret never has to be inside the sandbox. A sandbox is created from a
-kit, which says what it holds: a plain shell, or a coding agent such as Claude
-Code or Codex, ready to work. All of it is driven by the `sbx` CLI, which talks
-to a daemon, `sandboxd`, through a socket.
+system, its own files and its own network rules. Its proxy applies the
+network policy and can add the credentials of a service to the requests sent
+to it, so that most secrets need not be inside the sandbox. A sandbox is
+created from a kit, which says what it holds: a plain shell, or a coding agent
+such as Claude Code or Codex, ready to work. All of it is driven by the `sbx`
+CLI, which talks to a daemon, `sandboxd`, through a socket.
 
-For anyone who runs coding agents, this changes what is safe. An agent can edit
-files and run commands without asking, because the worst it can break is a
-machine thrown away after the run. It can work on a clone of your repository
-rather than the repository itself, and reach only the hosts you allowed.
+For anyone who runs coding agents, this changes what they can be trusted with.
+An agent can edit files and run commands without asking, inside a machine
+thrown away after the run. It can work on a clone of your repository rather
+than the repository itself, with network rules for its sandbox. What it can
+still reach, a mounted directory, a host the policy allows, a key the proxy
+writes for it, is what you give it: see the
+[security model](https://aartintelligent.github.io/fastsandbox/guides/security/).
 
 ## The goal of this stack
 
@@ -70,10 +73,11 @@ What that buys you, in practice:
   Devin, Docker Agent, Droid, Kiro and OpenCode are all run the same way: one
   prompt run unattended, a stream of what the agent reports as it goes, or an
   interactive session.
-- **Keys that stay outside.** The API key of an agent is read from your
+- **Keys held by the proxy.** The API key of an agent is read from your
   environment and given to the proxy of the sandbox of the run only, which
   writes it into the requests the agent sends to its service; the agent only
-  sees a placeholder.
+  sees a placeholder. Kiro is the exception: its key is a variable of the
+  sandbox.
 - **Tools for the agent.** MCP servers, served by the host, remote, or started
   in the sandbox, are registered in Claude Code, Copilot or OpenCode by the
   task itself, with a token drawn for each run.
@@ -81,7 +85,9 @@ What that buys you, in practice:
   commit anything. Its work comes back as a patch to review, and your
   directory stays as it was.
 - **Sandboxes that clean up after themselves.** The sandbox of a run is
-  deleted when the run ends, also on an error, a timeout or Ctrl-C.
+  deleted when the run ends, also on an error, a timeout or Ctrl-C, unless
+  the task keeps it. A killed process, a second Ctrl-C during the cleanup or
+  a failed deletion leaves it behind, and `sbx ls` shows it.
 - **Errors you can act on.** A missing sandbox, a deadline or a failed command
   each raise their own error class, with typed details, not a message to
   parse.
@@ -94,9 +100,11 @@ What that buys you, in practice:
   private clone, or several agents on one issue with the tests choosing the
   patch that holds.
 - **Checks in a throw-away machine**: a test suite, a build or a linter on a
-  copy of a repository, with access to the hosts it needs and no others.
+  copy of a repository, with network rules of its own on top of the global
+  policy of the daemon.
 - **Code you would rather not run on your machine**: run it in a sandbox
-  instead, then read its output and the hosts it tried to reach.
+  instead, then read its output and, before the sandbox goes, the activity
+  log of the hosts it reached.
 - **Agents with tools**: the MCP servers an agent needs, registered in the
   agent of its sandbox, or loaded into the MCP gateway of the sandbox.
 - **Sandboxes described as data**: a sandbox spec holds the kit, the mounts,
@@ -116,8 +124,9 @@ uv add fastsandbox      # or: pip install fastsandbox
 fastsandbox info        # finds the daemon and checks its API version
 ```
 
-An agent task: Claude Code explains a project, working on a private clone of
-it.
+The [quickstart](https://aartintelligent.github.io/fastsandbox/get-started/first-steps/)
+runs a first sandbox with no AI account. An agent task: Claude Code explains a
+project, working on a private clone of it.
 
 ```python
 from pathlib import Path
@@ -151,7 +160,9 @@ fastsandbox run agent.py explain --repo .
 Sandboxes holds, once you have signed in with it under `sbx` (`sbx run claude`,
 then `/login`). Like a key, it stays with the proxy: the sandbox never holds it.
 
-The [quickstart](https://aartintelligent.github.io/fastsandbox/get-started/quickstart/)
+Each run calls the API of the agent's provider, billed to your key or
+counted against your subscription.
+[Your first coding agent](https://aartintelligent.github.io/fastsandbox/get-started/quickstart/)
 explains this task line by line. From there, the
 [documentation](https://aartintelligent.github.io/fastsandbox/) covers what a
 real setup needs: an agent's repository, its network, following its work,
@@ -171,7 +182,7 @@ See [With Claude Code](https://aartintelligent.github.io/fastsandbox/get-started
 
 ## Status
 
-fastsandbox is in alpha. Version `0.1` covers:
+fastsandbox is in alpha. It covers:
 
 - the whole socket API of the daemon;
 - kits forged without the `sbx` CLI, or compiled by it, and kept for the next
@@ -213,17 +224,18 @@ it.
 
 **Is it safe to let an agent run unattended?** The isolation is that of Docker
 Sandboxes; fastsandbox decides what crosses it: which directory, which hosts,
-which credentials. The default network policy of `sbx` may allow everything,
-so give an unattended agent network rules. Then check its work with the tests
-of the project rather than trusting what it reports. The
-[security guide](https://aartintelligent.github.io/fastsandbox/guides/security/)
+which credentials. The global network policy of `sbx` may allow every host,
+and the rules of a sandbox add to it rather than replace it: check it, and
+deny what an unattended agent must not reach. Then check its work with the
+tests of the project rather than trusting what it reports. The
+[security model](https://aartintelligent.github.io/fastsandbox/guides/security/)
 goes through each point.
 
 **Can I test my code without a daemon?** Yes. `fastsandbox.testing` serves the
 socket API from memory: no `sbx`, no image, no microVM.
 
-**Is it production ready?** It is `0.1`. Every change runs the following
-checks:
+**Is it production ready?** Not yet: it is in alpha, before 1.0. Every
+change runs the following checks:
 
 - the tests on Linux, and on macOS when the package changes;
 - mypy in strict mode;

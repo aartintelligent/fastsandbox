@@ -141,8 +141,9 @@ class SandboxSpec:
     def with_network_allow(self, *hosts: str) -> SandboxSpec:
         """Allows `hosts`, host patterns, from the creation of the sandbox.
 
-        A refusal wins over an allowance, and the global policy of the daemon allows every host
-        by default: an allowance then restricts nothing, which the report says.
+        A refusal wins over an allowance, and an allowance adds to the global policy of the
+        daemon: where that policy allows every host, under the Open preset of `sbx`, it
+        restricts nothing, which the report says.
         """
         return SandboxSpec(self._native.with_network_allow(list(hosts)))
 

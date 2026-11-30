@@ -18,7 +18,8 @@ app = FastSandbox("my-checks")
 
 # The hosts the sandbox needs: the package index, for the dependencies. They are
 # allowed from its creation; while the global policy of the daemon allows every
-# host, as it does by default, only a refusal (`Network.deny(...)`) keeps one out.
+# host, as it does under the Open preset of sbx, only a refusal
+# (`Network.deny(...)`) keeps one out.
 PYPI = Network.allow("pypi.org", "files.pythonhosted.org")
 
 

@@ -28,10 +28,10 @@ to a [`SandboxSpec`][fastsandbox.SandboxSpec], for a sandbox launched with the
 client.
 
 - The host rules are a mixin of the kit of the sandbox,
-  `/kits/docker-sandbox-network`: the daemon applies them from its creation,
-  the install commands of its kits included.
-- The HTTP rules are applied once the sandbox runs, before the task: the install
-  commands run without them. Each names its methods.
+  `/kits/docker-sandbox-network`: the daemon creates them with the sandbox,
+  and applies them from its creation.
+- The HTTP rules are applied once the sandbox runs, before the task: its
+  install and startup commands run without them. Each names its methods.
 
 A host is a host pattern, `example.com`, `*.example.com` or `example.com:443`
 for instance (see
@@ -45,15 +45,17 @@ A refused host is answered by the proxy of the sandbox in place of the host:
 
 ## What the rules change
 
-The rules of a task add to the policy of the daemon, and a refusal wins over
-any allowance. The default policy of `sbx` may allow every host, depending on
-how it was set up: an allowance then restricts nothing, and a refusal is what
-keeps a sandbox from a host. `GITHUB_GET` above allows `GET` requests to the
+The rules of a task add to the global policy of the daemon, and a refusal
+wins over any allowance. The global policy of `sbx` may allow every host,
+under its Open preset: an allowance then restricts nothing, and a refusal is
+what keeps a sandbox from a host (see the
+[network model](../concepts/network.md)). `GITHUB_GET` above allows `GET` requests to the
 GitHub API, and refuses no other method: that takes
 `Network.deny_http("api.github.com", methods=[...])`, naming the methods to
 refuse. For an unattended task, and above all for an
-agent, refuse what it must not reach, and read what it reached afterwards with
-the activity log of the policy (see [Network and policy](../client/network.md)).
+agent, refuse what it must not reach, and read what it reached with the
+activity log of the policy before the task returns (see
+[Network and policy](../client/network.md)).
 
 The rules are scoped to the sandbox of the run: two runs of the same task, or a
 task and the rest of the machine, do not see each other's rules. An HTTP rule

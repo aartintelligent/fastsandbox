@@ -5,7 +5,9 @@ manager, it shuts the lease down on the way out, also on an error or a cancellat
 keeps the sandbox running while the program works in it, with the whole client, then
 `shutdown()` removes it, its network rules and its keys with it. A launch that fails once the
 sandbox exists removes it, unless the spec keeps it (`LaunchError`), and one abandoned on the way
-removes it all the same: `docker-sandbox-blueprint` finishes it in a task of its own.
+removes it all the same, provided the process lives until then: `docker-sandbox-blueprint`
+finishes it in a task of its own. A process killed leaves its sandbox, stopped, with its rules and
+its keys.
 """
 
 from __future__ import annotations

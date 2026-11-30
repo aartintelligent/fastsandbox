@@ -204,13 +204,20 @@ class Sandbox:
         """Runs a command to completion.
 
         Args:
-            command: A shell script (run with `sh -c`), an argument list, or a
-                full `ExecSpec`.
-            user: User name or UID (`"0"` for root).
+            command: A shell script, run with POSIX `sh -c`, which parses any value
+                put into it; an argument list, run with no shell; or a full
+                `ExecSpec`, which `user`, `working_dir` and `env` do not change.
+            user: User name or UID (`"0"` for root); the kit's user by default.
             working_dir: Working directory.
             env: Additional environment variables.
-            timeout: Deadline of the execution, in seconds.
+            timeout: Deadline of the wait, in seconds; the long-operation deadline
+                of the client by default. It is not sent to the daemon: the
+                command goes on in the sandbox when it expires.
             check: Raises `CommandFailedError` on a non-zero exit code.
+
+        Raises:
+            SandboxTimeoutError: When the deadline expires.
+            CommandFailedError: With `check=True`, on a non-zero exit code.
         """
         if isinstance(command, ExecSpec):
             spec = command
@@ -348,7 +355,11 @@ class Sandbox:
     # Network.
 
     async def network_rules(self) -> list[NetworkRule]:
-        """The network rules that apply to this sandbox."""
+        """The network rules scoped to this sandbox.
+
+        The global rules, which apply to it too, are not among them: `client.policy.rules()`
+        lists every rule.
+        """
         return _RULES.validate_python(await self._native.network_rules())
 
     async def allow_hosts(self, *hosts: str) -> RuleChangeResult:

@@ -105,6 +105,24 @@ def test_every_page_in_nav() -> None:
     assert sorted(pages) == files
 
 
+SITE = "https://aartintelligent.github.io/fastsandbox/"
+"""The URL of the published site, as zensical.toml names it."""
+
+
+def test_llms_txt_lists_every_page() -> None:
+    # The index for language models, served at the root of the site: one link per page of the
+    # navigation, the home page aside, and no other.
+    config = tomllib.loads((ROOT / "zensical.toml").read_text())
+    assert config["project"]["site_url"] == SITE
+    urls = set()
+    for page in nav_pages(config["project"]["nav"]):
+        path = page.removesuffix(".md").removesuffix("index")
+        if path:
+            urls.add(SITE + (path if path.endswith("/") else path + "/"))
+    links = re.findall(r"^- \[[^\]]+\]\((\S+)\)", (DOCS / "llms.txt").read_text(), re.MULTILINE)
+    assert sorted(links) == sorted(urls)
+
+
 @pytest.mark.parametrize(
     "script", sorted((ROOT / "examples").glob("*.py")), ids=lambda path: path.stem
 )
@@ -112,6 +130,13 @@ def test_example_listed(script: Path) -> None:
     link = f"/examples/{script.name}"
     page = DOCS / "guides" / "examples.md"
     assert link in page.read_text(), f"{script.name} not in docs/guides/examples.md"
+
+
+def test_readme_example_is_the_tested_snippet() -> None:
+    # PyPI and GitHub render the README as it is: its example is a copy, kept in step.
+    blocks = re.findall(r"```python\n(.*?)```", (ROOT / "README.md").read_text(), re.DOTALL)
+    snippet = (ROOT / "docs_src" / "agents" / "explain_project.py").read_text()
+    assert blocks == [snippet]
 
 
 TEXT_SUFFIXES = {".md", ".py", ".pyi", ".toml", ".html", ".js", ".css", ".json", ".yml"}

@@ -120,7 +120,8 @@ A launch that fails once the sandbox exists removes it and raises
 its identifier, the step that failed (`start`, `network`, `keys`) and whether
 the sandbox stays (`kept`); the error of the daemon is its `__cause__`. A
 launch abandoned on the way, by a timeout or Ctrl-C, still removes the sandbox
-it created: the crate finishes it in a task of its own.
+it created: the crate finishes it in a task of its own, provided the process
+lives until that task ends.
 
 ### Launching on a package
 
@@ -161,10 +162,11 @@ holds the value of a key or of a token:
 
 ## Network rules
 
-The host rules of a spec are a mixin of its kit: the daemon applies them from
-the creation of the sandbox, its install commands included, and removes them
-with it. The HTTP rules, on methods and paths, are applied once the sandbox
-runs, scoped to it: they do not cover the install commands. Every host is a
+The host rules of a spec are a mixin of its kit: the daemon creates them with
+the sandbox, applies them from its creation, and removes them with it. The
+HTTP rules, on methods and paths, are applied once the sandbox runs, scoped to
+it: they do not cover its install and startup commands. Both add to the
+global policy of the daemon: see the [network model](../concepts/network.md). Every host is a
 host pattern, `api.example.com`, `*.example.com` or `example.com:8443`; a URL
 or a path raises [`InvalidSpecError`][fastsandbox.exceptions.InvalidSpecError]
 before anything is created, since the daemon would store it and never apply

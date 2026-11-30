@@ -1,12 +1,11 @@
 {#-
-  Home page template: the hero alone, full viewport, over the animated
-  sandbox that `home.js` draws on its canvas; `docs/index.md` holds only its
-  front matter.
+  Home page template: the hero, full viewport, over the animated sandbox that
+  `home.js` draws on its canvas, then the content of `docs/index.md` under it.
 
   The hero goes in the `hero` block, which the base template places inside
-  the container, before the tabs and the main area; the main area stays, empty
-  and hidden by `home.css`, because on narrow screens it also holds the
-  navigation drawer that the header's menu button opens. On wide screens the
+  the container, before the tabs and the main area; the main area holds the
+  content of the page, and on narrow screens also the navigation drawer that
+  the header's menu button opens. On wide screens the
   text sits on the left and the sandbox on the right; on narrow ones the
   sandbox stands behind the text, under a veil. Without JavaScript the canvas
   stays empty and the hero is the text on its dark background. `home.css` is
@@ -26,12 +25,12 @@
     <div class="md-grid fs-hero__inner">
       <div class="fs-hero__content">
         <p class="fs-hero__eyebrow">Docker Sandboxes for Python</p>
-        <h1>Coding agents,<br><span>in throw-away sandboxes.</span></h1>
+        <h1>Run code and<br>coding agents<br><span>in isolated sandboxes.</span></h1>
         <p class="fs-hero__lead">
-          A typed async client and a declarative framework over Docker
-          Sandboxes (<code>sbx</code>). Declare an agent task: every run gets
-          its own microVM, its own network rules and its own credentials, and
-          is deleted when it ends.
+          A typed async Python client and a declarative task framework for
+          Docker Sandboxes (<code>sbx</code>). Each run gets its own microVM,
+          with network rules and keys scoped to it, and is removed when it
+          ends.
         </p>
         <p class="fs-hero__requires">
           Requires <a href="https://docs.docker.com/ai/sandboxes/" target="_blank"
@@ -45,7 +44,7 @@
           <span class="fs-hero__copied" aria-live="polite"></span>
         </button>
         <div class="fs-hero__actions">
-          <a href="{{ 'get-started/quickstart/' | url }}" class="md-button md-button--primary">
+          <a href="{{ 'get-started/first-steps/' | url }}" class="md-button md-button--primary">
             Quickstart
           </a>
           <a href="{{ 'overview/why/' | url }}" class="md-button">
@@ -60,6 +59,8 @@
   </section>
 {% endblock %}
 
-{#- The home page is the hero alone: no content under it, no footer. -#}
-{% block content %}{% endblock %}
-{% block footer %}{% endblock %}
+{#- The content of `docs/index.md`, without the title the theme would add: the
+    hero holds the only `h1` of the page. -#}
+{% block content %}
+  {{ page.content }}
+{% endblock %}

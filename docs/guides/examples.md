@@ -10,6 +10,19 @@ sandbox specs, the fake daemon, and FastSandbox applications. Where the
 snippets of this documentation show one thing at a time, an example runs a
 whole use end to end, and checks what it does.
 
+## By goal
+
+| To build | Start with | Then read |
+|---|---|---|
+| A first sandbox | [Quickstart](../get-started/first-steps.md) | [`base`][base], [`shell-exec`][shell-exec] |
+| An isolated test runner | [A task on a project](../get-started/first-task.md#a-task-on-a-project) | [`app-tasks`][app-tasks], [`app-host-paths`][app-host-paths] |
+| An AI code reviewer | [Stream agent events](../agents/follow.md) | [`app-agent`][app-agent] |
+| A patch from a coding agent | [Working with repositories](../agents/repository.md) | [`shell-clone`][shell-clone], [`app-host-paths`][app-host-paths] |
+| Agents run concurrently | [Run agents concurrently](../agents/several.md) | |
+| A custom environment | [Kits and mixins](../client/kits.md) | [`shell-forge`][shell-forge], [`agent-kit-forge`][agent-kit-forge] |
+| A restricted agent runner | [Restrict network access](../agents/network.md), the [security checklist](security.md#a-checklist-for-unattended-agents) | [`shell-network`][shell-network], [`shell-policy`][shell-policy] |
+| An application tested without a daemon | [Testing](testing.md) | [`testing-fake-daemon`][testing-fake-daemon] |
+
 ## Reading and running an example
 
 From a checkout of the repository:

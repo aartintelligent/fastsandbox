@@ -222,9 +222,10 @@ example gives it to the agent process as is (`Agent.KIRO.forwarded_env`), and
 its value is visible inside the sandbox.
 
 Without a key, the agent uses the credential the daemon holds for its kit, a
-Claude subscription or a secret stored with `sbx secret set <service>` for
-instance, which the proxy injects into every sandbox of that kit, those of the
-examples included. The examples never read it, and cannot tell whether there
+Claude subscription for instance, which the proxy injects into every sandbox
+of that kit, those of the examples included. Whether an API key stored with
+`sbx secret set <service>` reaches a sandbox created through the socket was
+not measured: export the key instead. The examples never read it, and cannot tell whether there
 is one. A credential the daemon withholds instead is printed at creation; a
 proxied key does not depend on it. Without any credential, the agent offers
 its own login inside the session: `/login` for Claude Code, the device flow

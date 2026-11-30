@@ -23,14 +23,18 @@ where the work done in a sandbox is a typed function under a decorator.
 - **Sandboxes that clean up after themselves.** A sandbox created in an
   `async with` block is deleted when the block ends, on an error or a
   cancellation too; a sandbox launched from a spec is removed with its network
-  rules and its keys; a FastSandbox task removes its sandbox whatever happened.
+  rules and its keys; a FastSandbox task removes its sandbox when its function
+  returns, raises, times out or is cancelled. Only a killed process or a
+  failed removal leaves one behind: see [Sandbox lifecycle](../concepts/lifecycle.md).
 - **Work declared, not scripted.** `@app.task` and `@app.agent` state the kit,
   the network rules, the deadline and the credentials of a sandbox next to the
   function that uses it; the signature validates the inputs and the result.
   See [FastSandbox](../framework/index.md).
 - **Keys scoped to one sandbox.** The API key of an agent goes to the proxy of
   the sandbox of the run only, which writes it into the requests to its
-  service; the agent sees a placeholder. See [Agents](../framework/agents.md#keys).
+  service; the agent sees a placeholder, which it can still use to call that
+  service while the sandbox lives. Kiro is the exception. See
+  [Credentials](../concepts/credentials.md).
 - **Tests without a daemon.** A fake daemon serves the socket API in memory, so
   the code that drives sandboxes is tested in any CI. See
   [Testing](../guides/testing.md).
