@@ -136,20 +136,20 @@ wrote were removed with the sandbox when the run ended.
 
 ## What just happened
 
-```mermaid
-sequenceDiagram
-    participant Y as You
-    participant F as fastsandbox
-    participant S as Sandbox
-    Y->>F: fastsandbox run agent.py explain --repo .
-    F->>F: validate the inputs
-    F->>F: forge the claude kit, without the sbx CLI
-    F->>S: create from the claude kit, with a clone of the repository and a placeholder of the key
-    F->>S: give the API key to the proxy, for this sandbox only
-    F->>S: run Claude Code on the prompt
-    S-->>F: EXPLAINED.md
-    F->>S: remove the sandbox, the clone and the key
-    F-->>Y: the explanation
+```d2
+shape: sequence_diagram
+Y: You
+F: fastsandbox
+S: Sandbox
+Y -> F: "fastsandbox run agent.py explain --repo ."
+F -> F: validate the inputs
+F -> F: "forge the claude kit,\nwithout the sbx CLI"
+F -> S: "create from the claude kit, with a clone\nof the repository and a placeholder of the key"
+F -> S: "give the API key to the proxy,\nfor this sandbox only"
+F -> S: run Claude Code on the prompt
+S -> F: "EXPLAINED.md" {style.stroke-dash: 3}
+F -> S: "remove the sandbox,\nthe clone and the key"
+F -> Y: the explanation {style.stroke-dash: 3}
 ```
 
 The API key of Claude Code never enters the sandbox: it goes to the proxy of

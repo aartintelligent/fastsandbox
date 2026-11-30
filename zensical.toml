@@ -215,11 +215,13 @@ pymdownx.mark                          = {}
 pymdownx.smartsymbols                  = {}
 # `--8<-- "docs_src/tasks/run_tests.py"` includes a file of the repository,
 # from its root; a missing one fails the build.
-pymdownx.snippets.base_path = ["."]
-pymdownx.snippets.check_paths = true
+pymdownx.snippets.base_path          = ["."]
+pymdownx.snippets.check_paths        = true
 pymdownx.snippets.dedent_subsections = true
+# The diagrams, written in D2 in `d2` blocks, drawn in the browser by
+# `docs/assets/javascripts/diagrams.mjs`.
 pymdownx.superfences.custom_fences = [
-    { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+    { name = "d2", class = "d2", format = "pymdownx.superfences.fence_code_format" },
 ]
 pymdownx.tabbed.alternate_style = true
 pymdownx.tabbed.combine_header_slug = true

@@ -184,8 +184,11 @@ does.
   secrets (`sk-ant-...`), and give the file name the reader creates in
   `title=`. An expected output is one that was run; a path in it is a
   placeholder (`/home/you/...`), never a real home directory.
-- **Diagrams.** Mermaid, each followed or preceded by text that says the
-  same, for a reader who cannot see it.
+- **Diagrams.** D2, in a `d2` block, which the site draws in the browser in
+  the sketch mode of D2 (`docs/assets/javascripts/diagrams.mjs`): the daemon
+  a hexagon, sandboxes stacked, a cache a cylinder, an answer or an optional
+  link dashed. Each is followed or preceded by text that says the same, for a
+  reader who cannot see it.
 
 ## The Claude Code plugin
 

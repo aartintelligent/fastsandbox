@@ -12,14 +12,20 @@ applies, and how to check what a sandbox can reach.
 
 ## Two levels of rules
 
-```mermaid
-flowchart TD
-    request["A connection from the sandbox"] --> proxy["The proxy of Docker Sandboxes"]
-    proxy --> deny{"A deny rule matches?<br/>global, kit or sandbox"}
-    deny -- yes --> refused["Refused: HTTP 403"]
-    deny -- no --> allow{"An allow rule matches?<br/>global, kit or sandbox"}
-    allow -- yes --> reached["Reached"]
-    allow -- no --> preset["The preset of the global policy decides:<br/>reached under Open, refused or prompted otherwise"]
+```d2
+direction: down
+request: A connection from the sandbox
+proxy: The proxy of Docker Sandboxes {shape: hexagon}
+deny: "A deny rule matches?\nglobal, kit or sandbox" {shape: diamond}
+refused: "Refused: HTTP 403"
+allow: "An allow rule matches?\nglobal, kit or sandbox" {shape: diamond}
+reached: Reached
+preset: "The preset of the global policy decides:\nreached under Open, refused or prompted otherwise"
+request -> proxy -> deny
+deny -> refused: "yes"
+deny -> allow: "no"
+allow -> reached: "yes"
+allow -> preset: "no"
 ```
 
 - **The global policy** holds for every sandbox of the user. `sbx` sets it

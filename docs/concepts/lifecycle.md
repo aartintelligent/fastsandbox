@@ -25,13 +25,17 @@ its keys, but refuses commands and file transfers until it starts again.
 The daemon knows two states, `running` and `stopped`, which
 [`SandboxInfo.status`][fastsandbox.models.SandboxInfo] reports.
 
-```mermaid
-stateDiagram-v2
-    [*] --> running: created
-    running --> stopped: about 30 s after the last session
-    stopped --> running: started, or a session held
-    running --> [*]: deleted
-    stopped --> [*]: deleted
+```d2
+direction: right
+created: "" {shape: circle; width: 16; height: 16; style.fill: "#7a7a7a"}
+running: running
+stopped: stopped
+deleted: "" {shape: circle; width: 16; height: 16; style.double-border: true}
+created -> running: created
+running -> stopped: "about 30 s after\nthe last session"
+stopped -> running: "started, or\na session held"
+running -> deleted: deleted
+stopped -> deleted: deleted
 ```
 
 ## Who owns a sandbox
@@ -53,18 +57,19 @@ and the keys pushed to it.
 
 ## What ends a sandbox, case by case
 
-```mermaid
-sequenceDiagram
-    participant P as Your program
-    participant D as sandboxd
-    P->>D: create the sandbox
-    D-->>P: created
-    P->>D: hold a session, work in the sandbox
-    alt the block returns, raises or is cancelled
-        P->>D: delete the sandbox
-    else the process is killed
-        Note over D: the session closes, the sandbox stops<br/>about 30 s later and stays
-    end
+```d2
+shape: sequence_diagram
+P: Your program
+D: sandboxd
+P -> D: create the sandbox
+D -> P: created {style.stroke-dash: 3}
+P -> D: "hold a session,\nwork in the sandbox"
+"the block returns, raises or is cancelled": {
+  P -> D: delete the sandbox
+}
+"the process is killed": {
+  D."the session closes, the sandbox stops\nabout 30 s later and stays"
+}
 ```
 
 | How the block or run ends | The sandbox |

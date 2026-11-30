@@ -9,15 +9,20 @@ sandbox holds. They are layers, not alternatives that exclude each other: a
 task works with the client inside its run, and every run of a task is launched
 from a sandbox spec.
 
-```mermaid
-flowchart TD
-    task["FastSandbox<br/>a function run in a fresh sandbox per call"] --> spec["SandboxSpec<br/>a sandbox described as data"]
-    task --> client
-    spec --> client["Client<br/>every route of the daemon"]
-    client --> daemon["sandboxd"]
-    kits["Kits and mixins<br/>what a sandbox holds"] -.-> client
-    kits -.-> spec
-    kits -.-> task
+```d2
+direction: down
+task: "FastSandbox\na function run in a fresh sandbox per call"
+spec: "SandboxSpec\na sandbox described as data"
+client: "Client\nevery route of the daemon"
+daemon: sandboxd {shape: hexagon}
+kits: "Kits and mixins\nwhat a sandbox holds"
+task -> spec
+task -> client
+spec -> client
+client -> daemon
+kits -> client {style.stroke-dash: 3}
+kits -> spec {style.stroke-dash: 3}
+kits -> task {style.stroke-dash: 3}
 ```
 
 | You want to | Use | You get |

@@ -10,14 +10,21 @@ it receives, from its mounts to its keys, can be described with it in a
 sandboxes. The guides show them in use: [Kits and mixins](../client/kits.md)
 and [Sandbox specs](../client/blueprint.md).
 
-```mermaid
-flowchart LR
-    base["Base kit<br/>shell, claude, codex…"] --> comp["Composition<br/>Kit(base, mixins)"]
-    mixins["Mixins<br/>files, install commands,<br/>variables, hosts, MCP servers"] --> comp
-    comp -- "forged by fastsandbox,<br/>or compiled by sbx" --> pkg["Kit package<br/>creation request and images"]
-    pkg -. "kept by" .-> cache["Kit cache<br/>memory or directory"]
-    spec["Sandbox spec<br/>kit, mounts, rules, keys,<br/>MCP servers, variables, resources"] -- "launch" --> sandbox["Sandbox"]
-    pkg --> sandbox
+```d2
+direction: down
+base: "Base kit\nshell, claude, codex…"
+mixins: "Mixins\nfiles, install commands,\nvariables, hosts, MCP servers"
+comp: "Composition\nKit(base, mixins)"
+pkg: "Kit package\ncreation request and images"
+cache: "Kit cache\nmemory or directory" {shape: cylinder}
+spec: "Sandbox spec\nkit, mounts, rules, keys,\nMCP servers, variables, resources" {shape: page}
+sandbox: Sandbox {style.multiple: true}
+base -> comp
+mixins -> comp
+comp -> pkg: "forged by fastsandbox,\nor compiled by sbx"
+pkg -> cache: kept by {style.stroke-dash: 3}
+spec -> sandbox: launch
+pkg -> sandbox
 ```
 
 ## Kits

@@ -1,16 +1,24 @@
 {#-
   The template of every page: the theme's own, plus the script of the home
-  page's animation.
+  page's animation, and the diagrams.
 
   The theme's instant navigation swaps the content of a page without loading
   the scripts of the new one, so a reader who reaches the home page from
   another page would find its hero still. `home.js` is therefore loaded on
   every page: it watches the theme's `document$` and draws only when the page
-  has the hero of `home.html`, doing nothing elsewhere.
+  has the hero of `home.html`, doing nothing elsewhere. `diagrams.mjs` is
+  loaded on every page for the same reason: it draws the `d2` blocks of each
+  page the navigation shows.
 -#}
 {% extends "base.html" %}
+
+{% block styles %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ 'assets/stylesheets/diagrams.css' | url }}">
+{% endblock %}
 
 {% block scripts %}
   {{ super() }}
   <script src="{{ 'assets/javascripts/home.js' | url }}" defer></script>
+  <script type="module" src="{{ 'assets/javascripts/diagrams.mjs' | url }}"></script>
 {% endblock %}

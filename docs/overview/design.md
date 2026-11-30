@@ -11,23 +11,28 @@ few sentences, with a link to the page that shows it in use.
 
 ## Where each part runs
 
-```mermaid
-flowchart TB
-    subgraph host["The host, as your user"]
-        direction LR
-        program["Your program<br/>task functions,<br/>dependencies, lifespan"] --> package["fastsandbox<br/>Python package"] --> native["fastsandbox._native<br/>the docker-sandbox crates"]
-        dirs[("Host directories")]
-        mcphost["MCP servers<br/>of the host"]
-    end
-    native -- "Unix socket, your user only" --> daemon["sandboxd and its proxy"]
-    daemon -- "creates, runs, removes" --> vm
-    subgraph vm["A sandbox: one microVM"]
-        work["Commands, programs, coding agents"]
-    end
-    work -- "all outbound traffic" --> daemon
-    daemon -- "the network policy, credentials written in" --> internet(("Allowed hosts"))
-    dirs -. "a mount" .-> vm
-    work -. "a token" .-> mcphost
+```d2
+direction: down
+host: The host, as your user {
+  direction: right
+  program: "Your program\ntask functions,\ndependencies, lifespan"
+  package: "fastsandbox\nPython package"
+  native: "fastsandbox._native\nthe docker-sandbox crates"
+  dirs: Host directories {shape: cylinder}
+  mcphost: "MCP servers\nof the host"
+  program -> package -> native
+}
+daemon: sandboxd and its proxy {shape: hexagon}
+vm: "A sandbox: one microVM" {
+  work: "Commands, programs,\ncoding agents"
+}
+internet: Allowed hosts {shape: cloud}
+host.native -> daemon: "Unix socket,\nyour user only"
+daemon -> vm: "creates, runs, removes"
+vm.work -> daemon: all outbound traffic
+daemon -> internet: "the network policy,\ncredentials written in"
+host.dirs -> vm: a mount {style.stroke-dash: 3}
+vm.work -> host.mcphost: a token {style.stroke-dash: 3}
 ```
 
 In words: your program, fastsandbox and its native extension are one
@@ -54,13 +59,19 @@ reached with a token; a published port; an SSH tunnel. The
 
 ## Layers
 
-```mermaid
-flowchart LR
-    app["Your program<br/>FastSandbox tasks and agents"] --> python["fastsandbox.client, .kits, .blueprint<br/>(Python)"]
-    python --> native["fastsandbox._native<br/>(PyO3)"]
-    native --> crate["docker-sandbox, -kit, -blueprint<br/>(Rust)"]
-    crate -- "Unix socket" --> daemon["sandboxd<br/>(sbx daemon)"]
-    daemon --> sandboxes["Sandboxes<br/>(microVMs)"]
+```d2
+grid-columns: 2
+horizontal-gap: 70
+vertical-gap: 60
+app: "Your program\nFastSandbox tasks and agents"
+python: "fastsandbox.client, .kits, .blueprint\n(Python)"
+native: "fastsandbox._native\n(PyO3)"
+crate: "docker-sandbox, -kit, -blueprint\n(Rust)"
+daemon: "sandboxd\n(sbx daemon)" {shape: hexagon}
+sandboxes: "Sandboxes\n(microVMs)" {style.multiple: true}
+app -> python -> native -> crate
+crate -> daemon: Unix socket
+daemon -> sandboxes
 ```
 
 The package is laid out by the crate it binds: `fastsandbox.client` binds

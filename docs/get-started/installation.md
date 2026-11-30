@@ -6,11 +6,15 @@ Docker Sandboxes is therefore installed first, on the machine where your
 programs run, then the package. This page covers both, and how to check that
 the package reaches the daemon.
 
-```mermaid
-flowchart LR
-    program["Your program<br/>with fastsandbox"] -- "Unix socket" --> daemon["sandboxd<br/>the daemon of Docker Sandboxes"]
-    cli["sbx<br/>the CLI of Docker Sandboxes"] --> daemon
-    daemon --> sandboxes["Sandboxes<br/>microVMs"]
+```d2
+direction: down
+program: "Your program\nwith fastsandbox"
+cli: "sbx\nthe CLI of Docker Sandboxes"
+daemon: "sandboxd\nthe daemon of Docker Sandboxes" {shape: hexagon}
+sandboxes: "Sandboxes\nmicroVMs" {style.multiple: true}
+program -> daemon: Unix socket
+cli -> daemon
+daemon -> sandboxes
 ```
 
 ## Requirements
