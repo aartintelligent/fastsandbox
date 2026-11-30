@@ -55,16 +55,18 @@ removed at the end, on an error, a timeout or a cancellation too, unless the
 task keeps it; a killed process leaves it (see
 [Sandbox lifecycle](../concepts/lifecycle.md)):
 
-```mermaid
-flowchart TD
-    A["app.run('uname')"] --> B["Validate the inputs"]
-    B --> C["Connect and enter the lifespan,<br/>unless the application is started"]
-    C --> D["Describe the sandbox: kit, network rules,<br/>workspace, mounts, environment, resources, agent keys"]
-    D --> E["Launch it: the kit forged or reused, the sandbox<br/>created, given its HTTP rules and keys, started"]
-    E --> F["Upload directories, inject the Context<br/>and the dependencies"]
-    F --> G["Call the function, under the timeout"]
-    G --> H["Shut the sandbox down, unless keep=True"]
-    H --> I["Validate the result"]
+```d2
+direction: down
+run: "app.run('uname')"
+inputs: Validate the inputs
+connect: "Connect and enter the lifespan,\nunless the application is started"
+describe: "Describe the sandbox: kit, network rules,\nworkspace, mounts, environment, resources, agent keys"
+launch: "Launch it: the kit forged or reused, the sandbox\ncreated, given its HTTP rules and keys, started"
+inject: "Upload directories, inject the Context\nand the dependencies"
+call: "Call the function, under the timeout"
+shutdown: "Shut the sandbox down, unless keep=True"
+result: Validate the result
+run -> inputs -> connect -> describe -> launch -> inject -> call -> shutdown -> result
 ```
 
 - The spec holds the kit of the task, its network rules, its variables and

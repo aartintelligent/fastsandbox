@@ -34,10 +34,19 @@ says what.
 
 ## What the deadline of a task covers
 
-```mermaid
-flowchart LR
-    v["Validate the inputs"] --> q["Wait for a slot<br/>max_concurrency"] --> c["Connect,<br/>enter the lifespan"] --> l["Forge the kit,<br/>launch the sandbox"] --> u["Upload directories,<br/>resolve dependencies"] --> f["Call the function"] --> r["Close dependencies,<br/>remove the sandbox"] --> o["Validate the result"]
-    style f stroke-width:3px
+```d2
+grid-columns: 3
+horizontal-gap: 70
+vertical-gap: 60
+inputs: Validate the inputs
+slot: "Wait for a slot\nmax_concurrency"
+connect: "Connect,\nenter the lifespan"
+launch: "Forge the kit,\nlaunch the sandbox"
+upload: "Upload directories,\nresolve dependencies"
+call: Call the function {style.stroke-width: 4; style.bold: true}
+remove: "Close dependencies,\nremove the sandbox"
+result: Validate the result
+inputs -> slot -> connect -> launch -> upload -> call -> remove -> result
 ```
 
 Only the call of the function runs under the `timeout` of the task, the step

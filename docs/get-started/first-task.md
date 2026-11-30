@@ -90,21 +90,21 @@ once included.
 
 ## What a run does
 
-```mermaid
-sequenceDiagram
-    participant P as Your program (host)
-    participant F as FastSandbox (host)
-    participant D as sandboxd
-    participant S as Sandbox
-    P->>F: count_words(text="one two three")
-    F->>F: validate the input
-    F->>D: create the sandbox from the shell kit, hold a session
-    F->>F: call the function, under the timeout
-    F->>S: printf ... | wc -w
-    S-->>F: 3
-    F->>D: remove the sandbox
-    F->>F: validate the result
-    F-->>P: WordCount(text=..., words=3)
+```d2
+shape: sequence_diagram
+P: Your program (host)
+F: FastSandbox (host)
+D: sandboxd
+S: Sandbox
+P -> F: 'count_words(text="one two three")'
+F -> F: validate the input
+F -> D: "create the sandbox from the shell kit,\nhold a session"
+F -> F: "call the function,\nunder the timeout"
+F -> S: "printf ... | wc -w"
+S -> F: "3" {style.stroke-dash: 3}
+F -> D: remove the sandbox
+F -> F: validate the result
+F -> P: "WordCount(text=..., words=3)" {style.stroke-dash: 3}
 ```
 
 The run removes its sandbox when the function returns, raises, times out or

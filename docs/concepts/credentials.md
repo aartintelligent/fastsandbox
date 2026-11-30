@@ -24,17 +24,17 @@ sandbox can see, and what it can still do with it.
 
 ## Proxied keys
 
-```mermaid
-sequenceDiagram
-    participant H as Host process
-    participant D as sandboxd and its proxy
-    participant S as Sandbox
-    participant A as api.anthropic.com
-    H->>D: create, with a placeholder in ANTHROPIC_API_KEY
-    H->>D: push the key for the hosts of its service
-    S->>D: request to api.anthropic.com, placeholder in a header
-    D->>A: the same request, the key in place of the placeholder
-    A-->>S: the answer
+```d2
+shape: sequence_diagram
+H: Host process
+D: sandboxd and its proxy
+S: Sandbox
+A: api.anthropic.com
+H -> D: "create, with a placeholder\nin ANTHROPIC_API_KEY"
+H -> D: "push the key for the hosts\nof its service"
+S -> D: "request to api.anthropic.com,\na placeholder in a header"
+D -> A: "the same request, the key\nin place of the placeholder"
+A -> S: the answer {style.stroke-dash: 3}
 ```
 
 The value of a key travels from your process to the daemon through the
