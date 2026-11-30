@@ -17,6 +17,8 @@ anywhere: no telemetry, no OpenTelemetry.
 | `fastsandbox.task.<name>` | WARNING | A credential the daemon withholds from the sandbox of a run; a removal that failed at the end of a run |
 | `fastsandbox.task.<name>` | INFO | What the task logs with [`ctx.log()`][fastsandbox.Context.log], as `task [sandbox] message` |
 | `fastsandbox.task.<name>` | DEBUG | The progress a task reports with `ctx.report_progress()` |
+| `fastsandbox.native.<crate>.<module>` | WARNING | What the crates of `docker-sandbox` warn of: a lease dropped without shutdown, whose sandbox stays; a session the daemon closed that cannot be opened again; the sandbox of a creation given up that cannot be deleted; a kit package made for another version of `sbx` |
+| `fastsandbox.native.<crate>.<module>` | INFO, DEBUG | The deletion of the sandbox of a creation given up; each request to the daemon, with its status and duration (`fastsandbox.native.docker_sandbox.transport`) |
 
 Configure them as any logger of the standard library:
 
@@ -26,9 +28,21 @@ logging.basicConfig(level=logging.INFO)
 
 The command line logs at WARNING, or INFO with `-v`, on standard error.
 
-The crates underneath log through the `tracing` library of Rust, which the
-native extension does not bridge: their messages, the reopening of a session
-for instance, do not reach Python.
+The crates underneath log through the `tracing` library of Rust. The native
+extension hands their events to `logging`, under `fastsandbox.native`, then
+the module of the event: `fastsandbox.native.docker_sandbox.transport` for the
+requests to the daemon. The fields of an event follow its message, as in
+`sandbox="job-1"`. To see the requests a program makes:
+
+```python
+logging.getLogger("fastsandbox.native").setLevel(logging.DEBUG)
+```
+
+The level of each of these loggers is read the first time it logs, then again
+at each [`connect()`][fastsandbox.connect]: configure logging before
+connecting. A record the crates log once the interpreter exits is dropped.
+The warning of an API version outside the range comes from the `fastsandbox`
+logger alone.
 
 ## Streams and reports
 

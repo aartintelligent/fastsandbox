@@ -58,6 +58,8 @@ async def connect(
         UnsupportedVersionError: When its API version is not supported and
             `version_policy` is `strict`.
     """
+    # The levels of the loggers of the crates are read again: those set since apply.
+    _native.reset_logging()
     native = await _native.connect(
         os.fspath(socket) if socket is not None else None,
         timeout,
