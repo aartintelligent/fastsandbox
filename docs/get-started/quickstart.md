@@ -50,17 +50,26 @@ You also need:
 
 ## 2. Install fastsandbox
 
+The `fastsandbox` command runs the task. Install it as a tool, so that the
+repository of the agent stays as it is:
+
 === "uv"
 
     ```sh
-    uv add fastsandbox
+    uv tool install fastsandbox
     ```
+
+    Or run it without installing anything, as `uvx fastsandbox ...` in place
+    of `fastsandbox ...` below.
 
 === "pip"
 
     ```sh
     pip install fastsandbox
     ```
+
+    In an environment of your own, active in the shell that runs the
+    commands below.
 
 Then check that the package reaches the daemon:
 
@@ -83,21 +92,25 @@ See [Troubleshooting](../guides/troubleshooting.md).
 
 Create `agent.py` at the root of the repository the agent should work on:
 
-```python title="agent.py" linenums="1" hl_lines="9 10 13-17 19"
+```python title="agent.py" linenums="1" hl_lines="10 11 14-18 19-20 22"
 --8<-- "docs_src/agents/explain_project.py"
 ```
 
-- **Line 9**: [`@app.agent("claude")`][fastsandbox.FastSandbox.agent] declares
+- **Line 10**: [`@app.agent("claude")`][fastsandbox.FastSandbox.agent] declares
   a task whose sandbox runs Claude Code, with a deadline of fifteen minutes.
-- **Line 10**: the `repo` input is the directory you pass on the command line.
+- **Line 11**: the `repo` input is the directory you pass on the command line.
   [`WorkspaceDir(clone=True)`][fastsandbox.WorkspaceDir] gives the sandbox a
   private Git clone of it: the agent may change and commit anything, your
   repository stays as it is. The directory must be a Git repository.
-- **Lines 13 to 17**: [`ctx.agent.prompt(...)`][fastsandbox.AgentRunner.prompt]
+- **Lines 14 to 18**: [`ctx.agent.prompt(...)`][fastsandbox.AgentRunner.prompt]
   runs the agent once on the prompt, unattended, and waits for it to end. The
   agent does not ask before it edits a file or runs a command: the sandbox
   and the clone are what contain it.
-- **Line 19**: the task reads the file the agent wrote, in the clone, and
+- **Lines 19 and 20**: an agent that fails, one that cannot sign in for
+  instance, writes nothing; the task raises
+  [`TaskError`][fastsandbox.exceptions.TaskError] with what the agent said,
+  rather than miss the file.
+- **Line 22**: the task reads the file the agent wrote, in the clone, and
   returns it.
 
 ## 4. Run it
@@ -114,8 +127,10 @@ fastsandbox run agent.py explain --repo .
 Sandboxes holds, once you have signed in with it under `sbx` (`sbx run claude`,
 then `/login`). Like a key, it stays with the proxy: the sandbox never holds it.
 
-A few minutes later, the explanation of your project is printed: twenty lines
-at most, worded differently at each run. Your repository is unchanged: the
+The explanation of your project is printed: twenty lines at most, worded
+differently at each run. Once the daemon holds the image of the `claude` kit,
+the run takes well under a minute on a small repository; the first run also
+waits for the image to be pulled. Your repository is unchanged: the
 agent worked on a clone inside the sandbox, and the clone and the file it
 wrote were removed with the sandbox when the run ended.
 

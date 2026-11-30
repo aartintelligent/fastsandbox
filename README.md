@@ -120,8 +120,8 @@ daemon running for your user: fastsandbox connects to its socket and does
 nothing without it. Then, with Python 3.12 or newer:
 
 ```sh
-uv add fastsandbox      # or: pip install fastsandbox
-fastsandbox info        # finds the daemon and checks its API version
+uv tool install fastsandbox   # the command; in a project: uv add fastsandbox
+fastsandbox info              # finds the daemon and checks its API version
 ```
 
 The [quickstart](https://aartintelligent.github.io/fastsandbox/get-started/first-steps/)
@@ -133,6 +133,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastsandbox import Context, FastSandbox, WorkspaceDir
+from fastsandbox.exceptions import TaskError
 
 app = FastSandbox("quickstart")
 
@@ -141,11 +142,13 @@ app = FastSandbox("quickstart")
 async def explain(ctx: Context, repo: Annotated[Path, WorkspaceDir(clone=True)]) -> str:
     """Has Claude Code explain a project, working on a private clone of it."""
     workdir = str(repo.resolve())
-    await ctx.agent.prompt(
+    run = await ctx.agent.prompt(
         "Explain what this project does and how its code is laid out, "
         "in twenty lines at most, and write the explanation to EXPLAINED.md.",
         working_dir=workdir,
     )
+    if not run.ok:
+        raise TaskError(f"Claude Code exited with {run.exit_code}: {run.stderr.strip()}")
     # The file is in the clone, inside the sandbox: the host is untouched.
     return await ctx.sandbox.read_text(f"{workdir}/EXPLAINED.md")
 ```
