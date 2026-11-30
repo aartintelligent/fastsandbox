@@ -4,7 +4,9 @@ One tutorial per file: each example shows one use of fastsandbox, from the
 connection to the cleanup, with every call to the library written in the
 file itself. The examples of the client follow those of
 [`docker-sandbox`](https://github.com/aartintelligent/docker-sandbox/tree/main/examples),
-under the same names, written against the Python API; the parts that are
+under the same names, written against the Python API, but for the agents:
+those of `docker-sandbox` open the session of the agent in the terminal, these
+give the agent a task without one, as a program does. The parts that are
 Python alone have their own: [`kit-cache`](#kits-and-sandbox-specs),
 [`blueprint-json`](#kits-and-sandbox-specs), `testing-*` for
 [the fake daemon](#testing-without-docker-sandboxes) and `app-*` for
@@ -12,7 +14,7 @@ Python alone have their own: [`kit-cache`](#kits-and-sandbox-specs),
 
 ```sh
 just example base
-just example agent-claude ~/my-project -- "explain this project"
+just example agent-claude
 # or
 uv run python examples/shell_exec.py
 ```
@@ -60,17 +62,15 @@ token of their server with `sbx secret set`. These also need the MCP SDK of
 the `examples` dependency group, which `uv run` installs, as do
 `agent-kit-forge`, `blueprint` and `app-agent`.
 
-**A terminal** is needed by [`shell-interactive`](shell_interactive.py) and
-the interactive agent examples, with their `-mcp` variants: they relay the
-local terminal to the session.
+**A terminal** is needed by [`shell-interactive`](shell_interactive.py)
+alone: it relays the local terminal to its session. The agent examples run
+without one.
 
 **A key.** The agent examples read the key of their agent from the
 environment and give it to the proxy of their sandbox alone
-([Coding agents](#coding-agents)). An interactive agent without a key uses the
-credential the daemon holds for its kit, or offers its own login inside the
-session. The [unattended agents](#unattended-agents), `blueprint` and
-`app-agent` run the agent for real, where nobody can log in: they need a key,
-or a credential the daemon holds for the kit. `agent-kit-args` and
+([Coding agents](#coding-agents)). They run the agent for real, where nobody
+can log in, as do `blueprint` and `app-agent`: they need a key, or a
+credential the daemon holds for the kit, a Claude subscription for instance. `agent-kit-args` and
 `agent-kit-forge` start no agent; `shell-secrets`, `blueprint-json` and
 `testing-fake-daemon` use dummy values only.
 
@@ -169,35 +169,44 @@ check again:
 
 ## Coding agents
 
-One example per agent `sbx` knows, and an `-mcp` variant that also gives the
-agent the MCP server of the examples. Each gets the kit of its agent,
-published as `docker.io/sbx/<agent>:latest`, from the kit cache of the client,
-forged without the `sbx` CLI; it runs the agent session in the local terminal,
-and deletes the sandbox when the session ends.
+Three examples per agent `sbx` knows, one task each, as a program gives it: one
+prompt, no terminal, and a check of what comes back that does not trust the
+agent. All three work on the same small project, a calculator in POSIX shell
+whose `sub` adds ([`common/task/`](common/task)).
 
-Like `sbx run AGENT [PATH] [-- AGENT_ARGS...]`, an example takes the directory
-the agent works on, mounted read-write at the same path, and arguments for the
-agent after `--`: options added to its default command, or a prompt in its
-place. Without a directory, nothing of the host is mounted: the agent works in
-the filesystem of the sandbox.
+| Example | What the agent does | What the program checks |
+|---|---|---|
+| `agent-<agent>` | Reviews `calc.sh`, and writes its findings to `review.json` | The findings, read back as Python data, point at the bug |
+| `agent-<agent>-mcp` | Reads issue #1 of a tracker served on the host over MCP, finds its cause in the code, and comments on the issue | The comment is in the tracker, written through its tool |
+| `agent-<agent>-automation` | Fixes the bug, in a project mounted from the host | The tests pass again ([Unattended agents](#unattended-agents)) |
 
 ```sh
 just example agent-claude
-just example agent-claude ~/my-project
-just example agent-claude ~/my-project -- "explain this project"
+just example agent-claude-mcp
+just example agent-claude-automation
 ```
+
+Each gets the kit of its agent, published as `docker.io/sbx/<agent>:latest`,
+from the kit cache of the client, forged without the `sbx` CLI, and runs the
+agent with `AgentRunner.prompt`: the command of the profile of the agent
+(`Agent.headless`), with the program and the run options its kit declares, in
+a working directory of the sandbox, with no terminal and its input closed, under
+a deadline. It returns the exit code and the output of the agent, which the
+example summarizes ([`common/summary.py`](common/summary.py)). The project is
+copied into the sandbox with `Sandbox.write_file`: nothing of the host is
+mounted, and the sandbox is deleted at the end, on an error or Ctrl-C too.
 
 | Agent | Examples | Credential read from the environment |
 |---|---|---|
-| Claude Code | [`agent-claude`](agent_claude.py), [`agent-claude-mcp`](agent_claude_mcp.py) | `ANTHROPIC_API_KEY` |
-| Codex | [`agent-codex`](agent_codex.py), [`agent-codex-mcp`](agent_codex_mcp.py) | `OPENAI_API_KEY` or `CODEX_API_KEY` |
-| OpenCode | [`agent-opencode`](agent_opencode.py), [`agent-opencode-mcp`](agent_opencode_mcp.py) | Any of the provider keys below |
-| GitHub Copilot | [`agent-copilot`](agent_copilot.py), [`agent-copilot-mcp`](agent_copilot_mcp.py) | `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` |
-| Cursor | [`agent-cursor`](agent_cursor.py), [`agent-cursor-mcp`](agent_cursor_mcp.py) | `CURSOR_API_KEY` |
-| Devin | [`agent-devin`](agent_devin.py), [`agent-devin-mcp`](agent_devin_mcp.py) | `DEVIN_API_KEY` |
-| Docker Agent | [`agent-docker-agent`](agent_docker_agent.py), [`agent-docker-agent-mcp`](agent_docker_agent_mcp.py) | Any of the provider keys below |
-| Droid | [`agent-droid`](agent_droid.py), [`agent-droid-mcp`](agent_droid_mcp.py) | `FACTORY_API_KEY` |
-| Kiro | [`agent-kiro`](agent_kiro.py), [`agent-kiro-mcp`](agent_kiro_mcp.py) | `KIRO_API_KEY`, given to the agent as is: `sbx` knows no service secret for Kiro |
+| Claude Code | [`agent-claude`](agent_claude.py), [`agent-claude-mcp`](agent_claude_mcp.py), [`agent-claude-automation`](agent_claude_automation.py) | `ANTHROPIC_API_KEY` |
+| Codex | [`agent-codex`](agent_codex.py), [`agent-codex-mcp`](agent_codex_mcp.py), [`agent-codex-automation`](agent_codex_automation.py) | `OPENAI_API_KEY` or `CODEX_API_KEY` |
+| OpenCode | [`agent-opencode`](agent_opencode.py), [`agent-opencode-mcp`](agent_opencode_mcp.py), [`agent-opencode-automation`](agent_opencode_automation.py) | Any of the provider keys below |
+| GitHub Copilot | [`agent-copilot`](agent_copilot.py), [`agent-copilot-mcp`](agent_copilot_mcp.py), [`agent-copilot-automation`](agent_copilot_automation.py) | `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` |
+| Cursor | [`agent-cursor`](agent_cursor.py), [`agent-cursor-mcp`](agent_cursor_mcp.py), [`agent-cursor-automation`](agent_cursor_automation.py) | `CURSOR_API_KEY` |
+| Devin | [`agent-devin`](agent_devin.py), [`agent-devin-mcp`](agent_devin_mcp.py), [`agent-devin-automation`](agent_devin_automation.py) | `DEVIN_API_KEY` |
+| Docker Agent | [`agent-docker-agent`](agent_docker_agent.py), [`agent-docker-agent-mcp`](agent_docker_agent_mcp.py), [`agent-docker-agent-automation`](agent_docker_agent_automation.py) | Any of the provider keys below |
+| Droid | [`agent-droid`](agent_droid.py), [`agent-droid-mcp`](agent_droid_mcp.py), [`agent-droid-automation`](agent_droid_automation.py) | `FACTORY_API_KEY` |
+| Kiro | [`agent-kiro`](agent_kiro.py), [`agent-kiro-mcp`](agent_kiro_mcp.py), [`agent-kiro-automation`](agent_kiro_automation.py) | `KIRO_API_KEY`, given to the agent as is: `sbx` knows no service secret for Kiro |
 
 Provider keys: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` (or
 `GOOGLE_API_KEY`), `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `MISTRAL_API_KEY`,
@@ -217,26 +226,18 @@ reads (`with_proxied_key` on the creation request). Once the sandbox runs,
 `Sandbox.push_proxied_keys` gives the proxy every key in one call, and the
 proxy writes each in place of its placeholder in the requests to its hosts.
 The agent never sees a key, nothing is stored, and the keys go with the
-sandbox. Kiro reads `KIRO_API_KEY`, which `sbx` knows no service for: the
-example gives it to the agent process as is (`Agent.KIRO.forwarded_env`), and
-its value is visible inside the sandbox.
+sandbox. Kiro reads `KIRO_API_KEY`, which `sbx` knows no service for:
+`AgentRunner` gives it to the agent process as is, with its run
+(`Agent.KIRO.forwarded_env`), and its value is visible inside the sandbox.
 
 Without a key, the agent uses the credential the daemon holds for its kit, a
 Claude subscription for instance, which the proxy injects into every sandbox
 of that kit, those of the examples included. Whether an API key stored with
 `sbx secret set <service>` reaches a sandbox created through the socket was
-not measured: export the key instead. The examples never read it, and cannot tell whether there
-is one. A credential the daemon withholds instead is printed at creation; a
-proxied key does not depend on it. Without any credential, the agent offers
-its own login inside the session: `/login` for Claude Code, the device flow
-for Kiro; Codex can also sign in on the host beforehand with
-`sbx secret set openai --oauth`.
-
-The agent session opens as `sbx run` opens it
-([`common/host.py`](common/host.py)): with the terminal type (`TERM`,
-`COLORTERM`) and the time zone (`TZ`) of the host, its desktop session as
-`SBX_HOST_*` variables, through which the sandbox reaches it, and its SSH
-agent, unless the `ssh.agentForwardingEnabled` setting is off.
+not measured: export the key instead. The examples never read it, and cannot
+tell whether there is one. A credential the daemon withholds instead is
+printed at creation; a proxied key does not depend on it. Without any
+credential, nobody can log in: the agent fails, and so does the example.
 
 ### Kit arguments
 
@@ -270,15 +271,22 @@ Claude Code, so that no credential is sent.
 
 ### The MCP variants
 
-The `-mcp` examples register their own script as a local MCP server
-(`sbx mcp add`, checked first against the MCP policy of the daemon with
-`client.mcp.check_registration`), load it into the gateway of the sandbox
-(`Sandbox.load_mcp_server`), call its `sum` tool from inside the sandbox with
-the client of the [MCP examples](#mcp), then start the agent session: ask the
-agent to call the `sum`, `echo` or `host_time` tool. When `sbx` starts the
-script as the server (`mcp-serve`), it serves MCP on standard input and output
-instead ([`common/mcp.py`](common/mcp.py)). The registration is removed when
-the example ends.
+The `-mcp` examples give the agent a service of the host: an issue tracker,
+served over MCP by the script of the example itself
+([`common/mcp.py`](common/mcp.py)), over issues kept in a file under
+`examples/target/tracker/`, which opens with issue #1, the bug of the project.
+The example registers the script as a local MCP server, started with
+`mcp-serve --tracker FILE` (`sbx mcp add`, checked first against the MCP policy
+of the daemon with `client.mcp.check_registration`), loads it into the gateway
+of the sandbox (`Sandbox.load_mcp_server`), and runs the agent on the issue: it
+reads it with `read_issue`, finds its cause in the code copied into the
+sandbox, and answers with `comment_issue`. The program then reads the tracker:
+the comment can only be there if the agent called the tool. When `sbx` starts
+the script as the server, it serves MCP on standard input and output instead.
+The registration is removed when the example ends. That the kit of an agent
+points it at the gateway was measured for `claude`, `copilot` and `opencode`;
+for the others, an agent that finds no tool of the tracker makes the example
+fail, saying so.
 
 ## Unattended agents
 
@@ -320,7 +328,7 @@ documentation of each agent, linked from each example. It is the command
 starts it with `Sandbox.attach` and relays its output as it comes: text as it
 is, JSON events one line each ([`common/summary.py`](common/summary.py)). A
 credential is required, since nobody can log in: the keys of the table above,
-given through the proxy as in the interactive examples, or the credential the
+given through the proxy as in the other agent examples, or the credential the
 daemon holds for the kit, a Claude subscription or a secret stored with
 `sbx secret set` for instance; without any, the example says so and the agent
 fails. Kiro has no service in `sbx`, so `KIRO_API_KEY` is passed to the agent
@@ -410,10 +418,9 @@ module path, and import it as `common`.
 | Module | Holds |
 |---|---|
 | [`terminal.py`](common/terminal.py) | The local terminal relayed to an interactive session: raw mode, window size, the end of input |
-| [`host.py`](common/host.py) | What `sbx run` passes from the host to an agent session: the SSH agent of the sandbox, the terminal, the time zone and the desktop session |
-| [`mcp.py`](common/mcp.py) | The MCP server of the examples, served on the host over HTTP, or on standard input and output when `sbx` starts the script; its registration with the `sbx` CLI; the MCP client the examples run inside a sandbox |
+| [`mcp.py`](common/mcp.py) | The MCP server of the examples, served on the host over HTTP, or on standard input and output when `sbx` starts the script, with the issue tracker of the `-mcp` examples; its registration with the `sbx` CLI; the MCP client the examples run inside a sandbox |
 | [`summary.py`](common/summary.py) | The JSON events an agent writes, turned into one readable line each |
-| [`project.py`](common/project.py) | The task of the unattended agents written on the host: a calculator whose test suite fails, and its pristine copy |
+| [`project.py`](common/project.py) | The project of the agent examples, a calculator whose test suite fails: its files, and, for the unattended agents, the project and its pristine copy written on the host |
 | [`programs/`](common/programs/__init__.py) | The scripts run inside sandboxes |
 | [`task/`](common/task) | The files of the task |
 

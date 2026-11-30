@@ -30,7 +30,7 @@ From a checkout of the repository:
 ```sh
 just example base
 just example shell-exec
-just example agent-claude ~/my-project -- "explain this project"
+just example agent-claude
 ```
 
 An example reads from top to bottom: its docstring says what it shows, what
@@ -94,16 +94,26 @@ describes each of them in full.
 
 ## Coding agents
 
-One example per agent `sbx` knows, in three variants: interactive, in the local
-terminal; `-mcp`, with an MCP server of the example loaded into its gateway;
-and `-automation`, unattended on a task whose tests fail, run with the command
-of [`Agent.headless`](../framework/agents.md#one-prompt-unattended) and
-checked afterwards. Each gives the key of its agent, read from the
-environment, to the proxy of its sandbox alone, as a
-[proxied key](../client/credentials.md#proxied-keys); Kiro, whose key `sbx`
-knows no service for, gets it as is.
+Three examples per agent `sbx` knows, each a task a program gives an agent,
+without a terminal, on one small project, a calculator whose `sub` adds:
 
-| Agent | Interactive | With MCP | Unattended |
+- **review**: the agent reviews the code and writes its findings to a file,
+  which the program reads back as Python data and checks;
+- **`-mcp`**: the agent triages an issue of a tracker served on the host over
+  MCP, loaded into the gateway of its sandbox: it reads the issue, finds its
+  cause in the code, and comments on the issue through the tool, where the
+  program reads the comment;
+- **`-automation`**: the agent fixes the bug in a project mounted from the host,
+  and the tests decide.
+
+Each runs its agent with
+[`AgentRunner.prompt`](../framework/agents.md#one-prompt-unattended), the
+command of [`Agent.headless`](../framework/agents.md#one-prompt-unattended),
+and gives the key of its agent, read from the environment, to the proxy of its
+sandbox alone, as a [proxied key](../client/credentials.md#proxied-keys);
+Kiro, whose key `sbx` knows no service for, gets it as is.
+
+| Agent | Review | Issue over MCP | Fix |
 |---|---|---|---|
 | Claude Code | [`agent-claude`][agent-claude] | [`agent-claude-mcp`][agent-claude-mcp] | [`agent-claude-automation`][agent-claude-automation] |
 | Codex | [`agent-codex`][agent-codex] | [`agent-codex-mcp`][agent-codex-mcp] | [`agent-codex-automation`][agent-codex-automation] |

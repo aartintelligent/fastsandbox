@@ -1,171 +1,156 @@
-"""Claude Code in a throw-away sandbox, with the MCP server of the examples.
+"""Claude Code triages an issue of a tracker on the host, through MCP, without a terminal.
 
-The example asks the MCP policy of the daemon whether it may register itself as
-a local MCP server, registers itself (`sbx mcp add`), loads the server into the
-gateway of the sandbox, and checks from inside the sandbox that the agent will
-reach it: it calls the `sum` tool through the gateway, as the agent will. It
-then starts the agent session: ask the agent to call the `sum`, `echo` or
-`host_time` tool. The sandbox, then the registration, are removed when the
-session ends. When `sbx` starts this script as the MCP server, it serves MCP on
-its standard input and output instead of running the example.
+An issue tracker runs on the host: the MCP server of the examples, this very
+script started by `sbx`, serves it with the tools `list_issues`, `read_issue`
+and `comment_issue`, over issues kept in a file. Issue #1 reports the bug of a
+small project: the `sub` of a calculator in POSIX shell adds. The example
+registers that server (`sbx mcp add`), copies the project into a throw-away
+sandbox, loads the server into the gateway of the sandbox, and runs Claude Code
+on one prompt in its non-interactive mode, as `claude -p` does: read issue #1,
+find its cause in the code, and comment on the issue. No terminal opens. The
+program then reads the tracker: the comment of the agent is there, written
+through the tool. The sandbox, then the registration, are removed at the end.
 
-It takes the arguments of `agent-claude`: the directory the agent works on,
-mounted read-write at the same path, and arguments for the agent after `--`.
+This is the shape of an agent wired to the services of a team: a tracker, a
+database, an internal API, served over MCP from the host, while the agent and
+the code it reads stay in the sandbox. The agent reaches the service through
+the tools it offers, and nothing else of the host. `agent-claude` has the agent
+review the same code into a file, and `agent-claude-automation` fix it.
 
-Credentials: an Anthropic key in `ANTHROPIC_API_KEY`: it reaches the agent as a
-placeholder the proxy of the sandbox replaces in the requests to the hosts of
-its service, and the agent never sees it. A secret stored with `sbx secret set`
-serves as well; without any, log in inside the session with `/login`.
+The command comes from the profile of the agent (`Agent.headless`), with the
+program and the run options its kit declares:
+
+    claude --dangerously-skip-permissions -p <prompt> --output-format stream-json --verbose
+
+The kit of `claude` points the agent at the gateway of its sandbox: the servers
+loaded into the gateway are its tools, with nothing to configure in the agent.
+
+Credentials, required since nobody can log in: `ANTHROPIC_API_KEY`, or the
+credential the daemon holds for the kit. The key reaches the agent through the
+proxy of the sandbox alone, as a placeholder. Without it, a Claude
+subscription signed in under `sbx` (`sbx run claude`, then `/login`), or a
+secret stored with `sbx secret set`, serves as well.
+
+It needs the `sbx` CLI on `PATH`, which keeps the registry of MCP servers. The
+tracker of a run stays on the host, under `examples/target/tracker/`.
 
 Run it with:
 
     just example agent-claude-mcp
-    just example agent-claude-mcp ~/my-project
-    just example agent-claude-mcp ~/my-project -- "explain this project"
 """
 
 from __future__ import annotations
 
-import argparse
 import os
+import shlex
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import fastsandbox
-from common import host, mcp, terminal
-from fastsandbox import Agent, ProxiedKey
+from common import mcp, project
+from common.summary import summarize
+from fastsandbox import Agent, AgentRunner, ProxiedKey
 from fastsandbox.exceptions import InvalidRequestError
 from fastsandbox.models import McpServerCheck
 
 if TYPE_CHECKING:
-    from fastsandbox import Client, KitPackage
+    from fastsandbox import AgentRun, Client, KitAgent, KitPackage
 
 AGENT = Agent.CLAUDE
 """The agent of the example: Claude Code, run by the published kit `claude`."""
 
-SERVER_COMMAND = [sys.executable, str(Path(__file__).resolve()), mcp.SERVE_ARG]
-"""The command `sbx` starts the MCP server of the example with: this very script, run by the
-Python that runs the example, with `mcp-serve`, the argument on which it serves the tools of the
-examples instead of running the example (`mcp.serve_if_requested`)."""
+SCRIPT = Path(__file__).resolve()
+"""This very script, which `sbx` starts as the MCP server of the example, with `mcp-serve`."""
 
+TRACKERS = SCRIPT.parent / "target" / "tracker"
+"""Where the tracker of each run is kept on the host, one file per run."""
 
-def parse_arguments() -> tuple[str | None, list[str]]:
-    """Reads `[PATH] [-- AGENT_ARGS...]` from the command line, as `sbx run claude` reads it.
+WORKDIR = "/tmp/calc"
+"""Where the project is copied in the sandbox, and where the agent works."""
 
-    `--help` prints the docstring of this script. Exits with an error message when the
-    workspace is not a directory, or when more than one path comes before `--`.
+PROMPT = (
+    "Read issue 1 of the issue tracker with your tools. Find its cause in calc.sh, without "
+    "changing any file. Then comment on issue 1 with the cause and the fix, in two sentences."
+)
+"""The task of the agent: an issue to triage, read and answered through the tools of the tracker."""
 
-    Returns:
-        The workspace, the real path of the host directory the agent works on, or `None` when
-        none is given; and the arguments of the agent, read after `--`.
-    """
-    words = sys.argv[1:]
-    # Everything after the first `--` belongs to the agent, its options included, so it never
-    # reaches the parser.
-    if "--" in words:
-        split = words.index("--")
-        words, agent_args = words[:split], words[split + 1 :]
-    else:
-        agent_args = []
-    parser = argparse.ArgumentParser(
-        prog="just example agent-claude-mcp",
-        usage="%(prog)s [-h] [PATH] [-- AGENT_ARGS...]",
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.add_argument(
-        "path",
-        nargs="?",
-        metavar="PATH",
-        help="the directory the agent works on, mounted read-write at the same path",
-    )
-    path: str | None = parser.parse_args(words).path
-    if path is None:
-        return None, agent_args
-    # The daemon mounts the directory at its own path inside the sandbox: give it the real
-    # path, `~` expanded and symbolic links resolved, as `sbx run` does.
-    workspace = Path(path).expanduser().resolve()
-    if not workspace.is_dir():
-        parser.error(f"workspace {path}: no such directory")
-    return str(workspace), agent_args
+AGENT_DEADLINE = 300.0
+"""How long the agent may take, in seconds."""
 
 
 async def main() -> None:
-    """Runs Claude Code with the MCP server of the examples until its session ends."""
-    # 1. Read the command line, as `sbx run claude [PATH] [-- AGENT_ARGS...]` reads it.
-    # Without a workspace, nothing of the host is mounted: the agent works in the filesystem
-    # of the sandbox, which goes away with it.
-    workspace, agent_args = parse_arguments()
-
-    # 2. Connect to the daemon of the current user.
+    """Has Claude Code triage issue #1 of the tracker of the host, and reads its comment."""
+    # 1. Connect to the daemon of the current user.
     # `connect` finds the socket of `sandboxd` and checks the API version it speaks: a daemon
-    # the library was not audited on is refused here, before anything is created. The example
-    # prints on standard error: standard output belongs to the agent once its session starts.
+    # the library was not audited on is refused here, before anything is created.
     client = await fastsandbox.connect()
     print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
 
-    # 3. Get the kit of the agent, `claude`, published as `docker.io/sbx/claude:latest`.
-    # The kit cache of the client forges its package without the `sbx` CLI on first use: the daemon
-    # pulls the image of the kit once, then forging takes a few seconds. The package holds the kit
-    # as the CLI resolves it, so the daemon treats the credential the kit declares as it does for a
-    # sandbox `sbx create claude` makes. `package.kit_refs` names the kits of the package, base kit
-    # first: the published one, by its reference.
+    # 2. Get the kit of the agent, `claude`, published as `docker.io/sbx/claude:latest`.
+    # The kit cache of the client forges its package without the `sbx` CLI on first use.
+    # `KitPackage.agent` is the agent the kit declares: its program and its run options.
     package = await client.package(AGENT.value)
+    kit_agent = package.agent
+    if kit_agent is None:
+        raise SystemExit(f"error: the {AGENT.value} kit declares no agent program")
     print(f"the {AGENT.value} kit of {package.kit_refs[0]} is ready", file=sys.stderr)
 
-    # 4. Ask the MCP policy of the daemon whether the MCP server of the example may be registered.
-    # The server is this very script: `sbx` will start it on the host with `SERVER_COMMAND`, for
-    # each sandbox that loads it. Its name is unique to the run, as the name of the sandbox is.
-    # The daemon answers whether its MCP policy allows that server, as `sbx mcp add` asks before
-    # it registers one: a refused server ends the run here, before anything is registered or
-    # created.
+    # 3. Open the tracker of the run, holding issue #1, and describe its server.
+    # The server is this very script: `sbx` starts it on the host, for each sandbox that loads
+    # it, with `mcp-serve --tracker FILE`, and it serves the issues kept in that file. Its name
+    # is unique to the run, as the name of the sandbox is.
     name = fastsandbox.unique_name(f"example-{AGENT.value}")
-    server = f"{name}-tools"
-    check = await client.mcp.check_registration(McpServerCheck.local(server, SERVER_COMMAND))
+    server = f"{name}-tracker"
+    tracker = open_tracker(name)
+    command = [sys.executable, str(SCRIPT), mcp.SERVE_ARG, mcp.TRACKER_ARG, str(tracker)]
+
+    # 4. Ask the MCP policy of the daemon whether the server may be registered.
+    # The daemon answers as `sbx mcp add` asks before it registers a server: a refused server
+    # ends the run here, before anything is registered or created.
+    check = await client.mcp.check_registration(McpServerCheck.local(server, command))
     if not check.allowed:
         raise SystemExit(f"error: the MCP policy of the daemon refuses the server {server}")
-    print(f"the MCP policy of the daemon allows the server {server}", file=sys.stderr)
 
-    # 5. Register the server on the host, then run the sandbox of the agent with it.
+    # 5. Register the server on the host, then run the agent in a sandbox that loads it.
     # The registry of MCP servers is a file of the `sbx` CLI, not of the daemon: `mcp.registered`
-    # registers `SERVER_COMMAND` with `sbx mcp add`, and removes it with `sbx mcp rm` when the
-    # block ends, after the sandbox is deleted, whatever happens, Ctrl-C included; it would stay
-    # in the registry otherwise. Should the removal fail after a failed run, Python reports both
-    # errors, the one of the run first.
-    async with mcp.registered(server, SERVER_COMMAND):
-        await run_sandbox(client, package, name, server, workspace, agent_args)
+    # registers the command with `sbx mcp add`, and removes it with `sbx mcp rm` when the block
+    # ends, after the sandbox is deleted, whatever happens, Ctrl-C included.
+    async with mcp.registered(server, command):
+        run = await run_agent(client, package, kit_agent, name, server)
+    for line in run.stdout.splitlines():
+        if (summary := summarize(line.encode())) is not None:
+            print(summary, end="", file=sys.stderr, flush=True)
+    if not run.ok:
+        raise SystemExit(f"error: the agent exited with code {run.exit_code}")
+
+    # 12. Read the tracker: the comment of the agent is the result.
+    # The program decides, not the agent: the comment can only be in the tracker if the agent
+    # called `comment_issue`, a tool of the host, from its sandbox.
+    [issue] = [issue for issue in mcp.read_tracker(tracker) if issue["id"] == 1]
+    if not issue["comments"]:
+        raise SystemExit("error: issue #1 got no comment: the agent did not use the tracker")
+    for comment in issue["comments"]:
+        print(f"#1 {issue['title']}: {comment}")
+    print("the agent triaged issue #1 through the tracker of the host", file=sys.stderr)
 
 
-async def run_sandbox(
-    client: Client,
-    package: KitPackage,
-    name: str,
-    server: str,
-    workspace: str | None,
-    agent_args: list[str],
-) -> None:
-    """Runs the sandbox of the agent, with the MCP server `server` in its gateway, then deletes it.
+async def run_agent(
+    client: Client, package: KitPackage, kit_agent: KitAgent, name: str, server: str
+) -> AgentRun:
+    """Runs the agent on the prompt in a sandbox whose gateway serves `server`, then deletes it.
 
-    Steps 6 to 14 of the example: the keys of the agent, the sandbox, the gateway checked from
-    inside, and the session of the agent in the local terminal, until the agent exits.
+    Steps 6 to 11 of the example.
 
-    Args:
-        client: The client of the daemon.
-        package: The package of the kit of the agent.
-        name: The name of the sandbox.
-        server: The name of the MCP server registered at step 5.
-        workspace: The real path of the host directory the agent works on, or `None`.
-        agent_args: The arguments of the agent, read after `--`.
+    Returns:
+        What the agent did: its exit code and its output.
     """
     # 6. Read the keys of the agent from the environment, as proxied keys.
-    # `Agent.CLAUDE.keys` is the profile of the agent, as `docker-sandbox-kit` writes it: the
-    # services whose key it takes, and the variables it reads each one from, the first one
-    # preferred. For Claude Code, one key: the `anthropic` service, in `ANTHROPIC_API_KEY`.
-    # `ProxiedKey.for_service` makes it a key for the hosts the kits of the package inject that
-    # service into, `api.anthropic.com` among them; it raises `InvalidRequestError` when no kit
-    # declares the service, and the key is then left out: it would have nowhere to go. The value
-    # stays in the native extension, and only travels over the socket, to the daemon.
+    # `Agent.CLAUDE.keys` is the profile of the agent: the services whose key it takes,
+    # and the variables it reads each one from, the first one preferred.
+    # `ProxiedKey.for_service` makes a key for the hosts the kits of the package inject its
+    # service into; it raises
+    # `InvalidRequestError` when no kit declares the service, and the key is then left out.
     keys: list[ProxiedKey] = []
     for agent_key in AGENT.keys:
         env = next((env for env in agent_key.env if os.environ.get(env)), None)
@@ -176,122 +161,62 @@ async def run_sandbox(
         except InvalidRequestError as error:
             print(f"{env} is left out: {error}", file=sys.stderr)
 
-    # 7. Write the creation request of the sandbox.
-    # The package gives the request of its kit. Each key sets its placeholder, `sbx-cs-…`, in
-    # the variable the agent reads (`with_proxied_key`): the sandbox never holds the key. As
-    # `sbx run` does, the SSH agent of the host is forwarded to the sandbox, unless the
-    # `ssh.agentForwardingEnabled` setting of the daemon turns it off: `host.ssh_agent_socket`
-    # reads the settings as the CLI does. The workspace is mounted read-write at its own path:
-    # the agent changes the files of the host, and nothing has to be copied back.
-    request = package.request(name).model_copy(
-        update={"ssh_agent_socket_path": await host.ssh_agent_socket(client)}
-    )
+    # 7. Create the sandbox, its keys as placeholders, and keep it running.
+    # Each key sets its placeholder in the variable the agent reads: the sandbox never holds the
+    # key. Used as `async with`, the creation deletes the sandbox when the block ends, whatever
+    # happens: the gateway of the sandbox goes with it, before step 5 removes the registration.
+    request = package.request(name)
     for key in keys:
         request = request.with_proxied_key(key)
-    if workspace is not None:
-        request = request.with_workspace(workspace)
-        print(
-            f"workspace {workspace}: mounted read-write, the agent changes its files",
-            file=sys.stderr,
-        )
-
-    # 8. Describe the agent session, as `sbx run` opens it.
-    # `sandboxd` starts the agent with the environment of the session request only, and the
-    # CLI fills it from the host. `host.agent_session` adds what `sbx run` passes: the terminal
-    # type (`TERM`, `COLORTERM`), so that the agent draws its interface with the right
-    # capabilities and colors; the time zone (`TZ`), UTC otherwise; the desktop session of the
-    # host as `SBX_HOST_*` variables, through which the agent opens a URL in the browser of the
-    # host; and the SSH agent socket. The session gets a terminal of the size of the local
-    # window, and the arguments read after `--`.
-    session = await host.agent_session(client, terminal.size(), agent_args)
-
-    # 9. Create the sandbox, and keep it running.
-    # Used as `async with`, the creation deletes the sandbox when the block ends, whatever
-    # happens, Ctrl-C included: the keys the proxy holds and the gateway of the sandbox go with
-    # it, before step 5 removes the registration. A sandbox only stays running while a session
-    # holds it: the daemon stops it about 30 seconds after the last one closes, and `running()`
-    # holds one for as long as the agent runs.
     print(f"creating sandbox {name}", file=sys.stderr)
     creation = client.create(kit=package, request=request)
     async with creation as sandbox, sandbox.running():
-        # 10. Say which credentials the daemon withholds from the sandbox.
-        # The kit declares the credential of its agent, `anthropic`, and the daemon gives the
-        # sandbox the value it holds for that service (a key or a Claude subscription stored with
-        # `sbx secret set`) only when it authorizes it. `created.withheld` names those it does not
-        # authorize: the proxy injects nothing for them. A proxied key does not depend on that
-        # authorization.
+        # 8. Say which credentials the daemon withholds, and give the keys to the proxy.
         if creation.created and creation.created.withheld:
-            print(
-                "the daemon withholds the credentials the kit declares: "
-                f"{', '.join(creation.created.withheld)}",
-                file=sys.stderr,
-            )
-
-        # 11. Give the keys to the proxy of the sandbox.
-        # The proxy takes the keys once the sandbox runs; the sandbox already holds their
-        # placeholders, from its creation. One call carries every key, since they replace the custom
-        # secrets of the sandbox. From now on, the proxy writes each key in place of its placeholder
-        # in the requests to its hosts, and nowhere else; nothing is stored, and the keys go with
-        # the sandbox. Without a key, Claude Code uses the credential the daemon holds for its kit,
-        # unless the daemon withholds it; then log in inside the session with `/login`.
+            withheld = ", ".join(creation.created.withheld)
+            print(f"the daemon withholds the credentials of the kit: {withheld}", file=sys.stderr)
         if keys:
             await sandbox.push_proxied_keys(*keys)
-            given = "; ".join(f"{key.env} for {', '.join(key.hosts)}" for key in keys)
-            print(f"keys given to the proxy of the sandbox: {given}", file=sys.stderr)
+            print(f"keys given to the proxy: {', '.join(key.env for key in keys)}", file=sys.stderr)
         else:
-            print(
-                "no key in the environment: the agent uses the credential the daemon holds for "
-                "its kit, or offers its own login",
-                file=sys.stderr,
-            )
+            print("no key: the agent uses the credential the daemon holds", file=sys.stderr)
 
-        # 12. Load the MCP server into the gateway of the sandbox.
-        # The gateway of the sandbox starts the registered server on the host, with
-        # `SERVER_COMMAND`, and relays its tools to the agent. Loading the server is all the program
-        # does: it changes nothing in the configuration of the agent.
+        # 9. Copy the project into the sandbox: the code the issue is about.
+        await sandbox.exec(["mkdir", "-p", WORKDIR], check=True)
+        for file_name, text in project.task_files().items():
+            await sandbox.write_file(f"{WORKDIR}/{file_name}", text)
+
+        # 10. Load the tracker into the gateway of the sandbox.
+        # The gateway starts the registered server on the host, with its command, and relays its
+        # tools to the agent. Loading the server is all the program does: the agent finds the
+        # tools of the tracker among its own.
         await sandbox.load_mcp_server(server)
-        print(f"MCP server {server} loaded into the gateway of the sandbox", file=sys.stderr)
+        print(f"tracker {server} loaded into the gateway of the sandbox", file=sys.stderr)
 
-        # 13. Call the `sum` tool through the gateway, from inside the sandbox, as the agent will.
-        # The gateway answers inside the sandbox only: its port on the host refuses the requests
-        # that do not come through the proxy of the sandbox. `mcp.SandboxClient.install` copies the
-        # MCP client of the examples, the client of the official MCP Python SDK, into the
-        # sandbox, where `uv run` runs it, installing the SDK on first use: it talks to the
-        # gateway from there, as the agent does. The gateway names
-        # the tools of a server after it: the listing gives the name of `sum` as the agent sees it.
-        gateway = await sandbox.mcp_gateway()
-        if not gateway.url:
-            raise SystemExit("error: the gateway of the sandbox has no URL")
-        mcp_client = await mcp.SandboxClient.install(sandbox)
-        listing = await mcp_client.list_tools(gateway.url)
-        sum_tool = listing.tool("sum")
-        if sum_tool is None:
-            raise SystemExit("error: the gateway lists no sum tool")
-        answer = await mcp_client.call(gateway.url, sum_tool, {"a": 2, "b": 3})
-        if answer != "5":
-            raise SystemExit(f"error: the gateway answered sum(2, 3) = {answer}")
-        print(
-            "checked from inside the sandbox: the gateway answers sum(2, 3) = 5, ask the agent to "
-            "call its `sum` tool",
-            file=sys.stderr,
-        )
-
-        # 14. Start the agent, and relay the local terminal to it until it exits.
-        # `terminal.relay` switches the terminal to raw mode, so that every key, Ctrl-C
-        # included, reaches the agent, and follows the size of the window; it returns the exit
-        # code of the agent once its output ends.
-        code = await terminal.relay(await sandbox.agent_session(session))
-        print(f"the agent exited with code {code}", file=sys.stderr)
+        # 11. Run the agent on the issue, without a terminal, and wait for it.
+        # `AgentRunner.prompt` runs the command of the profile of the agent (`Agent.headless`) in
+        # `working_dir`, with no terminal and its input closed, and returns its exit code and its
+        # output once it exits. The deadline bounds the wait.
+        runner = AgentRunner(sandbox, AGENT, kit_agent)
+        print(f"running {shlex.join(runner.command(PROMPT))}", file=sys.stderr)
+        run = await runner.prompt(PROMPT, working_dir=WORKDIR, timeout=AGENT_DEADLINE)
     print(f"sandbox {name} deleted", file=sys.stderr)
+    return run
+
+
+def open_tracker(name: str) -> Path:
+    """The file of the tracker of the run `name`, written now with issue #1 alone."""
+    tracker = TRACKERS / f"{name}.json"
+    mcp.seed_tracker(tracker)
+    return tracker
 
 
 if __name__ == "__main__":
     # `sbx` starts this script as the MCP server of the examples, with `mcp-serve`: it then
-    # serves the `sum`, `echo` and `host_time` tools on its standard input and output, which
-    # carry the MCP session, and does nothing else. The server runs an event loop of its own,
-    # so this comes before `fastsandbox.run`, and nothing else may write to standard output.
+    # serves its tools on its standard input and output, which carry the MCP session, and does
+    # nothing else. The server runs an event loop of its own, so this comes before
+    # `fastsandbox.run`, and nothing else may write to standard output.
     if not mcp.serve_if_requested():
         # `fastsandbox.run` runs `main` on an event loop of its own; Ctrl-C cancels it, and the
-        # `async with` blocks above delete the sandbox, then remove the registration, on the way
-        # out.
+        # `async with` blocks above delete the sandbox, then remove the registration.
         fastsandbox.run(main())

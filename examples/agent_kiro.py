@@ -1,192 +1,161 @@
-"""Kiro in a throw-away sandbox, through the socket alone.
+"""Kiro reviews code for a Python program, without a terminal: findings it can act on.
 
-The kit of the agent is forged without the `sbx` CLI, a sandbox is created
-from it, and the terminal is plugged into the agent session, opened as `sbx run`
-opens it, with the key of the agent when the environment holds one. The sandbox
-is deleted when the session ends.
+The example copies a small project into a throw-away sandbox, a calculator in
+POSIX shell whose `sub` operation adds, and runs Kiro on one prompt in
+its non-interactive mode, as `kiro chat --no-interactive` does: review `calc.sh`, and write the
+findings to `review.json`. No terminal opens. The program reads that file back
+as Python data, prints each finding, and checks that the bug was found. The
+sandbox is deleted at the end.
 
-This is what `sbx run kiro` does, written with the library: a program that opens
-agents for its users (an IDE, a web terminal, a tool of a team) does the same,
-without the `sbx` CLI.
+This is the review step of a pipeline: a pull request, a nightly job or a
+commit hook hands code to an agent, and the program decides on what comes back,
+a list it can post, count or gate on, rather than prose for a person to read.
+The agent works on a copy, in a sandbox of its own: whatever it runs there, the
+host is untouched. `agent-kiro-mcp` has the agent use a tool of the host, an
+issue tracker; `agent-kiro-automation` has it fix the bug, checked by the
+tests.
 
-Like `sbx run kiro [PATH] [-- AGENT_ARGS...]`, the example takes the directory
-the agent works on, mounted read-write at the same path, and arguments for the
-agent after `--`: options added to its default command, or a prompt in its
-place. Without a directory, nothing of the host is mounted: the agent works in
-the filesystem of the sandbox.
+The command comes from the profile of the agent (`Agent.headless`), with the
+program and the run options its kit declares:
 
-Credentials: none that `sbx` can inject for Kiro, which it knows no service
-for: no proxy can hold its key. Sign in with the device flow the agent offers on
-its first run, or set `KIRO_API_KEY`, given to the session of the agent as it
-is: unlike a key the proxy holds, its value is then visible inside the sandbox.
+    kiro chat --trust-all-tools --no-interactive <prompt>
+
+Credentials, required since nobody can log in: `KIRO_API_KEY` (paid plans),
+given to the agent process as is: `sbx` knows no service secret for Kiro, so
+the key is visible inside the sandbox.
+
+It needs no `sbx` CLI: the kit is forged through the socket.
 
 Run it with:
 
     just example agent-kiro
-    just example agent-kiro ~/my-project
-    just example agent-kiro ~/my-project -- "explain this project"
 """
 
 from __future__ import annotations
 
-import argparse
+import json
 import os
+import shlex
 import sys
-from pathlib import Path
 
 import fastsandbox
-from common import host, terminal
-from fastsandbox import Agent
+from common import project
+from common.summary import summarize
+from fastsandbox import Agent, AgentRunner
 
 AGENT = Agent.KIRO
 """The agent of the example: Kiro, run by the published kit `kiro`."""
 
+WORKDIR = "/tmp/calc"
+"""Where the project is copied in the sandbox, and where the agent works."""
 
-def parse_arguments() -> tuple[str | None, list[str]]:
-    """Reads `[PATH] [-- AGENT_ARGS...]` from the command line, as `sbx run kiro` reads it.
+PROMPT = (
+    "Review calc.sh for bugs. Write your findings to review.json as a JSON array of objects "
+    'with two keys: "line", the line number, and "problem", one sentence. Write nothing else '
+    "to that file, and change no other file."
+)
+"""The task of the agent: a review whose findings come back as data."""
 
-    `--help` prints the docstring of this script. Exits with an error message when the
-    workspace is not a directory, or when more than one path comes before `--`.
+BUG_LINE = 8
+"""The line of `calc.sh` whose `sub` adds: the finding the review must hold."""
 
-    Returns:
-        The workspace, the real path of the host directory the agent works on, or `None` when
-        none is given; and the arguments of the agent, read after `--`.
-    """
-    words = sys.argv[1:]
-    # Everything after the first `--` belongs to the agent, its options included, so it never
-    # reaches the parser.
-    if "--" in words:
-        split = words.index("--")
-        words, agent_args = words[:split], words[split + 1 :]
-    else:
-        agent_args = []
-    parser = argparse.ArgumentParser(
-        prog="just example agent-kiro",
-        usage="%(prog)s [-h] [PATH] [-- AGENT_ARGS...]",
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.add_argument(
-        "path",
-        nargs="?",
-        metavar="PATH",
-        help="the directory the agent works on, mounted read-write at the same path",
-    )
-    path: str | None = parser.parse_args(words).path
-    if path is None:
-        return None, agent_args
-    # The daemon mounts the directory at its own path inside the sandbox: give it the real
-    # path, `~` expanded and symbolic links resolved, as `sbx run` does.
-    workspace = Path(path).expanduser().resolve()
-    if not workspace.is_dir():
-        parser.error(f"workspace {path}: no such directory")
-    return str(workspace), agent_args
+AGENT_DEADLINE = 300.0
+"""How long the agent may take, in seconds."""
 
 
 async def main() -> None:
-    """Runs Kiro in a throw-away sandbox until its session ends."""
-    # 1. Read the command line, as `sbx run kiro [PATH] [-- AGENT_ARGS...]` reads it.
-    # Without a workspace, nothing of the host is mounted: the agent works in the filesystem
-    # of the sandbox, which goes away with it.
-    workspace, agent_args = parse_arguments()
-
-    # 2. Connect to the daemon of the current user.
+    """Has Kiro review the task project in a sandbox, and reads its findings back."""
+    # 1. Connect to the daemon of the current user.
     # `connect` finds the socket of `sandboxd` and checks the API version it speaks: a daemon
-    # the library was not audited on is refused here, before anything is created. The example
-    # prints on standard error: standard output belongs to the agent once its session starts.
+    # the library was not audited on is refused here, before anything is created.
     client = await fastsandbox.connect()
     print(f"sandboxd {client.health.version} (API {client.health.api_version})", file=sys.stderr)
 
-    # 3. Get the kit of the agent, `kiro`, published as `docker.io/sbx/kiro:latest`.
+    # 2. Get the kit of the agent, `kiro`, published as `docker.io/sbx/kiro:latest`.
     # The kit cache of the client forges its package without the `sbx` CLI on first use: the
-    # daemon pulls the image of the kit once, then forging takes a few seconds. The package
-    # holds the kit as the CLI resolves it, so the daemon treats the sandbox as one
-    # `sbx create kiro` makes. `package.kit_refs` names the kits of the package, base kit
-    # first: the published one, by its reference.
+    # daemon pulls the image of the kit once, then forging takes a few seconds. The package holds
+    # the kit as the CLI resolves it, so the daemon treats the credential the kit declares as it
+    # does for a sandbox `sbx create` makes. `KitPackage.agent` is the agent the kit declares: its
+    # program and the options it runs with.
     package = await client.package(AGENT.value)
+    kit_agent = package.agent
+    if kit_agent is None:
+        raise SystemExit(f"error: the {AGENT.value} kit declares no agent program")
     print(f"the {AGENT.value} kit of {package.kit_refs[0]} is ready", file=sys.stderr)
 
-    # 4. Read the key of the agent from the environment.
-    # `Agent.KIRO.keys`, the services whose key the agent takes, is empty: `sbx` knows no
-    # service for the key of Kiro, so no kit declares the hosts a `ProxiedKey` would be written
-    # for, and no proxy can hold it. The profile names instead the variables that go into the
-    # sandbox as they are, `Agent.KIRO.forwarded_env`: `KIRO_API_KEY`. Those the environment
-    # holds are kept here for the session of the agent (step 6).
-    forwarded = {env: value for env in AGENT.forwarded_env if (value := os.environ.get(env))}
+    # 3. Check that the key of the agent is in the environment.
+    # Kiro reads its key in clear: `sbx` knows no service for it, so no proxy can hold it in its
+    # place. `AgentRunner` gives the agent the variables of `Agent.KIRO.forwarded_env` found in
+    # the environment of this program, `KIRO_API_KEY`, for its run alone: the key is visible
+    # inside the sandbox while the agent runs.
+    if not any(os.environ.get(env) for env in AGENT.forwarded_env):
+        raise SystemExit(f"error: Kiro needs its key in {', '.join(AGENT.forwarded_env)}")
 
-    # 5. Write the creation request of the sandbox.
-    # The package gives the request of its kit. The key is no part of it: it goes into the
-    # session of the agent, at step 6. As `sbx run` does, the SSH agent of the host is forwarded
-    # to the sandbox, unless the `ssh.agentForwardingEnabled` setting of the daemon turns it
-    # off: `host.ssh_agent_socket` reads the settings as the CLI does. The workspace is mounted
-    # read-write at its own path: the agent changes the files of the host, and nothing has to be
-    # copied back.
+    # 4. Write the creation request of the sandbox.
+    # The package gives the request of its kit. Nothing of the host is mounted: the project is
+    # copied in, and the review comes back as a file.
     name = fastsandbox.unique_name(f"example-{AGENT.value}")
-    request = package.request(name).model_copy(
-        update={"ssh_agent_socket_path": await host.ssh_agent_socket(client)}
-    )
-    if workspace is not None:
-        request = request.with_workspace(workspace)
-        print(
-            f"workspace {workspace}: mounted read-write, the agent changes its files",
-            file=sys.stderr,
-        )
+    request = package.request(name)
 
-    # 6. Describe the agent session, as `sbx run` opens it, with the key of the agent.
-    # `sandboxd` starts the agent with the environment of the session request only, and the
-    # CLI fills it from the host. `host.agent_session` adds what `sbx run` passes: the terminal
-    # type (`TERM`, `COLORTERM`), so that the agent draws its interface with the right
-    # capabilities and colors; the time zone (`TZ`), UTC otherwise; the desktop session of the
-    # host as `SBX_HOST_*` variables, through which the agent opens a URL in the browser of the
-    # host; and the SSH agent socket. The session gets a terminal of the size of the local
-    # window, and the arguments read after `--`. The key read at step 4 joins its environment
-    # in clear: unlike a key the proxy holds, the agent and every command it runs can read its
-    # value inside the sandbox.
-    session = await host.agent_session(client, terminal.size(), agent_args)
-    session = session.model_copy(update={"env": {**session.env, **forwarded}})
-
-    # 7. Create the sandbox, and keep it running while the session lasts.
+    # 5. Create the sandbox, and keep it running while the agent works.
     # Used as `async with`, the creation deletes the sandbox on the way out, whatever happens,
     # Ctrl-C included. The daemon stops a sandbox about 30 seconds after its last session
-    # closes: `running()` holds one for the block, as long as the agent runs.
+    # closes: `running()` holds one for the block.
     print(f"creating sandbox {name}", file=sys.stderr)
     creation = client.create(kit=package, request=request)
     async with creation as sandbox, sandbox.running():
-        # 8. Say which credentials the daemon withholds from the sandbox.
-        # A kit declares the credentials of its agent by service, and the daemon gives the sandbox
-        # the value it holds for each only when it authorizes it. `created.withheld` names those
-        # it does not authorize: the proxy injects nothing for them, and the agent asks for a
-        # login. `sbx` knows no service for Kiro: its own key is never among them.
+        # 6. Say which credentials the daemon withholds, and say how the key reaches the agent.
+        # The daemon gives the sandbox the credential it holds for a service of the kit only
+        # when it authorizes it: `created.withheld` names those it does not.
         if creation.created and creation.created.withheld:
-            print(
-                "the daemon withholds the credentials the kit declares: "
-                f"{', '.join(creation.created.withheld)}",
-                file=sys.stderr,
-            )
+            withheld = ", ".join(creation.created.withheld)
+            print(f"the daemon withholds the credentials of the kit: {withheld}", file=sys.stderr)
+        print("KIRO_API_KEY goes to the agent with its run, in clear", file=sys.stderr)
 
-        # 9. Say how the agent signs in.
-        # With the key of step 4, Kiro uses it; without it, the agent offers its device flow
-        # inside the session. There is no key to give to the proxy of the sandbox.
-        if forwarded:
-            print(
-                f"{', '.join(forwarded)} given to the session of the agent as it is, visible "
-                "inside the sandbox",
-                file=sys.stderr,
-            )
-        else:
-            print(
-                f"no {', '.join(AGENT.forwarded_env)} in the environment: sign in with the device "
-                "flow the agent offers",
-                file=sys.stderr,
-            )
+        # 7. Copy the project into the sandbox.
+        # The directory is made by the user of the kit, who runs the agent, so that the agent
+        # can write its review there; `write_file` then copies each file of the project.
+        await sandbox.exec(["mkdir", "-p", WORKDIR], check=True)
+        for file_name, text in project.task_files().items():
+            await sandbox.write_file(f"{WORKDIR}/{file_name}", text)
+        print(f"project copied to {WORKDIR}", file=sys.stderr)
 
-        # 10. Start the agent, and relay the local terminal to it until it exits.
-        # `terminal.relay` switches the terminal to raw mode, so that every key, Ctrl-C
-        # included, reaches the agent, and follows the size of the window; it returns the exit
-        # code of the agent once its output ends.
-        code = await terminal.relay(await sandbox.agent_session(session))
-        print(f"the agent exited with code {code}", file=sys.stderr)
+        # 8. Run the agent on the review, without a terminal, and wait for it.
+        # `AgentRunner` runs an agent in a sandbox: `command` is the command of its profile
+        # (`Agent.headless`) with the program and the run options of its kit, and `prompt` runs
+        # it in `working_dir` with no terminal, its input closed, and returns its exit code and
+        # its output once it exits. The deadline bounds the wait: an agent that cannot log in, or
+        # that loops, makes the example fail, and leaving the block removes the sandbox. An
+        # application of tasks gets the same runner as `ctx.agent`.
+        runner = AgentRunner(sandbox, AGENT, kit_agent)
+        print(f"running {shlex.join(runner.command(PROMPT))}", file=sys.stderr)
+        run = await runner.prompt(PROMPT, working_dir=WORKDIR, timeout=AGENT_DEADLINE)
+        for line in run.stdout.splitlines():
+            if (summary := summarize(line.encode())) is not None:
+                print(summary, end="", file=sys.stderr, flush=True)
+        if not run.ok:
+            raise SystemExit(f"error: the agent exited with code {run.exit_code}")
+
+        # 9. Read the review back, as data.
+        # The findings are a file the agent wrote, not its prose: the program reads it from the
+        # sandbox before the sandbox goes, and parses it.
+        text = await sandbox.read_text(f"{WORKDIR}/review.json")
     print(f"sandbox {name} deleted", file=sys.stderr)
+
+    # 10. Act on the findings: print them, and check that the bug is among them.
+    # The program decides, not the agent: the review fails when it is no list of findings, or
+    # when none points at the `sub` of line 8.
+    findings = json.loads(text)
+    if not isinstance(findings, list):
+        raise SystemExit("error: review.json holds no list of findings")
+    for finding in findings:
+        print(f"calc.sh:{finding.get('line')}: {finding.get('problem')}")
+    if not any(
+        finding.get("line") == BUG_LINE or "sub" in str(finding.get("problem", "")).lower()
+        for finding in findings
+    ):
+        raise SystemExit(f"error: the review misses the bug of line {BUG_LINE}")
+    print(f"the review found the bug of line {BUG_LINE}", file=sys.stderr)
 
 
 if __name__ == "__main__":

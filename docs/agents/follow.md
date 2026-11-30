@@ -73,9 +73,4 @@ a kept sandbox holds the clone and the work of the agent.
 [`ctx.agent.session()`][fastsandbox.AgentRunner.session] starts the agent in an
 interactive session, as `sbx run` does, for a program that relays a terminal
 or drives the conversation itself (see
-[Interactive sessions](../client/interactive.md)). The `agent-claude` example
-of the repository relays one to your terminal:
-
-```sh
-just example agent-claude ~/my-project -- "explain this project"
-```
+[Interactive sessions](../client/interactive.md)).
