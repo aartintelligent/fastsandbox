@@ -16,7 +16,7 @@ what a cancellation stops.
 | Ordinary request | 30 s | Health at connection, listing and inspecting, credentials, policy; the start of a stream, a session or an attached command | `connect(timeout=...)` |
 | Long operation | 15 min | Creating, starting, stopping, deleting and saving a sandbox; `exec` without a deadline of its own; file transfers; pulling, loading and exporting images; installing kits | `connect(long_operation_timeout=...)` |
 | One command | The long operation's | One [`exec()`][fastsandbox.Sandbox.exec] | `exec(..., timeout=30)` |
-| One agent prompt | None | The wait for the end of the output of one [`prompt()`][fastsandbox.AgentRunner.prompt], not the start of the agent | `prompt(..., timeout="15m")` |
+| One agent prompt | None, then 10 s | The wait for the end of the output of one [`prompt()`][fastsandbox.AgentRunner.prompt], not the start of the agent (`operation` `agent run`); then the wait for its exit code (`execution exit`) | `prompt(..., timeout="15m")` |
 | Waiting for a sandbox to run | 60 s | [`wait_running()`][fastsandbox.Sandbox.wait_running] | its `timeout` |
 | An interactive session | 60 s, then 10 s | `Interactive.wait()`, then the exit code after the output ends in `collect()` | their arguments |
 | Compiling a kit with `sbx` | 600 s | One compilation | `KitCache(..., timeout=...)` |

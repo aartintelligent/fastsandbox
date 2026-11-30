@@ -67,7 +67,7 @@ the same object). In a task declared with `@app.task`, `ctx.agent` raises
 | `name` | The kit name of the agent, e.g. `"claude"`. |
 | `agent`, `kit_agent`, `sandbox` | The `Agent`, the `KitAgent` its kit declares (program, run options), the sandbox. |
 | `command(prompt) -> list[str]` | The command an unattended run on `prompt` would run, without running it; `TaskError` when the kit declares no program for an unattended run (also for `prompt` and `stream`). |
-| `await prompt(prompt, *, timeout=None, working_dir=None, env=None) -> AgentRun` | Runs the agent once, without a terminal, and waits. `timeout` (seconds, `timedelta` or `"15m"`) raises `SandboxTimeoutError`; `working_dir` defaults to the sandbox's; `env` adds variables. |
+| `await prompt(prompt, *, timeout=None, working_dir=None, env=None) -> AgentRun` | Runs the agent once, without a terminal, and waits. `timeout` (seconds, `timedelta` or `"15m"`) raises `SandboxTimeoutError` (`operation` `agent run`); an exit code that does not come within 10 s of the end of the output raises one too (`execution exit`); `working_dir` defaults to the sandbox's; `env` adds variables. |
 | `async for item in stream(prompt, *, working_dir=None)` | Same command; yields each line of standard output as it comes, parsed as JSON for JSON-lines agents (a line that is not JSON stays text). No `timeout` argument: bound it with the task's `timeout`. |
 | `await session(*args, tty=True, size=None) -> Interactive` | Starts the agent interactively, as `sbx run AGENT -- args` does. |
 
