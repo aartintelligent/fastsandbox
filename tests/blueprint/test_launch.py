@@ -60,9 +60,13 @@ async def test_a_launch_gives_the_sandbox_its_kit_keys_tokens_and_rules(
         assert environment["DOCKER_SANDBOX_MCP_TOOLS_TOKEN"] == lease.mcp_token("tools")
         assert environment["MODE"] == "ci"
         # The key goes to the proxy, for the hosts the kit declares for its service.
-        [secret] = daemon.requests_to("POST", "/sandbox/{name}/credentials")[-1].json()[
-            "custom_secrets"
+        # Pushed before the start, whose own update of the credentials is empty.
+        [pushed] = [
+            update.json()
+            for update in daemon.requests_to("POST", "/sandbox/{name}/credentials")
+            if update.json().get("custom_secrets")
         ]
+        [secret] = pushed["custom_secrets"]
         assert secret["value"] == "dummy-key"
         assert secret["sentinel"] == environment["ANTHROPIC_API_KEY"]
         report = lease.report

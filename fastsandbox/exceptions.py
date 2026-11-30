@@ -257,8 +257,8 @@ class LaunchError(SandboxError):
     Attributes:
         sandbox: The name of the sandbox.
         id: The identifier the daemon gave the sandbox at its creation.
-        step: The step that failed: `start` (its startup commands included), `network` (its
-            HTTP rules) or `keys` (pushing its keys).
+        step: The step that failed, in the order of a launch: `network` (its HTTP rules),
+            `keys` (pushing its keys) or `start` (its startup commands included).
         kept: Whether the sandbox stays.
     """
 

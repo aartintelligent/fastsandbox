@@ -26,5 +26,10 @@ async def test_blueprint(
     # The kit was forged once for the two sandboxes, both removed since.
     assert len(fake_environment.requests_to("POST", "/docker/images/create")) == 1
     assert fake_environment.sandboxes == {}
-    pushed = fake_environment.requests_to("POST", "/sandbox/{name}/credentials")[-1].json()
-    assert pushed["custom_secrets"][0]["value"] == "dummy-anthropic-key"
+    # The key was pushed to each sandbox, before its start.
+    pushed = [
+        update.json()
+        for update in fake_environment.requests_to("POST", "/sandbox/{name}/credentials")
+        if update.json().get("custom_secrets")
+    ]
+    assert [push["custom_secrets"][0]["value"] for push in pushed] == ["dummy-anthropic-key"] * 2

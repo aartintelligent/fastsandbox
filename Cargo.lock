@@ -90,9 +90,9 @@ dependencies = [
 
 [[package]]
 name = "docker-sandbox"
-version = "0.5.0"
+version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e82df027fd4eded2c8b5bdbe08fe18ed4acc1cb95d78a98a0aca4e97b1ba9560"
+checksum = "2d8b7bbf94204718c6d34162ec7d6a08a2925c4ebc399648071fcbeb88396ab3"
 dependencies = [
  "bytes",
  "futures-core",
@@ -113,9 +113,9 @@ dependencies = [
 
 [[package]]
 name = "docker-sandbox-blueprint"
-version = "0.5.0"
+version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f707cfdbef1a028780cedd5eb286eae133a6a30822b36f385b56cc8215368c0"
+checksum = "e719201cd41d10aa473f10d80848de74312213df1dca11836af6eda1b7f4fcda"
 dependencies = [
  "docker-sandbox",
  "docker-sandbox-kit",
@@ -128,9 +128,9 @@ dependencies = [
 
 [[package]]
 name = "docker-sandbox-kit"
-version = "0.5.0"
+version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7ad1fcf39c5c9129967fc7ca53bbb4bee3223ad3adfad7b90d1b2f6139f04c5"
+checksum = "6e0872313084dc519d01c98fa4b517c4546f4c67ff68d96f3bd6243da2ef4637"
 dependencies = [
  "bytes",
  "docker-sandbox",

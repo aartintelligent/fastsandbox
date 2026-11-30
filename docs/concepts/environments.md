@@ -90,12 +90,13 @@ program in another language.
   refusal that covers the host of a key, mounts without a workspace, a
   variable set twice.
 - [`launch(client, name, keys)`][fastsandbox.SandboxSpec.launch] makes the
-  same checks, forges the kit, creates and starts the sandbox, applies its
-  HTTP rules and pushes its keys, then returns a
+  same checks, forges the kit, creates the sandbox, applies its HTTP rules,
+  pushes its keys and starts it, then returns a
   [`Lease`][fastsandbox.Lease], which owns the sandbox until it is shut down.
 - The host rules of a spec are forged into its kit as a mixin: the daemon
   creates them with the sandbox, so they hold from its creation. Its HTTP
-  rules and its keys come once it runs, after its startup commands.
+  rules and its keys come before its start: its startup commands get them,
+  its install commands do not.
 
 FastSandbox launches the sandbox of every run of a task from a spec that the
 task and its inputs describe. See [Sandbox lifecycle](lifecycle.md) for what a

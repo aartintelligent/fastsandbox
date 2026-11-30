@@ -29,7 +29,11 @@ async def test_agent_command(
         "--verbose",
     ]
     # The key goes to the proxy, for the hosts the kit declares for its service.
-    pushed = fake_environment.requests_to("POST", "/sandbox/{name}/credentials")[-1].json()
+    [pushed] = [
+        update.json()
+        for update in fake_environment.requests_to("POST", "/sandbox/{name}/credentials")
+        if update.json().get("custom_secrets")
+    ]
     [secret] = pushed["custom_secrets"]
     assert (secret["targets"], secret["value"]) == (["api.anthropic.com"], "dummy-anthropic-key")
     create = fake_environment.requests_to("POST", "/sandbox")[0].json()

@@ -51,7 +51,7 @@ lowercased, with a random suffix: `builds-describe-sandbox-1a2b3c4d`
 agent task the keys of its agent read from the environment), launches it with
 the kit cache of the client (`spec.launch(client, name, keys,
 cache=client.kits)`): the kit forged or reused, the sandbox created with its
-host rules, started, given its HTTP rules and keys. It then logs a warning for
+host rules, given its HTTP rules and keys, started. It then logs a warning for
 each credential the daemon withholds, copies the `Uploaded` directories,
 injects the context and the dependencies, and calls the function. At the end
 it shuts the `Lease` down (sandbox, rules and keys removed), or, with

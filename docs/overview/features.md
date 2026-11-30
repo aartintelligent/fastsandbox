@@ -39,7 +39,7 @@ links to the pages of the documentation that show it in use.
 |---|---|
 | A sandbox as data | `SandboxSpec` holds all a sandbox receives but its name and the values of its keys: its kit and mixins, workspace and mounts, host and HTTP rules, API keys, MCP servers, variables and resources; its JSON form serves a program in another language. |
 | Checks | The spec checked against the rules of a launch and the kit policy of the daemon, and its keys against their values, before anything is created. |
-| Launch | One call forges the kit, creates and starts the sandbox, applies its rules and pushes its keys; the `Lease` it returns owns the sandbox until it is shut down, and its `Report` says what the launch did, never the value of a key. |
+| Launch | One call forges the kit, creates the sandbox, applies its rules, pushes its keys and starts it; the `Lease` it returns owns the sandbox until it is shut down, and its `Report` says what the launch did, never the value of a key. |
 
 [:lucide-arrow-right: Sandbox specs](../client/blueprint.md)
 
@@ -90,7 +90,7 @@ links to the pages of the documentation that show it in use.
 | The agents of `sbx` | Claude Code, Codex, Copilot, Cursor, Devin, Docker Agent, Droid, Kiro and OpenCode, by the name of their kit, with the profiles of `docker-sandbox-kit`: the keys each takes and how it runs one prompt without a terminal. |
 | Credentials | Read from the environment of the host, as the profile of the agent names them, and given to the proxy of the sandbox of the run only: the sandbox holds a placeholder. |
 | Running modes | Unattended (`ctx.agent.prompt`), streamed step by step (`ctx.agent.stream`), or interactive (`ctx.agent.session`). |
-| Network | The kit of the agent declares the hosts it needs; the host rules of the task apply from the creation of the sandbox, its HTTP rules once it runs; both add to the global policy of the daemon. |
+| Network | The kit of the agent declares the hosts it needs; the host rules of the task apply from the creation of the sandbox, its HTTP rules before its start; both add to the global policy of the daemon. |
 | Tools | MCP servers registered in Claude Code, Copilot or OpenCode by the task (`mcp=[...]`): a server of the host, whose token is drawn for each run, a remote one, or a program started in the sandbox; or servers loaded into the MCP gateway of its sandbox. |
 
 [:lucide-arrow-right: Quickstart](../get-started/quickstart.md) ·

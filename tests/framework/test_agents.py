@@ -40,9 +40,12 @@ async def test_agent_tasks(
     # The sandbox holds a placeholder; the key goes to the proxy, for the hosts of its service.
     placeholder = created["environment"]["ANTHROPIC_API_KEY"]
     assert placeholder.startswith("sbx-cs-")
-    [secret] = daemon.requests_to("POST", "/sandbox/{name}/credentials")[-1].json()[
-        "custom_secrets"
+    [pushed] = [
+        update.json()
+        for update in daemon.requests_to("POST", "/sandbox/{name}/credentials")
+        if update.json().get("custom_secrets")
     ]
+    [secret] = pushed["custom_secrets"]
     assert (secret["sentinel"], secret["value"]) == (placeholder, "dummy-anthropic-key")
     assert secret["targets"] == ["api.anthropic.com"]
     assert daemon.sandboxes == {}
