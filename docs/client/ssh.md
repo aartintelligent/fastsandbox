@@ -48,9 +48,9 @@ Host my-sandbox
     ProxyCommand fastsandbox ssh-proxy %h
 ```
 
-Each sandbox has a host key of its own, new when the sandbox is created
-again: the client asks to accept it, or refuses a key that changed under a
-name it knows. `sbx setup ssh` writes a `ProxyCommand` of the `sbx` CLI into
+The SSH server of a sandbox presents a host key: the client asks to accept
+it, and refuses a key that changed under a name it knows, as it may when a
+sandbox of the same name is created again. `sbx setup ssh` writes a `ProxyCommand` of the `sbx` CLI into
 the SSH configuration of the user; `fastsandbox ssh-proxy` writes nothing.
 
 !!! info "Testing"

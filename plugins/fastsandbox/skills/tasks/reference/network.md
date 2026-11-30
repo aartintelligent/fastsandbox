@@ -61,15 +61,17 @@ async def reached_hosts(ctx: Context) -> tuple[list[str], list[str]]:
 
 ## Gotchas
 
-- **Rules add to the policy of the daemon**: what the sandbox reaches without
-  them is what that policy allows, and the default policy of `sbx` may allow
-  everything. An allow rule does not confine the sandbox; deny what must stay
-  out, and read the activity log (`client.policy.log()`) after a run.
-- Check what the policy decides for a host with
+- **Rules add to the global policy of the daemon**: what the sandbox reaches
+  without them is what that policy allows, every host under the Open preset
+  of `sbx`. An allow rule does not confine the sandbox; deny what must stay
+  out, and read the activity log (`client.policy.log()`) before the task
+  returns.
+- Check the baseline, what the global policy decides for a host, with
   `await client.policy.check(NetworkCheck.host("example.org:443"))`
-  (`from fastsandbox import NetworkCheck`).
+  (`from fastsandbox import NetworkCheck`): the rules of a sandbox are not
+  taken into account.
 - Two runs, or a run and the rest of the machine, never see each other's
-  rules; nothing is left behind once the sandbox is deleted.
+  rules; they go when the sandbox is deleted.
 - For an agent task, the hosts of the agent's own service are those its kit
   declares; a refusal covering the host of a key of the agent fails the run
   before anything is created (see the `agents` skill).

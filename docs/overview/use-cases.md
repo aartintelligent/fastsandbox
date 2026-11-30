@@ -1,14 +1,14 @@
 # Use cases
 
-A sandbox of Docker Sandboxes is a throw-away machine with its own network
-policy and its own credentials. fastsandbox fits wherever a Python program
+A sandbox of Docker Sandboxes is a throw-away machine, with network rules and
+keys scoped to it. fastsandbox fits wherever a Python program
 needs to run code it does not want on the host, or to hand a repository to a
 coding agent without handing it the machine.
 
 ## Checks in a throw-away machine
 
 A test suite, a build or a linter run on a copy of a repository, in a sandbox
-that reaches only the hosts it needs and is deleted afterwards. The task
+with network rules of its own, deleted afterwards. The task
 states its kit, its network rules and its deadline; the report it returns is
 validated with Pydantic, and the same task runs from Python or from the
 command line.
@@ -30,13 +30,14 @@ whether its work holds.
   works on a clone that goes with the sandbox; its commits leave as a patch to
   review before anything reaches the host.
 - **A review, step by step.** `ctx.agent.stream(...)` yields what the agent
-  reports as it goes, for a log, a progress bar or an early stop.
+  reports as it goes, for a log or a progress bar; leaving the loop stops the
+  reading, and the agent stops when its sandbox is removed.
 - **Several agents on one issue.** Each in its own sandbox, on its own clone;
   the tests pick the patch that holds.
 
-[:lucide-arrow-right: Give it a repository](../agents/repository.md) ·
-[Follow its work](../agents/follow.md) ·
-[Run several agents](../agents/several.md)
+[:lucide-arrow-right: Working with repositories](../agents/repository.md) ·
+[Stream agent events](../agents/follow.md) ·
+[Run agents concurrently](../agents/several.md)
 
 ## Agents with tools
 
@@ -47,7 +48,7 @@ agent starts in the sandbox. Through the MCP gateway of its sandbox, it gets a
 local server loaded into the gateway, a remote one behind a token the gateway
 injects, or a set chosen when the sandbox is created.
 
-[:lucide-arrow-right: Give it tools](../agents/tools.md)
+[:lucide-arrow-right: Connect MCP tools](../agents/tools.md)
 
 ## Sandboxes described as data
 
@@ -71,8 +72,8 @@ window size: a sandbox to explore by hand, opened from a program.
 
 The client reaches every route of the daemon, so the tools around it are
 Python programs: a watcher on the event stream, an audit of the network policy
-and of what sandboxes reached, a cleanup of old sandboxes and images, a report
-on disk usage.
+and of what running sandboxes reached, a cleanup of old sandboxes and images, a
+report on disk usage.
 
 [:lucide-arrow-right: Events and prompts](../client/events.md) ·
 [Network and policy](../client/network.md) ·

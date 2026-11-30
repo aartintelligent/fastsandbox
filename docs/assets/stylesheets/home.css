@@ -1,5 +1,6 @@
 /* ---------------------------------------------------------------------------
-   Home page styles — the hero of `overrides/home.html`, the whole page.
+   Home page styles — the hero of `overrides/home.html`, and the column of
+   content under it.
 
    `home.html` links this file itself, so it is loaded on the home page only
    and its rules never reach the other pages; it is not in `extra_css`. The
@@ -270,14 +271,15 @@
     }
 }
 
-/* The home page is the hero alone. Only the empty content goes: the main
-   area stays, because on narrow screens it holds the navigation drawer the
-   header's menu button opens. The sidebars are hidden by the front matter of
-   `docs/index.md`. */
+/* Under the hero, the content of `docs/index.md`, centred in a column of
+   reading width: the sidebars are hidden by its front matter. On narrow
+   screens the main area also holds the navigation drawer the header's menu
+   button opens. */
 .md-main__inner {
     margin-top: 0;
 }
 
 .md-content {
-    display: none;
+    max-width: 48rem;
+    margin: 0 auto;
 }

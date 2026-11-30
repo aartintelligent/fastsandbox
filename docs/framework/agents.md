@@ -23,7 +23,7 @@ an agent from a task.
 - `@app.agent("claude", ...)` takes the agent first, then the options of
   [`@app.task`][fastsandbox.FastSandbox.task] (see [Tasks](tasks.md)), with the
   kit of the agent as the default kit, and `mcp`, the MCP servers registered
-  in the agent (see [Give it tools](../agents/tools.md)). It is always called:
+  in the agent (see [Connect MCP tools](../agents/tools.md)). It is always called:
   `@app.agent("claude")`, never bare. The [`Task`][fastsandbox.Task] it returns
   has the [`Agent`][fastsandbox.Agent] in `task.agent`.
 - [`ctx.agent.prompt(...)`][fastsandbox.AgentRunner.prompt] runs the agent once
@@ -32,7 +32,7 @@ an agent from a task.
   agent reports is not a result.
 
 Run it as any task, here on the current directory, which the agent edits in
-place (`WorkspaceDir()`; [Give it a repository](../agents/repository.md)
+place (`WorkspaceDir()`; [Working with repositories](../agents/repository.md)
 gives it a clone instead):
 
 ```sh
@@ -71,6 +71,32 @@ The keys of the model providers, each given when it is set, are
 `GOOGLE_API_KEY`), `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `MISTRAL_API_KEY`,
 `NEBIUS_API_KEY` and `XAI_API_KEY`.
 
+### What each agent supports
+
+What fastsandbox builds and checks for each agent, and what was seen on a
+real daemon. **Yes** is verified by the tests of fastsandbox or the audit of
+the daemon; **No** is refused by the code; **Not verified** is neither.
+
+| Agent | Key held by the proxy | Unattended and streamed | Interactive session | MCP servers of the task | Registers the MCP gateway |
+|---|---|---|---|---|---|
+| `claude` | Yes; or a Claude subscription held by the daemon | Yes | Yes | Yes | Yes |
+| `codex` | Yes | Yes | Not verified | No | Not verified |
+| `copilot` | Yes, when its kit declares the service of its key | Yes | Not verified | Yes | Yes |
+| `cursor` | Yes | Yes | Not verified | No | Not verified |
+| `devin` | Yes | Yes | Not verified | No | Not verified |
+| `docker-agent` | Yes | Yes | Not verified | No | Not verified |
+| `droid` | Yes | Yes | Not verified | No | Not verified |
+| `kiro` | No: its key is a variable of the sandbox, in clear | Yes | Not verified | No | Not verified |
+| `opencode` | Yes | Yes | Not verified | Yes | Yes |
+
+The unattended command of every agent is built and checked against the fake
+daemon; an interactive session takes the same route of the daemon for every
+agent, and is tested for `claude`. No test of fastsandbox runs a real agent:
+how each one behaves on a real daemon, its sign-in included, is the work of
+its kit and of its maker. The kit of an agent also declares the hosts it
+reaches; for `claude`, the services of Anthropic, its downloads and the
+Debian package mirror, as of `sbx` v0.54.1.
+
 ## Keys
 
 The socket of the daemon never reads the secrets stored with `sbx secret set`:
@@ -84,16 +110,18 @@ sandbox, and of that sandbox only:
 
 - The sandbox holds a placeholder in the variable the agent reads its key from;
   the proxy writes the key in its place in the requests to the hosts the kit
-  declares for its service. The agent never sees the key, and it goes with the
-  sandbox when the run ends.
+  declares for its service. The agent never sees the key, though it can use
+  it through the placeholder while the sandbox lives, and the key goes with
+  the sandbox when the run ends. `kiro` is the exception: `sbx` knows no
+  service for it, so its key is a variable of the sandbox, in clear.
 - A key given this way does not depend on the daemon authorizing the
   credential the kit declares: it reaches the agent all the same.
 - A key whose service no kit of the sandbox declares has nowhere to go, and is
   left out; one that is not set is left out too.
 - When none is set, the credential the daemon holds for the kit of the agent
-  applies, a subscription or a secret stored with `sbx secret set` for
-  instance, as it does to every sandbox of that kit, when the daemon
-  authorizes it. A Claude subscription signed in under `sbx` is one: `claude`
+  applies, a subscription for instance, as it does to every sandbox of that
+  kit, when the daemon authorizes it: it is your own account, shared by those
+  sandboxes. A Claude subscription signed in under `sbx` is one: `claude`
   needs no `ANTHROPIC_API_KEY` then (see the
   [quickstart](../get-started/quickstart.md#4-run-it)). One it withholds gets
   nothing from the proxy (see
@@ -143,10 +171,12 @@ unattended run, and returns an [`AgentRun`][fastsandbox.AgentRun]:
 - `events`, the JSON lines of `stdout` parsed, for the agents whose output is
   JSON lines.
 
-`timeout` bounds the run of the agent and raises
+`timeout` bounds how long the task waits for the agent, and raises
 [`SandboxTimeoutError`][fastsandbox.exceptions.SandboxTimeoutError] when it is
 over, whose `after` is that deadline; uncaught, it leaves the task as it is,
-not as the timeout of the task (see [Timeouts](tasks.md#timeouts)).
+not as the timeout of the task (see [Timeouts](tasks.md#timeouts)). It does
+not stop the agent, which goes on until it ends or its sandbox is removed:
+see [Timeouts and cancellation](../operations/timeouts.md).
 `working_dir` defaults to the working directory of the sandbox.
 
 The command is the one the profile builds, as
@@ -169,7 +199,10 @@ without running it:
 
 For `claude`, it is `claude --dangerously-skip-permissions -p <prompt>
 --output-format stream-json --verbose`: the run options of the kit let the agent
-edit files and run commands without asking, which the sandbox makes safe.
+edit files and run commands without asking. The sandbox contains what it
+does, within what the task gives it: a read-write workspace, the hosts the
+policy allows, the keys the proxy writes (see the
+[security model](../guides/security.md)).
 
 ### Following what it does
 
@@ -177,8 +210,10 @@ edit files and run commands without asking, which the sandbox makes safe.
 same command and yields what the agent writes on its standard output as it
 comes, a line at a time: parsed JSON values for the agents whose output is JSON
 lines, text lines otherwise. Unlike `prompt`, it has no `timeout` of its own,
-since the timeout of the task bounds it, and no `env`: the agent process gets
-the variables its profile forwards, as with `prompt`.
+and no `env`: the timeout of the task bounds it when the task declares one,
+none by default, and the agent process gets the variables its profile
+forwards, as with `prompt`. Leaving the loop early stops the reading, not the
+agent, which stops when its sandbox is removed.
 
 ```python title="docs_src/agents/review_stream.py" hl_lines="14-19"
 --8<-- "docs_src/agents/review_stream.py"

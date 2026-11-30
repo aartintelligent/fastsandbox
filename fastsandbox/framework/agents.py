@@ -116,9 +116,10 @@ class AgentRunner:
 
         Args:
             prompt: The task for the agent.
-            timeout: Deadline of the run.
+            timeout: Deadline of the wait for the run; none by default. It ends the wait, not
+                the agent, which goes on until it ends or its sandbox is removed.
             working_dir: Working directory; the sandbox's by default.
-            env: Additional environment variables.
+            env: Additional environment variables, in clear in the sandbox.
 
         Raises:
             SandboxTimeoutError: When the run does not end in time.
@@ -150,7 +151,9 @@ class AgentRunner:
     async def stream(self, prompt: str, *, working_dir: str | None = None) -> AsyncIterator[Any]:
         """Runs the agent once on `prompt`, yielding what it reports.
 
-        Parsed JSON lines for agents that report JSON lines, text lines otherwise.
+        Parsed JSON lines for agents that report JSON lines, text lines otherwise. It has no
+        deadline of its own: the timeout of the task bounds it, when the task has one. Leaving
+        the loop early stops the reading, not the agent, which stops when its sandbox is removed.
 
         Raises:
             TaskError: When the kit declares no program to run the agent unattended.

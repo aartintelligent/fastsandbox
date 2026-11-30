@@ -6,11 +6,12 @@ paths, for every sandbox or for one. This page covers the rules of one
 sandbox, the changes of the policy, the global rules, and how a program checks
 the policy and reads what the sandboxes reached.
 
-!!! warning "The default policy"
-    The default policy of `sbx` may allow every host, depending on how it was
-    set up. Give unattended code,
-    agents above all, the rules it needs, and read the activity log
-    afterwards.
+!!! warning "The global policy"
+    The global policy of `sbx` may allow every host, under its Open preset,
+    and the rules of a sandbox add to it: an allow rule then restricts
+    nothing. Deny what unattended code, agents above all, must not reach,
+    check the global policy (`sbx policy ls`), and read the activity log
+    while the sandbox exists. See the [network model](../concepts/network.md).
 
 ## The rules of one sandbox
 
@@ -136,7 +137,7 @@ through the sandbox, with `remove_network_rule()`.
 | Call | Gives |
 |---|---|
 | [`policy.rules()`][fastsandbox.Policy.rules] | every rule, global and scoped, as [`NetworkRules`][fastsandbox.models.NetworkRules], with whether an organization policy governs them |
-| [`policy.check(check)`][fastsandbox.Policy.check] | what the policy decides for `NetworkCheck.host("host:443")` or `NetworkCheck.http("GET", url)`: a [`CheckResult`][fastsandbox.models.CheckResult] with `allowed` and the deciding `rule` |
+| [`policy.check(check)`][fastsandbox.Policy.check] | what the global policy decides for `NetworkCheck.host("host:443")` or `NetworkCheck.http("GET", url)`: a [`CheckResult`][fastsandbox.models.CheckResult] with `allowed` and the deciding `rule`. The rules of a sandbox and of its kits are not taken into account |
 | [`policy.log()`][fastsandbox.Policy.log] | the hosts the sandboxes reached or were refused, as a [`NetworkLog`][fastsandbox.models.NetworkLog]; [`for_sandbox(name)`][fastsandbox.models.NetworkLog.for_sandbox] keeps one sandbox |
 | [`policy.profiles()`][fastsandbox.Policy.profiles] | the governance profiles |
 | [`policy.setup_needed()`][fastsandbox.Policy.setup_needed] | whether the policy still needs its initial setup, done with the `sbx` CLI |
@@ -146,5 +147,5 @@ through the sandbox, with `remove_network_rule()`.
 
 A task declares its rules with [`Network`][fastsandbox.Network], scoped to its
 sandbox as those of a spec are: its host rules from the creation of the
-sandbox, its install commands included, and its HTTP rules once it runs. See
+sandbox, and its HTTP rules once it runs. See
 [Network rules](../framework/network.md).

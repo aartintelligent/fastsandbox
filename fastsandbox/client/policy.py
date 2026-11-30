@@ -58,7 +58,11 @@ class Policy:
         await self._native.remove_rule(id)
 
     async def check(self, check: NetworkCheck) -> CheckResult:
-        """What the policy decides for a host or an HTTP request."""
+        """What the global policy decides for a host or an HTTP request.
+
+        The rules scoped to a sandbox, its kits' included, are not taken into account: the answer
+        is the baseline, not what a given sandbox reaches, which `log()` records.
+        """
         return CheckResult.model_validate(await self._native.check(wire(check)))
 
     async def log(self) -> NetworkLog:

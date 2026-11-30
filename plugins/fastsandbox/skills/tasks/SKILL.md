@@ -47,10 +47,15 @@ the current user (`sbx version` answers), or every run raises
   own `timeout=` on `ctx.sandbox.exec`.
 - **A synchronous `def` task runs in a worker thread**: reach the sandbox with
   `ctx.wait(ctx.sandbox.exec(...))`. A thread cannot be interrupted: after a
-  timeout it keeps running until it returns.
-- **The sandbox is deleted whatever happens**, an error or a timeout included,
-  unless `keep=True`: then it is left for you to inspect and to delete, also
-  when its launch fails once it exists (`LaunchError`, `kept=True`).
+  timeout it keeps running until it returns, and `asyncio.run` waits for it.
+  A synchronous dependency runs on the event loop's thread and blocks it.
+- **The sandbox is deleted at the end of the run**, an error, a timeout or a
+  cancellation included, unless `keep=True`: then it is left for you to
+  inspect and to delete, also when its launch fails once it exists
+  (`LaunchError`, `kept=True`). A killed process (SIGKILL, or SIGTERM, which
+  Python does not handle) leaves it, stopped: `sbx ls` shows it.
+- **The function runs on the host**, in the caller's process: only what it
+  asks `ctx.sandbox` to run is isolated.
 - **Start the application once for many runs** with `async with app:`: one
   client and one lifespan for every run inside. Without it, each run connects
   and enters the lifespan on its own.

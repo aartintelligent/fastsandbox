@@ -40,8 +40,8 @@ class NetworkReport(Model):
         http_allow: The HTTP requests the spec allows.
         http_deny: The HTTP requests the spec refuses.
         warning: Why the allowances restrict nothing, when the global policy of the daemon
-            allows every host, as it does by default: a refusal is what keeps a sandbox from a
-            host.
+            allows every host, as it does under the Open preset of `sbx`: a refusal is what
+            keeps a sandbox from a host.
     """
 
     allow: list[str] = []

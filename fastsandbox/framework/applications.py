@@ -3,7 +3,9 @@
 An application declares tasks with decorators; each call of a task runs in a
 throw-away sandbox, launched from the spec its task and its inputs describe
 (`docker-sandbox-blueprint`): its kit, network rules, keys and host paths,
-kept running while the task runs, and removed afterwards. The
+kept running while the task runs, and removed afterwards, on an error or a
+cancellation too, unless the task keeps it. The task itself runs on the host.
+The
 signature of the task drives the rest: parameters
 are validated by Pydantic from their type hints, a `Context` (or a `Sandbox`,
 a `Client`, an `AgentRunner`) is injected by annotation, `Depends` resolves
@@ -414,8 +416,8 @@ class FastSandbox:
     ) -> Any:
         """Launches the sandbox of a run from its spec, runs the task in it, then removes it.
 
-        A launch cancelled on the way removes the sandbox it created; a task that keeps its
-        sandbox detaches it, and it stays.
+        A launch cancelled on the way removes the sandbox it created, provided the process lives
+        until the crate has done so; a task that keeps its sandbox detaches it, and it stays.
         """
         prepared = await run_sandbox(client, task, values)
         name = unique_name(_slug(f"{self.name}-{task.name}"))

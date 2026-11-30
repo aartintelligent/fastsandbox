@@ -105,7 +105,7 @@ jobs:
           # The documentation site: its pages, theme overrides and configuration,
           # the snippets and files it includes, and the package whose docstrings
           # it renders.
-          area docs "$shared|^fastsandbox/|^(docs|docs_src|overrides)/|^(zensical\.toml|SECURITY\.md)$"
+          area docs "$shared|^fastsandbox/|^(docs|docs_src|overrides)/|^(zensical\.toml|SECURITY\.md|CHANGELOG\.md)$"
           area dependencies '^(Cargo\.(toml|lock)|pyproject\.toml|uv\.lock|deny\.toml)$|^fastsandbox-native/Cargo\.toml$|^\.github/workflows/ci\.yml$'
           # The tests run on Linux with every Python the package supports.
           # macOS runners are the slowest and the dearest: the tests run there

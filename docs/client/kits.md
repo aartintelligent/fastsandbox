@@ -21,15 +21,18 @@ client, [`client.kits`][fastsandbox.Client.kits], a
   exports the published image of the base kit, `docker.io/sbx/shell` for
   `shell`, and the forge rebuilds the kit from it. It takes a few seconds once
   the daemon holds the image.
-- The package is kept in memory for the process: nothing is written on the
-  host. A later process forges it again.
+- The package is kept in memory for the process: nothing is written in the
+  files of the host, while its images go to the image store of the daemon. A
+  later process forges it again.
 - `KitCache(directory)`, or `FASTSANDBOX_KIT_CACHE`, keeps the packages in a
   directory too, one directory per composition, for later processes.
 - A composition is its base kit, its arguments and its mixins, the text of the
   `spec.yaml` of a mixin directory and the descriptor of a mixin written in
   Python included: a mixin changed is forged again. A package is used again
   while it suits the daemon ([`KitPackage.suits()`][fastsandbox.KitPackage.suits]):
-  one forged by this version of fastsandbox for the API the daemon speaks.
+  one forged by the version of the `docker-sandbox` crates this release
+  binds, for the API the daemon speaks; one compiled by `sbx`, by the same
+  version of `sbx`.
 - A composition is made by one caller at a time, whatever their event loops.
 
 `docker-sandbox-kit` keeps the packages: the cache only chooses where, and
@@ -245,7 +248,7 @@ arguments raise [`InvalidKitError`][fastsandbox.exceptions.InvalidKitError]
 where the mixin is made. [`to_json()`][fastsandbox.McpServer.to_json] and
 [`McpServer.from_json()`][fastsandbox.McpServer.from_json] are the JSON form of
 a server, as a [sandbox spec](blueprint.md) holds it. See
-[Give it tools](../agents/tools.md#a-server-of-the-task) for what the server
+[Connect MCP tools](../agents/tools.md#a-server-of-the-task) for what the server
 of the host is to accept.
 
 ## Packages

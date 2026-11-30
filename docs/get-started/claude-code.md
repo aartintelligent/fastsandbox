@@ -55,14 +55,16 @@ Claude asks what it needs to know, writes the project, and runs its tests,
 which use the fake daemon of `fastsandbox.testing`: no sandbox is created. It
 asks before running anything that creates real sandboxes on your daemon.
 
-## Safe by default
+## Careful defaults
 
 - The plugin reads no secret: the doctor checks which agent keys are set by
   their names, never their values, and the projects it writes name the
   variables you export.
 - The code it writes follows the defaults of the [agent pages](../agents/repository.md):
   a private clone rather than your directory, network rules, a timeout, and
-  the work checked by the tests in the sandbox.
+  the work checked by the tests in the sandbox. Review it as any code: the
+  [security model](../guides/security.md) says what those defaults do not
+  cover.
 
 ## Updates
 

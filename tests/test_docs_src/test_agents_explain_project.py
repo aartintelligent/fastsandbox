@@ -11,6 +11,7 @@ from types import ModuleType
 import pytest
 
 from fastsandbox import WorkspaceDir
+from fastsandbox.exceptions import TaskError
 from fastsandbox.models import ExecOutput
 from fastsandbox.testing import FakeDaemon
 
@@ -53,4 +54,22 @@ async def test_explain_returns_what_the_agent_wrote(
     assert prompt.json()["working_dir"] == workdir
     (read,) = fake_environment.requests_to("GET", "/sandbox/{name}/files")
     assert read.query["path"] == f"{workdir}/EXPLAINED.md"
+    assert fake_environment.sandboxes == {}
+
+
+async def test_explain_says_why_the_agent_failed(
+    fake_environment: FakeDaemon,
+    load_example: Callable[[str], ModuleType],
+    repo: Path,
+) -> None:
+    @fake_environment.on_exec
+    def agent(sandbox: str, cmd: list[str]) -> ExecOutput:
+        # An agent that cannot start writes nothing, and says why on its standard error.
+        return ExecOutput(exit_code=1, stderr="Invalid API key\n")
+
+    app = load_example("agents/explain_project.py").app
+    with pytest.raises(TaskError, match="Claude Code exited with 1: Invalid API key"):
+        await app.run("explain", repo=repo)
+    # The file is never read, and the sandbox is gone all the same.
+    assert fake_environment.requests_to("GET", "/sandbox/{name}/files") == []
     assert fake_environment.sandboxes == {}

@@ -1,4 +1,4 @@
-# Follow its work
+# Stream agent events
 
 An unattended agent can run for many minutes. This page shows four ways to see
 what it does: its events as they come, progress reported to the caller, the

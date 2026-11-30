@@ -43,9 +43,10 @@ class Network:
     Every host is a host pattern: `api.example.com`, `*.example.com`, `example.com:8443` or a
     CIDR prefix. A URL or a path fails the run with `InvalidSpecError` before anything is
     created; an HTTP rule the daemon refuses, applied once the sandbox runs, fails it with
-    `LaunchError` (step `network`). A refusal wins over any allowance, and the global policy of
-    the daemon allows every host by default, so that an allowance restricts nothing until a
-    refusal does.
+    `LaunchError` (step `network`). The rules add to the global policy of the daemon, and a
+    refusal wins over any allowance. Under the Open preset of `sbx`, the global policy allows
+    every host, so that an allowance restricts nothing and only a refusal keeps the sandbox
+    from a host.
 
     Example:
         >>> Network.allow("pypi.org", "files.pythonhosted.org") | Network.deny("example.org")

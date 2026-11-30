@@ -137,5 +137,8 @@ the CLI builds, whether it was compiled ahead or not.
 
 ## Next
 
-- [Quickstart](quickstart.md): a coding agent at work on your repository.
-- [First steps](first-steps.md): a command in a sandbox, then a task.
+- [Quickstart: your first sandbox](first-steps.md): a command in a sandbox,
+  with no AI account.
+- [Your first task](first-task.md): the same work, declared as a task.
+- [Your first coding agent](quickstart.md): a coding agent at work on a
+  private clone of your repository.

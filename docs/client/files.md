@@ -43,7 +43,11 @@ with `read_file()`, [`ArchiveError`][fastsandbox.exceptions.ArchiveError].
 - [`download_dir(path, host_dir)`][fastsandbox.Sandbox.download_dir] copies a
   directory or a file of the sandbox into `host_dir`, created when missing,
   under its own name too: `download_dir("/work/out", "./results")` gives
-  `./results/out/...`. Entries that would land outside `host_dir` are skipped.
+  `./results/out/...`. Entries whose path holds `..` are skipped, and an
+  entry written through a symbolic link that leads outside `host_dir` fails
+  the call; symbolic links themselves are written as they are, and may point
+  outside it. Download into an empty directory, and look before you follow
+  a link.
 
 A host directory that cannot be read, or written, raises
 [`HostFileError`][fastsandbox.exceptions.HostFileError], an `OSError` with the

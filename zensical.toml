@@ -13,7 +13,7 @@
 [project]
 site_name = "fastsandbox"
 site_url = "https://aartintelligent.github.io/fastsandbox/"
-site_description = "Run code and coding agents in throw-away Docker Sandboxes, from Python."
+site_description = "Run code and coding agents in isolated Docker Sandboxes, from Python."
 repo_url = "https://github.com/aartintelligent/fastsandbox"
 repo_name = "aartintelligent/fastsandbox"
 edit_uri = "edit/main/docs/"
@@ -23,39 +23,53 @@ independent project and is not affiliated with or endorsed by Docker, Inc."""
 docs_dir = "docs"
 site_dir = "site"
 # Snippets and docstrings live outside `docs/`: a change rebuilds the preview.
-watch = ["SECURITY.md", "docs_src", "fastsandbox"]
-# One tab per question a reader asks, one directory of `docs/` per section:
-# Overview (should I use it?), Documentation (how do I use it?), Reference
-# (what does this name do?), Project (who makes it, how do I take part?).
-# Every entry is named: a section is a label, never a page of its own.
+watch = ["CHANGELOG.md", "SECURITY.md", "docs_src", "fastsandbox"]
+# One tab per question a reader asks, the files left where their URLs put
+# them: Get started (how do I begin?), Concepts (how does it work?), Guides
+# (how do I do this?), Reference (what does this name do?), Project (who makes
+# it, what does it support?). A label of the navigation may differ from the
+# directory of its page: moving a page would break its URL. Every entry is
+# named: a section is a label, never a page of its own.
 nav = [
     { "Home" = "index.md" },
-    { "Overview" = [
-        { "Why" = "overview/why.md" },
-        { "Features" = "overview/features.md" },
-        { "Use cases" = "overview/use-cases.md" },
-        { "Design" = "overview/design.md" },
-        { "Compatibility" = "overview/compatibility.md" },
-    ] },
-    { "Documentation" = [
-        { "Get started" = [
-            { "Quickstart" = "get-started/quickstart.md" },
+    { "Get started" = [
+        { "Introduction" = [
+            { "Why fastsandbox" = "overview/why.md" },
+            { "Features" = "overview/features.md" },
+            { "Use cases" = "overview/use-cases.md" },
+        ] },
+        { "Tutorials" = [
             { "Installation" = "get-started/installation.md" },
-            { "With Claude Code" = "get-started/claude-code.md" },
-            { "First steps" = "get-started/first-steps.md" },
+            { "Quickstart: your first sandbox" = "get-started/first-steps.md" },
+            { "Your first task" = "get-started/first-task.md" },
+            { "Your first coding agent" = "get-started/quickstart.md" },
         ] },
-        { "Agent sandboxes" = [
-            { "Give it a repository" = "agents/repository.md" },
-            { "Control its network" = "agents/network.md" },
-            { "Follow its work" = "agents/follow.md" },
-            { "Give it tools" = "agents/tools.md" },
-            { "Run several agents" = "agents/several.md" },
+        { "Choose your API" = "get-started/choose-api.md" },
+    ] },
+    { "Concepts" = [
+        { "Architecture" = "overview/design.md" },
+        { "Security model" = "guides/security.md" },
+        { "Sandbox lifecycle" = "concepts/lifecycle.md" },
+        { "Kits and sandbox specs" = "concepts/environments.md" },
+        { "Network model" = "concepts/network.md" },
+        { "Credentials" = "concepts/credentials.md" },
+        { "Host paths" = "concepts/host-paths.md" },
+        { "MCP" = "concepts/mcp.md" },
+        { "Glossary" = "concepts/glossary.md" },
+    ] },
+    { "Guides" = [
+        { "Coding agents" = [
+            { "Agents and their profiles" = "framework/agents.md" },
+            { "Working with repositories" = "agents/repository.md" },
+            { "Restrict network access" = "agents/network.md" },
+            { "Stream agent events" = "agents/follow.md" },
+            { "Connect MCP tools" = "agents/tools.md" },
+            { "Run agents concurrently" = "agents/several.md" },
         ] },
-        { "FastSandbox" = [
+        { "Task framework" = [
             { "Introduction" = "framework/index.md" },
             { "Tasks" = "framework/tasks.md" },
             { "Inputs and outputs" = "framework/inputs-outputs.md" },
-            { "Agents" = "framework/agents.md" },
             { "Host paths" = "framework/host-paths.md" },
             { "Network rules" = "framework/network.md" },
             { "Dependencies" = "framework/dependencies.md" },
@@ -63,7 +77,7 @@ nav = [
             { "Running tasks" = "framework/running.md" },
             { "Command line" = "framework/cli.md" },
         ] },
-        { "Client" = [
+        { "Sandbox client" = [
             { "Introduction" = "client/index.md" },
             { "Sandboxes" = "client/sandboxes.md" },
             { "Commands" = "client/commands.md" },
@@ -77,16 +91,23 @@ nav = [
             { "SSH" = "client/ssh.md" },
             { "MCP gateway" = "client/mcp.md" },
             { "The daemon" = "client/daemon.md" },
-            { "Kits" = "client/kits.md" },
-            { "Sandbox specs" = "client/blueprint.md" },
             { "Errors" = "client/errors.md" },
         ] },
-        { "Guides" = [
-            { "Testing" = "guides/testing.md" },
-            { "Security" = "guides/security.md" },
-            { "Troubleshooting" = "guides/troubleshooting.md" },
-            { "Examples" = "guides/examples.md" },
+        { "Environments" = [
+            { "Kits and mixins" = "client/kits.md" },
+            { "Sandbox specs" = "client/blueprint.md" },
         ] },
+        { "Operations" = [
+            { "Timeouts and cancellation" = "operations/timeouts.md" },
+            { "Concurrency and resources" = "operations/concurrency.md" },
+            { "Failures and cleanup" = "operations/recovery.md" },
+            { "Logging and observability" = "operations/observability.md" },
+            { "CI and upgrades" = "operations/deployment.md" },
+        ] },
+        { "Testing" = "guides/testing.md" },
+        { "With Claude Code" = "get-started/claude-code.md" },
+        { "Examples" = "guides/examples.md" },
+        { "Troubleshooting" = "guides/troubleshooting.md" },
     ] },
     { "Reference" = [
         { "Introduction" = "reference/index.md" },
@@ -106,6 +127,8 @@ nav = [
     ] },
     { "Project" = [
         { "About" = "project/about.md" },
+        { "Compatibility" = "overview/compatibility.md" },
+        { "Changelog" = "project/changelog.md" },
         { "Contributing" = "project/contributing.md" },
         { "Security policy" = "project/security-policy.md" },
         { "License" = "project/license.md" },

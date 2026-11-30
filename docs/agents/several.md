@@ -1,7 +1,9 @@
-# Run several agents
+# Run agents concurrently
 
-Each run of a task has its own sandbox, so agents run side by side without
-seeing each other's files, network rules or credentials. This page gives the
+Each run of a task has its own sandbox, so agents run side by side, each on
+its own clone, without seeing each other's files, network rules or keys. Runs
+given the same host directory as a read-write workspace or mount share it,
+and agents served by one subscription of the daemon share its account. This page gives the
 same issue to two agents, each on its own clone, and tells which one passes
 the tests, its patch in hand.
 
@@ -48,8 +50,10 @@ running them all at once.
 
 ## When one fails
 
-`asyncio.gather` raises the first error of a run, and the other runs go on
-until they end. With `return_exceptions=True`, it returns the errors in place
-of the results instead, so that one failed agent does not hide the work of the
-others. Whatever happens, each sandbox is deleted at the end of its run (see
+`asyncio.gather` raises the first error of a run; when the program then ends,
+as `main` does under `fastsandbox.run`, `asyncio.run` cancels the runs still
+going, which removes their sandboxes. With `return_exceptions=True`, it
+returns the errors in place of the results instead, so that one failed agent
+does not hide the work of the others. Each sandbox is deleted at the end of
+its run, on an error or a cancellation too (see
 [Running tasks](../framework/running.md#errors)).

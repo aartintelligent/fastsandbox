@@ -1,8 +1,56 @@
-# Design
+---
+description: "Where fastsandbox, the daemon and each sandbox run, the boundaries between them, and the decisions behind the package."
+---
 
-fastsandbox is a Python package over a Rust library. This page records the
-layers and the decisions that shape them, each in a few sentences, with a link
-to the page that shows it in use.
+# Architecture
+
+fastsandbox is a Python package over a Rust library, which drives the daemon
+of Docker Sandboxes. This page shows where each part runs, which boundaries
+separate them, then records the decisions that shape the package, each in a
+few sentences, with a link to the page that shows it in use.
+
+## Where each part runs
+
+```mermaid
+flowchart TB
+    subgraph host["The host, as your user"]
+        direction LR
+        program["Your program<br/>task functions,<br/>dependencies, lifespan"] --> package["fastsandbox<br/>Python package"] --> native["fastsandbox._native<br/>the docker-sandbox crates"]
+        dirs[("Host directories")]
+        mcphost["MCP servers<br/>of the host"]
+    end
+    native -- "Unix socket, your user only" --> daemon["sandboxd and its proxy"]
+    daemon -- "creates, runs, removes" --> vm
+    subgraph vm["A sandbox: one microVM"]
+        work["Commands, programs, coding agents"]
+    end
+    work -- "all outbound traffic" --> daemon
+    daemon -- "the network policy, credentials written in" --> internet(("Allowed hosts"))
+    dirs -. "a mount" .-> vm
+    work -. "a token" .-> mcphost
+```
+
+In words: your program, fastsandbox and its native extension are one
+process on the host. That process talks to `sandboxd` through a Unix socket
+that only your user can open. The daemon runs each sandbox in its own microVM,
+and every connection a sandbox opens goes through the proxy of the daemon,
+which applies the network policy and writes credentials into requests.
+
+Two boundaries matter:
+
+- **The process boundary** is the socket. fastsandbox does not isolate
+  anything by itself: it asks the daemon, which needs no other
+  authorization than access to the socket.
+- **The trust boundary** is the microVM. What runs inside it, the commands,
+  programs and agents your code starts, is isolated by Docker Sandboxes.
+  What runs on the host is not: the function of a task, its dependencies and
+  its lifespan run in your process, with your user's rights.
+
+Some paths cross the trust boundary on purpose, and only those you open: a
+mounted directory, shared with the host; the hosts the network policy
+allows; the keys the proxy writes for the sandbox; an MCP server of the host,
+reached with a token; a published port; an SSH tunnel. The
+[security model](../guides/security.md) goes through each of them.
 
 ## Layers
 
@@ -82,11 +130,15 @@ program in another language. See [Sandbox specs](../client/blueprint.md).
 **The task runs on the host.** The function of a task runs in the process of
 its caller; what runs in the sandbox is what it asks the sandbox to run. Its
 sandbox is launched from the spec its task and its inputs describe before the
-call, and removed after it, whatever happened.
+call, and removed after it, on an error or a cancellation too; only a killed
+process or a failed removal leaves it (see
+[Sandbox lifecycle](../concepts/lifecycle.md)).
 See [What a run does](../framework/index.md#what-a-run-does).
 
-**Keys given, never read.** The socket never reads the secrets stored with
-`sbx secret set`. The keys of an agent are read from the environment of the
-host and given to the proxy of the sandbox of the run only, which writes them
-in place of a placeholder; their values stay in the native extension and never
-come back to Python. See [Agents](../framework/agents.md#keys).
+**Keys given, never read.** fastsandbox never reads the secrets stored with
+`sbx secret set`, and the daemon never gives a value back. The keys of an
+agent are read from the environment of the host and given to the proxy of the
+sandbox of the run only, which writes them in place of a placeholder; their
+values stay in the native extension and never come back to Python. The key of
+`kiro`, which `sbx` knows no service for, is the exception: it is a variable
+of the sandbox. See [Credentials](../concepts/credentials.md).

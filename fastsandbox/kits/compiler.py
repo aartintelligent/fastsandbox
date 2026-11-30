@@ -27,8 +27,9 @@ __all__ = ["KitCompiler"]
 class KitCompiler:
     """Compiles kits into packages with the `sbx` CLI.
 
-    It runs the CLI once behind a capturing proxy, on a throw-away sandbox, which it removes
-    whatever happens.
+    It runs the CLI once behind a capturing proxy, on a throw-away sandbox,
+    `sbx-kit-compile-<pid>-<n>`, which it removes when the compilation ends or fails; a
+    compilation cancelled, or a process killed, can leave it.
     """
 
     def __init__(

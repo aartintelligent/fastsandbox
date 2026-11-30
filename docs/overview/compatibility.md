@@ -42,9 +42,29 @@ The agents of `@app.agent` are those `sbx` knows, by the name of their kit:
 `kiro` and `opencode`. The credentials each one reads from the environment
 are listed on the [agents page](../framework/agents.md#the-agents).
 
+## The crates underneath
+
+The native extension binds the crates of
+[`docker-sandbox`](https://github.com/aartintelligent/docker-sandbox):
+`docker-sandbox`, `docker-sandbox-kit` and `docker-sandbox-blueprint`, all
+pinned to one exact version in
+[`fastsandbox-native/Cargo.toml`](https://github.com/aartintelligent/fastsandbox/blob/main/fastsandbox-native/Cargo.toml).
+That version sets the range of API versions of the daemon a release supports,
+and the kit packages it forges: a package forged by other crates is forged
+again.
+
 ## Versioning
 
 fastsandbox is in alpha, published on [PyPI](https://pypi.org/project/fastsandbox/).
 Its versions are derived from the Conventional Commits since the last release:
 before 1.0, a breaking change bumps the minor version and a feature the patch
-version. The changelog is generated from the same commits.
+version. The [changelog](../project/changelog.md) is generated from the same
+commits; `fastsandbox.__version__` gives the version installed.
+
+## This documentation
+
+The site is built from the `main` branch at every change, without a release:
+there is one version of it, and no selector. Between two releases it can
+describe what `main` holds and PyPI does not yet: a name the reference shows
+and your installed version lacks is one of those, and the changelog of the
+next release will list it.

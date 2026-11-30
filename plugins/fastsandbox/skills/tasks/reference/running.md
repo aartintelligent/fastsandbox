@@ -27,7 +27,8 @@ Full page: https://aartintelligent.github.io/fastsandbox/framework/running/
 - A program that runs many tasks starts the application once with
   `async with app:` (one client, one lifespan; see lifespan.md).
 
-Errors of a run (the sandbox is deleted whatever happens, unless `keep=True`; a removal that
+Errors of a run (the sandbox is deleted on return, error, timeout or cancellation, unless
+`keep=True`, and left by a killed process or a second Ctrl-C during the removal; a removal that
 fails is logged on `fastsandbox.task.<name>` and noted on the error of a failed run, and the
 result of a run that ended well is kept):
 
