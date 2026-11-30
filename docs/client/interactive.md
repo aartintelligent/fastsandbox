@@ -18,7 +18,8 @@ the second is written to, then read chunk by chunk.
 `attach()` takes a command as [`exec()`](commands.md#running-a-command) does: a
 string run with `sh -c`, a list, or a full
 [`AttachSpec`][fastsandbox.models.AttachSpec]; with `user`, `working_dir` and
-`env`. The command runs until it exits or the sandbox goes: a server started
+`env`, which, like `tty` and `size`, raise `TypeError` along with a full spec,
+which holds them itself. The command runs until it exits or the sandbox goes: a server started
 with `attach()` keeps serving while the program does other work.
 
 ## Input and output
@@ -66,8 +67,8 @@ terminal, keys, output and window size included (see [Examples](../guides/exampl
 
 [`sandbox.agent_session()`][fastsandbox.Sandbox.agent_session] starts the agent
 of the sandbox kit in a session, with its arguments as `sbx run AGENT -- ARGS`
-passes them, or a full [`AgentSessionSpec`][fastsandbox.models.AgentSessionSpec].
-Interactive agents expect a terminal (`tty=True`); without one, an unattended
+passes them, or a full [`AgentSessionSpec`][fastsandbox.models.AgentSessionSpec],
+which takes no other argument (`TypeError`). Interactive agents expect a terminal (`tty=True`); without one, an unattended
 run gets its standard output and error apart. To run coding agents on tasks,
 see [Agents](../framework/agents.md).
 

@@ -65,6 +65,22 @@ def _argv(command: Command) -> list[str]:
     return list(command)
 
 
+def _refuse_options(method: str, spec: object, options: Mapping[str, object]) -> None:
+    """Refuses the keyword arguments given along with a full spec, which holds them already.
+
+    An argument left to its default (`None`, `False`) is not given.
+
+    Raises:
+        TypeError: When one is given.
+    """
+    given = [name for name, value in options.items() if value is not None and value is not False]
+    if given:
+        raise TypeError(
+            f"{method}() takes no {', '.join(given)} with a full {type(spec).__name__}: "
+            "set them on the spec"
+        )
+
+
 class Sandbox:
     """A sandbox of the daemon, by name."""
 
@@ -206,7 +222,8 @@ class Sandbox:
         Args:
             command: A shell script, run with POSIX `sh -c`, which parses any value
                 put into it; an argument list, run with no shell; or a full
-                `ExecSpec`, which `user`, `working_dir` and `env` do not change.
+                `ExecSpec`, which holds the user, the working directory and the
+                environment itself.
             user: User name or UID (`"0"` for root); the kit's user by default.
             working_dir: Working directory.
             env: Additional environment variables.
@@ -216,10 +233,12 @@ class Sandbox:
             check: Raises `CommandFailedError` on a non-zero exit code.
 
         Raises:
+            TypeError: When `user`, `working_dir` or `env` comes with a full `ExecSpec`.
             SandboxTimeoutError: When the deadline expires.
             CommandFailedError: With `check=True`, on a non-zero exit code.
         """
         if isinstance(command, ExecSpec):
+            _refuse_options("exec", command, {"user": user, "working_dir": working_dir, "env": env})
             spec = command
         else:
             spec = ExecSpec(
@@ -245,14 +264,29 @@ class Sandbox:
         """Starts an interactive command.
 
         Args:
-            command: A shell script, an argument list, or a full `AttachSpec`.
+            command: A shell script, an argument list, or a full `AttachSpec`,
+                which holds the other arguments itself.
             tty: Allocates a pseudo-terminal.
             size: Initial `(width, height)` of the terminal.
             user: User name or UID.
             working_dir: Working directory.
             env: Additional environment variables.
+
+        Raises:
+            TypeError: When another argument comes with a full `AttachSpec`.
         """
         if isinstance(command, AttachSpec):
+            _refuse_options(
+                "attach",
+                command,
+                {
+                    "tty": tty,
+                    "size": size,
+                    "user": user,
+                    "working_dir": working_dir,
+                    "env": env,
+                },
+            )
             spec = command
         else:
             spec = AttachSpec(
@@ -278,14 +312,23 @@ class Sandbox:
 
         Args:
             args: Arguments of the agent, as `sbx run AGENT -- ARGS` passes
-                them, or a full `AgentSessionSpec`.
+                them, or a full `AgentSessionSpec`, which holds the other
+                arguments itself.
             tty: Allocates a pseudo-terminal; interactive agents expect one,
                 non-interactive runs separate stdout and stderr without it.
             size: Initial `(width, height)` of the terminal.
             working_dir: Working directory.
             env: Additional environment variables.
+
+        Raises:
+            TypeError: When another argument comes with a full `AgentSessionSpec`.
         """
         if isinstance(args, AgentSessionSpec):
+            _refuse_options(
+                "agent_session",
+                args,
+                {"tty": tty, "size": size, "working_dir": working_dir, "env": env},
+            )
             spec = args
         else:
             spec = AgentSessionSpec(

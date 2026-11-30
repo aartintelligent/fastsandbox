@@ -22,7 +22,10 @@ A command is given in one of three ways:
   with `shlex.quote`, or pass a list;
 - a **list**, the program and its arguments, not interpreted by a shell;
 - an [`ExecSpec`][fastsandbox.models.ExecSpec], the full specification;
-  `ExecSpec.shell(script)` builds one from a script.
+  `ExecSpec.shell(script)` builds one from a script. It holds the user, the
+  working directory and the environment itself: `exec()` raises `TypeError`
+  when `user`, `working_dir` or `env` comes along with it, while `timeout` and
+  `check` still apply.
 
 | Argument | Default | What it sets |
 |---|---|---|
