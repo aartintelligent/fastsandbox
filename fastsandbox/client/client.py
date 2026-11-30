@@ -7,13 +7,12 @@ Every other handle comes from it.
 
 from __future__ import annotations
 
-import contextlib
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .. import _native
-from ..exceptions import NotFoundError
+from ..exceptions import ConflictError, NotFoundError
 from ..kits import Kit, KitCache, KitPackage
 from ..models import Created, CreateRequest, Health, PortBinding, PullPolicy, Workspace
 from ..utils import LOGGER, clean_up, unique_name
@@ -242,7 +241,8 @@ class Client:
 class Creation:
     """A sandbox being created.
 
-    Await it, or use it as an async context manager that deletes the sandbox on exit.
+    Await it, or use it as an async context manager that deletes the sandbox on exit, by its
+    identifier: a sandbox another program created since under the same name stays.
 
     Attributes:
         name: The name of the sandbox.
@@ -308,15 +308,31 @@ class Creation:
         exc: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
-        if self._sandbox is not None:
+        if self._sandbox is not None and self.created is not None:
             # An error of the block goes on as it is: a deletion that fails too is noted on it
             # and logged, so that the sandbox it may leave is known.
-            ident = f" (id {self.created.id})" if self.created is not None else ""
-            what = f"the deletion of sandbox {self._sandbox.name}{ident}"
-            await clean_up(self._delete(self._sandbox), exc, what)
+            what = f"the deletion of sandbox {self._sandbox.name} (id {self.created.id})"
+            await clean_up(self._delete(self._sandbox, self.created.id, exc), exc, what)
 
     @staticmethod
-    async def _delete(sandbox: Sandbox) -> None:
-        """Stops and deletes `sandbox`; one already gone is no failure."""
-        with contextlib.suppress(NotFoundError):
-            await sandbox.force_delete()
+    async def _delete(sandbox: Sandbox, sandbox_id: str, error: BaseException | None) -> None:
+        """Stops and deletes `sandbox`, provided it is still the one of identifier `sandbox_id`.
+
+        One already gone is no failure. One that another program created since under the same
+        name is not the block's: it stays, which is noted on `error`, the error of the block if
+        any, and logged.
+        """
+        try:
+            await sandbox.delete(force=True, expected_id=sandbox_id)
+        except NotFoundError:
+            pass
+        except ConflictError as conflict:
+            if conflict.code != "sandbox_identity_changed":
+                raise
+            message = (
+                f"sandbox {sandbox.name} (id {sandbox_id}) was replaced by another sandbox of "
+                "that name, which stays"
+            )
+            if error is not None:
+                error.add_note(message)
+            LOGGER.warning("%s", message)

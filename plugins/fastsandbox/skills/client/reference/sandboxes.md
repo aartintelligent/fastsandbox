@@ -29,7 +29,7 @@ Client.create(
 | Use | Gives |
 |---|---|
 | `sandbox = await client.create(...)` | the `Sandbox`; it stays until deleted |
-| `async with client.create(...) as sandbox:` | the `Sandbox`, force-deleted on exit, also on an error or a cancellation (a sandbox already gone is ignored); the error of the block goes on, a failed deletion noted on it and logged; after a block that ended well, a failed deletion raises |
+| `async with client.create(...) as sandbox:` | the `Sandbox`, force-deleted on exit by its identifier, also on an error or a cancellation (a sandbox already gone is ignored; one another program created since under that name stays, logged as a warning); the error of the block goes on, a failed deletion noted on it and logged; after a block that ended well, a failed deletion raises |
 | `creation.created` | the `Created` answer once created (`id`, `name`, `agent`, `status`, `workspace`, `mcp`), else `None` |
 | `creation.name` | the name it creates |
 

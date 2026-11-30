@@ -24,7 +24,10 @@ block goes on as it is, its type kept for the handlers around the block: the
 failed deletion is noted on it (`__notes__`, shown in its traceback) and logged
 as a warning on the `fastsandbox` logger, with the name and the identifier of
 the sandbox that may stay. When the block ended well, a failed deletion
-raises. A sandbox already gone is no failure.
+raises. A sandbox already gone is no failure. The block deletes its sandbox by
+its identifier: a sandbox that another program created since under the same
+name stays, which is logged as a warning and noted on the error of the block,
+if any.
 
 Either way, a creation cancelled while the daemon creates the sandbox, by a
 timeout or Ctrl-C, leaves none behind that the program never got, provided

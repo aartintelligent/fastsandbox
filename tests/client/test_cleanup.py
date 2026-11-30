@@ -11,7 +11,7 @@ import pytest
 
 import fastsandbox
 from fastsandbox import FastSandbox, KitPackage, SandboxSpec, SshTunnel
-from fastsandbox.exceptions import ApiError
+from fastsandbox.exceptions import ApiError, ConflictError
 from fastsandbox.testing import FakeDaemon, Request, Response
 
 if TYPE_CHECKING:
@@ -76,6 +76,71 @@ async def test_a_sandbox_already_gone_is_no_failure(
     async with client.create("job-1", kit=package) as sandbox:
         await sandbox.delete(force=True)
     assert daemon.sandboxes == {}
+
+
+async def test_a_block_deletes_its_sandbox_by_its_identifier(
+    client: fastsandbox.Client, daemon: FakeDaemon, package: KitPackage
+) -> None:
+    async with client.create("job-1", kit=package):
+        sandbox_id = daemon.sandboxes["job-1"]["id"]
+    [deletion] = daemon.requests_to("DELETE", "/sandbox/job-1")
+    assert deletion.query["expected_id"] == sandbox_id
+    assert daemon.sandboxes == {}
+
+
+async def replace(
+    client: fastsandbox.Client, sandbox: fastsandbox.Sandbox, package: KitPackage
+) -> str:
+    """Does what another program may do: deletes `sandbox` and creates its own of that name."""
+    await sandbox.delete(force=True)
+    created = await client.create(sandbox.name, kit=package)
+    return (await created.inspect()).id
+
+
+async def test_a_sandbox_that_took_the_name_of_the_block_stays(
+    client: fastsandbox.Client,
+    daemon: FakeDaemon,
+    package: KitPackage,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async with client.create("job-1", kit=package) as sandbox:
+        other = await replace(client, sandbox, package)
+    assert daemon.sandboxes["job-1"]["id"] == other
+    assert any(
+        record.levelname == "WARNING" and "sandbox job-1 (id " in record.message
+        for record in caplog.records
+    )
+
+
+async def test_the_error_of_a_block_says_that_its_sandbox_was_replaced(
+    client: fastsandbox.Client, daemon: FakeDaemon, package: KitPackage
+) -> None:
+    async def work(sandbox: fastsandbox.Sandbox) -> None:
+        await replace(client, sandbox, package)
+        raise LookupError("the work failed")
+
+    with pytest.raises(LookupError, match="the work failed") as raised:
+        async with client.create("job-1", kit=package) as sandbox:
+            await work(sandbox)
+    [note] = raised.value.__notes__
+    assert note.startswith("sandbox job-1 (id ")
+    assert note.endswith("was replaced by another sandbox of that name, which stays")
+    # The note names the sandbox of the block, not the one that stays.
+    assert daemon.sandboxes["job-1"]["id"] not in note
+
+
+async def test_another_conflict_is_a_failed_deletion(
+    client: fastsandbox.Client, daemon: FakeDaemon, package: KitPackage
+) -> None:
+    @daemon.route("DELETE", "/sandbox/{name}")
+    def busy(request: Request) -> Response:
+        return Response(409, {"message": "the sandbox is busy", "code": "sandbox_busy"})
+
+    # Only a sandbox replaced under its name is nothing to delete.
+    with pytest.raises(ConflictError, match="the sandbox is busy"):
+        async with client.create("job-1", kit=package):
+            pass
+    assert "job-1" in daemon.sandboxes
 
 
 async def test_the_error_of_a_lease_goes_on_when_its_removal_fails_too(
