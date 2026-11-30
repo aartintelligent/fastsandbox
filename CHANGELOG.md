@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.3.0](https://github.com/aartintelligent/fastsandbox/compare/v0.2.0...v0.3.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **client:** `exec()`, `attach()` and `agent_session()` raise `TypeError` when a full `ExecSpec`, `AttachSpec` or `AgentSessionSpec` comes with `user`, `working_dir`, `env`, `tty` or `size`, which they ignored before. Set them on the spec instead.
+
+### Added
+
+* **framework:** warn when the allowances of a run restrict nothing ([#76](https://github.com/aartintelligent/fastsandbox/issues/76)) ([f5d738a](https://github.com/aartintelligent/fastsandbox/commit/f5d738ab702859710ae3fc96c3530910b127c045)), closes [#66](https://github.com/aartintelligent/fastsandbox/issues/66)
+* **native:** forward the logs of the crates to Python logging ([#78](https://github.com/aartintelligent/fastsandbox/issues/78)) ([24abcdf](https://github.com/aartintelligent/fastsandbox/commit/24abcdff6a65d8f1e838cd064bcc70282f4aa51c)), closes [#69](https://github.com/aartintelligent/fastsandbox/issues/69)
+
+
+### Fixed
+
+* **agents:** keep the exit wait of a prompt apart from its timeout ([#74](https://github.com/aartintelligent/fastsandbox/issues/74)) ([6bbfc6e](https://github.com/aartintelligent/fastsandbox/commit/6bbfc6e38fbdcb5450ce162bfa61f3461099b23b)), closes [#65](https://github.com/aartintelligent/fastsandbox/issues/65)
+* **client:** delete the sandbox of a creation block by its identifier ([#71](https://github.com/aartintelligent/fastsandbox/issues/71)) ([3f3f881](https://github.com/aartintelligent/fastsandbox/commit/3f3f8814a10b96adb6d5f07bc46eb3871c093d80))
+* **client:** refuse keyword arguments given along with a full spec ([#77](https://github.com/aartintelligent/fastsandbox/issues/77)) ([401480a](https://github.com/aartintelligent/fastsandbox/commit/401480ae3b1dd082f67bc70fdf164d33a5d5161d)), closes [#68](https://github.com/aartintelligent/fastsandbox/issues/68)
+* **cli:** report invalid inputs without a traceback, and the notes of an error ([#73](https://github.com/aartintelligent/fastsandbox/issues/73)) ([d88c0a9](https://github.com/aartintelligent/fastsandbox/commit/d88c0a9de0ba5c4ed3a1ea56cc5ff7fba685e0a5)), closes [#62](https://github.com/aartintelligent/fastsandbox/issues/62)
+* **framework:** keep one bound per event loop with loops in several threads ([#75](https://github.com/aartintelligent/fastsandbox/issues/75)) ([4757f94](https://github.com/aartintelligent/fastsandbox/commit/4757f94b57ac15658ae03c2dce4091fa3e32548b)), closes [#67](https://github.com/aartintelligent/fastsandbox/issues/67)
+* **native:** take the crates of docker-sandbox 0.5.2 ([#79](https://github.com/aartintelligent/fastsandbox/issues/79)) ([cf94be4](https://github.com/aartintelligent/fastsandbox/commit/cf94be47e05988cfd499fa55cd47e5067d666e69))
+* **native:** wait for the cleanups of the crates before the exit ([#80](https://github.com/aartintelligent/fastsandbox/issues/80)) ([a23f17f](https://github.com/aartintelligent/fastsandbox/commit/a23f17f7e6b477ad6678a7defbcdc695bf852d69)), closes [#70](https://github.com/aartintelligent/fastsandbox/issues/70)
+* **policy:** give HTTP rule changes the path /** by default ([#72](https://github.com/aartintelligent/fastsandbox/issues/72)) ([1756adb](https://github.com/aartintelligent/fastsandbox/commit/1756adb28759e1871ba523c7a540a86d2f2c2aaf)), closes [#64](https://github.com/aartintelligent/fastsandbox/issues/64)
+
 ## [0.2.0](https://github.com/aartintelligent/fastsandbox/compare/v0.1.3...v0.2.0) (2026-11-29)
 
 
