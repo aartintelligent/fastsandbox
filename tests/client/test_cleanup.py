@@ -11,7 +11,7 @@ import pytest
 
 import fastsandbox
 from fastsandbox import FastSandbox, KitPackage, SandboxSpec, SshTunnel
-from fastsandbox.exceptions import ApiError
+from fastsandbox.exceptions import ApiError, ConflictError
 from fastsandbox.testing import FakeDaemon, Request, Response
 
 if TYPE_CHECKING:
@@ -127,6 +127,20 @@ async def test_the_error_of_a_block_says_that_its_sandbox_was_replaced(
     assert note.endswith("was replaced by another sandbox of that name, which stays")
     # The note names the sandbox of the block, not the one that stays.
     assert daemon.sandboxes["job-1"]["id"] not in note
+
+
+async def test_another_conflict_is_a_failed_deletion(
+    client: fastsandbox.Client, daemon: FakeDaemon, package: KitPackage
+) -> None:
+    @daemon.route("DELETE", "/sandbox/{name}")
+    def busy(request: Request) -> Response:
+        return Response(409, {"message": "the sandbox is busy", "code": "sandbox_busy"})
+
+    # Only a sandbox replaced under its name is nothing to delete.
+    with pytest.raises(ConflictError, match="the sandbox is busy"):
+        async with client.create("job-1", kit=package):
+            pass
+    assert "job-1" in daemon.sandboxes
 
 
 async def test_the_error_of_a_lease_goes_on_when_its_removal_fails_too(

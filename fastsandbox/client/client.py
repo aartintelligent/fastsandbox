@@ -308,12 +308,11 @@ class Creation:
         exc: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
-        if self._sandbox is None or self.created is None:
-            return
-        # An error of the block goes on as it is: a deletion that fails too is noted on it and
-        # logged, so that the sandbox it may leave is known.
-        what = f"the deletion of sandbox {self._sandbox.name} (id {self.created.id})"
-        await clean_up(self._delete(self._sandbox, self.created.id, exc), exc, what)
+        if self._sandbox is not None and self.created is not None:
+            # An error of the block goes on as it is: a deletion that fails too is noted on it
+            # and logged, so that the sandbox it may leave is known.
+            what = f"the deletion of sandbox {self._sandbox.name} (id {self.created.id})"
+            await clean_up(self._delete(self._sandbox, self.created.id, exc), exc, what)
 
     @staticmethod
     async def _delete(sandbox: Sandbox, sandbox_id: str, error: BaseException | None) -> None:
